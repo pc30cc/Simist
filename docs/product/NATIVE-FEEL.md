@@ -266,10 +266,13 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
 ### NF-2 Reply, open and group from the text notification (Lock Screen, banner, Apple Watch)
 - **Status (2026-12-07, branch `claude/nf2-reply`):** IMPLEMENTED in debug builds. The pure part
   (`SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`) is AUTOMATED_TEST_VERIFIED on the Linux host
-  (after review round 3: 35 tests; mutation entries NR1–NR21 shown caught by hand); the App code is BUILD_VERIFIED by
-  CI's macOS simulator build only (run 47819401074 after review round 3, Debug); **nothing ran on a phone** (no
-  DEVICE_VERIFIED). Round 3: a tapped "Not sent" / "Not confirmed" draft opens in a composer addressed to exactly the
-  sender (else the draft as text, no composer); a tap no longer closes a sheet that holds typed input nor cancels a
+  (after review round 4: 37 tests; mutation entries NR1–NR23 shown caught by hand); the App code is BUILD_VERIFIED by
+  CI's macOS simulator build only (run 47824593346 after review round 4, Debug); **nothing ran on a phone** (no
+  DEVICE_VERIFIED). Round 4: a "Not confirmed" draft is never put in a composer (shown as text: a resend is a new
+  message); a later tap never evicts the sheet on screen; a tap closes nothing while any open sheet, also a forward
+  opened from the thread, holds typed input; the shown sheet's text is posted as its draft notice when the app goes to
+  the background and removed when it comes back, is sent or closed. Round 3: a tapped "Not sent" draft opens in a
+  composer addressed to exactly the sender (else the draft as text, no composer); a tap no longer closes a sheet that holds typed input nor cancels a
   Phone-app call waiting for its SIM (the thread waits); tapped notices queue and a draft whose sheet never came up is
   posted again; the expiry hands its notices to Notification Center before the handler returns. Round 2:
   only a sent report (SENT_REPORTED or later) counts as sent, ACCEPTED/SUBMITTED at the bound and a failure after the

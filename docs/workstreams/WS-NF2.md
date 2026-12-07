@@ -7,15 +7,19 @@
   runs only in the branch CI's host job. No Mac, no phones, no SIM. Nothing was installed or run on a device.
 - **Status words:**
   - **Pure part** (`apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`):
-    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; after review round 3, 35 tests in 4
-    suites; mutation entries NR1–NR21, each shown caught by hand, §4, §9 and §10).
+    **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; after review round 4, 37 tests in 4
+    suites; mutation entries NR1–NR23, each shown caught by hand, §4, §9, §10 and §11).
   - **Review round 2** (§9) changed the reply's outcomes, bounds, expiry, dedupe key and destination, and the tap's
     presentation. Where §1–§5 (round 1, as delivered at 887c17e) differ from §9, §9 is the current state.
   - **Review round 3** (§10) changed where a tapped notice opens, how a tap treats open sheets, the queue of tapped
     notices and the expiry's hand-over. Where §9 differs from §10, §10 is the current state.
+  - **Review round 4** (§11) keeps the sheet on screen out of the queue's eviction, protects a child sheet's input,
+    keeps a shown draft as a notice while the app is in the background, and shows a "Not confirmed" draft as text
+    only. Where §10 differs from §11, §11 is the current state.
   - **App glue** (`apps/ios/App/SimCompanion/**`): **IMPLEMENTED**, debug builds only, and **BUILD_VERIFIED by the
     branch CI's iOS simulator build** (run 47805302841 on 5615f25; after review round 2, run 47813503068 on 569780f;
-    after review round 3, run 47819401074 on e3a51a8; Xcode 26.6, Debug, unsigned; §5 row 8, §9.3 row 6, §10.3 row 7).
+    after review round 3, run 47819401074 on e3a51a8; after review round 4, run 47824593346 on c266b1b; Xcode 26.6,
+    Debug, unsigned; §5 row 8, §9.3 row 6, §10.3 row 7, §11.3 row 6).
     Here on Linux
     each changed App file was only checked with `swiftc -parse`. Never run. A Release build is not compiled by CI (by
     design, `docs/CI.md`).
@@ -210,7 +214,11 @@ owner answers, the Reply asks for an unlock. The answer is a one-line change: `N
 - Edited shared docs:
   - `docs/product/NATIVE-FEEL.md`: E3, E4, E9 and F4 status cells, the note in 2.1, NF-2's status, and the Q1 note;
   - `docs/PRIVACY_DATA_MAP.md`: C8 and C14 additions, the new row **C25** (token key), and an RC2 sub-bullet.
-- Mutation ids **NR1–NR21** are appended after PH22 (NR11–NR16 in review round 2, NR17–NR21 in review round 3).
+- Mutation ids **NR1–NR23** are appended after PH22 (NR11–NR16 in review round 2, NR17–NR21 in review round 3,
+  NR22–NR23 in review round 4).
+- Review round 4 adds the string key `messages.open_thread.unconfirmed` (en, fa draft; 200 keys each) and the user
+  info key `sc_reply` on reply notices, and edits `docs/PRIVACY_DATA_MAP.md` C14 and the RC2 NF-2 sub-bullet and
+  `docs/product/NATIVE-FEEL.md` NF-2's status.
 - Review round 3 adds `apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift`, the string key
   `messages.open_thread.unmatched` (en, fa draft; 199 keys each), and edits `docs/PRIVACY_DATA_MAP.md` C14 and the RC2
   NF-2 sub-bullet and `docs/product/NATIVE-FEEL.md` NF-2's status.
@@ -218,7 +226,8 @@ owner answers, the Reply asks for an unlock. The answer is a one-line change: `N
   classes) and C25 (the key also makes the sender digest).
 - The SMS notice identifiers are unchanged (`sms-<id>`). The new ones are:
   - threads `sms-c-<token>`;
-  - "Not sent" ids `sms-reply-<id>-<hex>`;
+  - "Not sent" / "Not confirmed" ids `sms-reply-<id>-<hex>` (since round 4 also the draft notice of a shown or
+    queued sheet: one such id per tapped target);
   - the category `sc.sms`.
 - Interaction with UI (`claude/ws-u-ui-ios`): `ThreadTargetPresenter` is the development screen's stand-in for the
   product's thread target.
@@ -406,4 +415,81 @@ glue, e3a51a8 mutation entries) and this docs commit.
 - **Not covered:**
   - a draft typed into a shown thread sheet is not posted again if iOS ends the app (as any composer on these screens);
   - the Unpair dialog and the call screen are closed by a tap as before.
+- **App code** is compiled by the CI's Debug simulator build only; Release is not compiled by CI.
+
+## 11. Review round 4 (2026-12-07)
+
+The re-review of round 3 found every round-2 item fixed and judged the branch fit to merge, with four last items:
+one confirmed, two plausible, and one design change the coordinator decided. They were fixed in three code commits
+(543662e pure part and tests, dc1816e App glue, 4a740df mutation entries), one App follow-up (c266b1b: a
+disappearance counts as a close only together with the person's close, so a child sheet over the thread sheet cannot
+remove its target) and this docs commit.
+
+### 11.1 Findings and fixes
+
+| # | Finding | Fix | Where | Tests (host) |
+|---|---|---|---|---|
+| 1 (confirmed) | A fifth tap evicted the sheet on screen: the full queue dropped its oldest target, the head, whose sheet was shown | `PendingThreads.add(_:keeping:)` evicts the oldest target that is **not** the shown one (`keeping`) and hands it back; its draft is posted again. If no target but the shown one could leave, the new tap's own target is handed back and not queued (its draft is posted). The sheet reports its own `target.id` on appear, on each change of its text and on disappear (`threadTargetAppeared(_:text:)`, `threadTyped(_:_:)`, `threadSheetClosed(_:)`). A target leaves only when that exact shown sheet disappeared **and** the person closed it (`dismissThreadSheet`: Close, a swipe, or a tap while nothing is held; the two in either order), never on a retry's withdrawn request (an appearance after it is ignored), an eviction, or a disappearance while the sheet is still asked for (a child sheet over it, if SwiftUI reports one: settled by its next appearance or close). The sheet's `onDismiss` hook (`threadSheetDismissed`) is gone | `ThreadTargets.swift`; `PhoneCenter.openThread` / `threadTargetAppeared` / `threadSheetClosed`; `MessagesView.swift` (`ThreadTargetPresenter`, `ThreadTargetSheet`) | `aFullQueueNeverEvictsTheSheetOnScreen` (sheet 1 shown, queue full: a 5th tap evicts 2, a 6th evicts 3, the head stays 1; after 1 closes, the next full add evicts the oldest then) |
+| 2 (plausible) | A child sheet's input was not protected: a Forward or New message opened from a thread sheet with nothing typed held text, a tap bumped `presentationsCleared`, and the thread sheet closed with its child | `openThread` bumps `presentationsCleared` only while no registered sheet holds input (`presentations.values.contains(true)`); otherwise the tap is only queued and its sheet comes up once they close. `NewMessageView` (New message, Forward, a contact's message, also from a thread sheet) registers its own held input (`heldInput`, round 3) | `PhoneCenter.openThread`; `MessagesView.swift` | compile-only (SwiftUI) |
+| 3 (plausible) | A shown draft lived only in memory once its notice was tapped | Each target has one draft-notice identifier (`noticeID`): the tapped reply notice's own, else a new `sms-reply-<id>-<nonce>`. At the background the shown sheet's text (its composer, or the draft shown as text), if not empty, is posted under it (`LocalNotifier.repostReply(identifier:…)`: no category, the ids-only user info with the reply class; a received SMS's typed text as "Not sent", since nothing was sent). It is removed (`removeReply`: pending and delivered) when the scene is active again with that sheet still shown (`CompanionLinkService.sceneBecameActive` → `PhoneCenter.sceneBecameActive`), when the text becomes empty (sent), and when the sheet closes. A tap on that notice while its target is still queued only brings the sheet back (no second target). Unshown and evicted targets' drafts also go under their `noticeID` (posting again replaces) | `PhoneCenter.sceneEnteredBackground` / `sceneBecameActive` / `threadTyped` / `threadSheetClosed` / `postThreadAgain`; `LocalNotifier.swift`; `NoticeActions.swift` passes `request.identifier` (`SmsNoticeTap.identifierKey`); `CompanionLinkService.swift` | compile-only |
+| 4 (design, decided) | A "Not confirmed" draft sat in a composer, inviting a resend of a text that may have gone out | The reply notice's user info carries its class (`sc_reply`: `not_sent` / `unconfirmed`; a reply notice without it, from an earlier build, reads as `unconfirmed`; a damaged word gives no route). `threadOpen` returns `.unconfirmed` before anything else for a not-confirmed route: the draft as selectable text with the note `messages.open_thread.unconfirmed` (en, fa draft: it may already have been sent, check the conversation, a resend is a new message), like `.unmatched`. A "Not sent" draft keeps the exact-sender composer | `NotificationRoutes.swift` (`SmsNoticeRoute.ReplyClass`, `reply(_:)`, `userInfo`, `parse`); `ThreadTargets.swift`; `LocalNotifier.addReply`; `MessagesView.swift` (`ThreadTargetView`) | `aNotConfirmedDraftNeverGoesIntoAComposer` (also with the exact sender held, with nothing held, and for a reply notice without the class), the user-info and parse tests (`sc_reply` set on reply routes only; damaged words `7`, `"sent"`, `"NOT_SENT"` give nil) |
+
+**Decisions in round 4:**
+1. **The class travels as one word in the user info** (no text, number or name), not read back from the title, so a
+   language change or an empty title cannot turn a "Not confirmed" draft into a composer.
+2. **The "every target is shown" branch** of `add` is unreachable while the capacity is 4 and one sheet shows at a
+   time; it is kept as the rule asks (the new tap's draft is posted) and is not tested.
+3. **A "Not confirmed" sheet's draft is posted at the background too** (its text is not empty), under its own class,
+   so it never lives only in memory either.
+4. **Round 3's decision 3 is reversed:** a shown sheet's text no longer lives only in the view while the app is in the
+   background.
+
+### 11.2 Mutation entries (round 4)
+
+- **New:**
+  - NR22 (item 1): a full queue evicts the head (the sheet on screen) instead of the oldest target not shown;
+  - NR23 (item 4): a "Not confirmed" draft goes to the exact-sender composer.
+- **Checks:** every `from` of NR17, NR18, NR22 and NR23 occurs on exactly one line of its file, read the way the smoke
+  reads it (the array sourced, each entry split with `IFS='|' read`, `grep -cF`): 1 each; `bash -n` is OK; 926
+  entries, no duplicate id.
+- **How each was shown caught:** as in §10.2 (committed first; applied by hand as the exact `from` → `to`; the filter
+  `NotificationRoutesTests|ReplyPlanTests|NoticeKeyFileTests|ThreadTargetsTests` run with `nice -n 15 swift test`;
+  undone by hand). NR17 and NR18 were run again because `threadOpen` and `add` changed around them. After the last
+  one, `git status --short` was empty and the filter passed 37/37 (exit 0).
+- **Not run:** the full mutation smoke.
+
+| Id | Mutation | Run (exit) | Failing tests |
+|---|---|---|---|
+| **NR22** | `targets.firstIndex(where: { $0.id != shown })` → `targets.indices.first` | exit 1, 5 issues | `aFullQueueNeverEvictsTheSheetOnScreen` |
+| **NR23** | the `.unconfirmed` line of `threadOpen` removed | exit 1, 3 issues | `aNotConfirmedDraftNeverGoesIntoAComposer` |
+| NR18 (again) | `targets.append(target)` → `targets = [target]` | exit 1, 13 issues | `aSecondTapNeverReplacesAWaitingDraft`, `theQueueIsBoundedAndHandsTheOldestBack`, `unshownTargetsLeaveAtTheBackgroundAndUnpairClearsAll`, `aFullQueueNeverEvictsTheSheetOnScreen` |
+| NR17 (again) | `.unmatched` → the held conversation's newest address | exit 1, 3 issues | `aTappedDraftGoesToExactlyTheSenderNeverToALookAlike` |
+
+### 11.3 Commands and real results (2026-12-07, Linux cloud container)
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `cd apps/ios && nice -n 15 swift test --filter 'NotificationRoutesTests\|ReplyPlanTests\|NoticeKeyFileTests\|ThreadTargetsTests'` | **37 tests in 4 suites passed, exit 0** (13 + 15 + 3 + 6) |
+| 2 | `nice -n 15 swift test` (whole package), on the content of 4a740df (c266b1b changes App code only) | **exit 0**. Test runs: **284** tests in 26 suites, **288** in 28 (SimCompanionPhone), **76** in 11, **32** in 2, **27** in 1, all passed: **707** tests |
+| 3 | `nice -n 15 swiftc -parse` on each changed App file (`PhoneCenter`, `CompanionLinkService`, `LocalNotifier`, `MessagesView`, `NoticeActions`; `PhoneCenter` again at c266b1b) | exit 0 each (syntax only) |
+| 4 | the `Localizable.strings` key sets, en vs fa | 200 keys each, the same set, no duplicate |
+| 5 | `bash -n scripts/mutation-smoke.sh`; the entry checks; the hand-applied mutants | §11.2 |
+| 6 | `git push -u origin claude/nf2-reply` (3bf41a4..4a740df, then 4a740df..c266b1b); branch CI `gh run view 47824593346` | run **47824593346 (c266b1b): success, 3/3 jobs**. Host tests (protocol, Kotlin, Swift Linux 6.3.3, differential, secure session): **success**. Android debug build, unit tests, lint: **success**. iOS job: **success**. Swift package tests on macOS: the step succeeded; its downloaded log shows 68 suites started, no failure mark, and the round-4 tests `aFullQueueNeverEvictsTheSheetOnScreen` and `aNotConfirmedDraftNeverGoesIntoAComposer` passed, but it holds no final summary line (the log as downloaded is incomplete: 1249 starts, 445 pass lines), so no total is quoted. `xcodebuild … -configuration Debug -destination "generic/platform=iOS Simulator"`: **BUILD SUCCEEDED** (compiles the round-4 App glue: the reply class, the draft-notice id, the sheet's own reports and the close settlement). The opt-in Contact Provider simulator build: **BUILD SUCCEEDED**. Xcode 26.6 on the runner (the job warns that it differs from the pinned 27.2). No compiler warning or error in an NF-2 file. The run of the first push, 47824103794 (4a740df), was cancelled as superseded by c266b1b; docs-only pushes start no run |
+
+### 11.4 Still open after round 4
+
+- **Device:** everything in §6, §9.4 and §10.4. Round 4 adds these device checks:
+  - a fifth tap while a thread sheet is shown: that sheet stays, and the oldest waiting draft comes back as a notice;
+  - a tap while a Forward opened from a thread sheet has text: nothing closes, and the thread opens after both close;
+  - text typed in a thread sheet, the app sent to the background: a draft notice appears; back in front it is gone;
+    the app ended by iOS in the background: a tap on that notice brings the draft back;
+  - a "Not confirmed" tap: the draft as text, no composer.
+- **[I] SwiftUI:** the order of a swipe's binding write and the content's `onDisappear` (both orders are handled);
+  whether a child sheet over the thread sheet ends its content's appearance (if it does, the target stays and the
+  thread sheet's own held-input registration is dropped until it appears again, as in round 3); that `onAppear` means
+  shown.
+- **[I] iOS:** that `center.add` called at the scene's background phase reaches Notification Center before the app is
+  suspended (no background task is taken for it); a removal by identifier while the add is still in flight.
+- **Not covered:** a target whose sheet is shown holds its draft notice's identifier only in memory; if iOS ends the
+  app, the posted notice is the one copy (by design).
 - **App code** is compiled by the CI's Debug simulator build only; Release is not compiled by CI.
