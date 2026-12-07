@@ -30,7 +30,9 @@ import java.util.concurrent.Executors
  * The LAB-001 lab screen (lab flavor only). It connects to a shell-uid helper that the tester's computer has already
  * started over USB (it never launches the helper itself), then drives the read-only probe (H2) and the synthetic-phrase
  * self-test (H3/H4). The port and token are supplied by the tester's computer as intent extras
- * (`--ei sc_lab_port`, `--es sc_lab_token`) or typed in by hand.
+ * (`--ei sc_lab_port`, `--es sc_lab_token`) or typed in by hand. `--ez sc_lab_trim_backlog true` lets the helper's
+ * capture backlog guard trim; without it the guard only measures (audio r2 U5 review round 1), so a run with and a run
+ * without trimming can be compared.
  *
  * Every bridge action touches the loopback socket (connect, then the HELLO wait; START/STOP/PROBE writes), so it runs
  * on one background thread and posts its result to the screen (audio r2 U2): on the main thread Android refuses
@@ -40,9 +42,12 @@ class LabActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PORT = "sc_lab_port"
         const val EXTRA_TOKEN = "sc_lab_token"
+        const val EXTRA_TRIM_BACKLOG = "sc_lab_trim_backlog"
     }
 
     @Volatile private var bridge: HelperBridge? = null
+    /** From [EXTRA_TRIM_BACKLOG] at launch; false (measure only) unless the tester's computer asks. */
+    private var trimBacklog = false
     /** One thread, so actions run in the order tapped; never the main thread. */
     private val io: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "lab-bridge-io") }
 
@@ -51,6 +56,7 @@ class LabActivity : ComponentActivity() {
         enableEdgeToEdge()
         val initialPort = intent.getIntExtra(EXTRA_PORT, 0).takeIf { it > 0 }?.toString() ?: ""
         val initialToken = intent.getStringExtra(EXTRA_TOKEN) ?: ""
+        trimBacklog = intent.getBooleanExtra(EXTRA_TRIM_BACKLOG, false)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -111,7 +117,7 @@ class LabActivity : ComponentActivity() {
                     val p = port.toIntOrNull()
                     if (p == null || token.isBlank()) { status = "enter a port and token first"; return@Button }
                     val old = bridge
-                    val b = HelperBridge(p, token.trim())
+                    val b = HelperBridge(p, token.trim(), trimBacklog = trimBacklog)
                     b.onStateChange = { runOnUiThread { refresh() } }
                     bridge = b
                     connecting = true

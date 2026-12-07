@@ -3,6 +3,7 @@ package com.example.simcompanion.gateway.lab
 
 import android.os.Process
 import android.util.Log
+import com.example.simcompanion.lab.helper.CaptureBacklogGuard
 import com.example.simcompanion.lab.helper.Frames
 import com.example.simcompanion.lab.helper.HelperAuth
 import org.json.JSONObject
@@ -30,20 +31,26 @@ import java.security.SecureRandom
  * every downlink frame through [onDownlink] into the media pump, which encodes it with Concentus on this thread (design
  * after 2tell-old's HelperBridge, which measured 6.4 ms per Opus frame at default priority in a background call
  * against about 2 ms). The helper's capture backlog guard counts (labhelper CaptureBacklogGuard) are logged from its
- * START answer and its downlink-stopped INFO.
+ * START answer and its downlink-stopped INFO, as numbers only, each with the START's sequence number (`start_seq`), so
+ * a downlink-stopped line from an earlier START is told apart; that INFO is not kept as [lastInfo]. The guard only
+ * measures unless [trimBacklog] (the lab screen's `sc_lab_trim_backlog` launch extra) asks the helper to trim (U5 review
+ * round 1).
  */
 class HelperBridge(
     private val port: Int,
     private val token: String,
     override val sampleRate: Int = 16000,
+    private val trimBacklog: Boolean = false,
 ) : LabCallAudioPort {
     companion object {
         const val TAG = "SC.lab"
         const val REASON_NO_CAPTURE = "helper START opened no capture"
         const val REASON_CONNECTION_ENDED = "helper connection ended"
         const val RX_THREAD = "lab-helper-rx"
-        private val GUARD_KEYS =
-            listOf("openDrainedMs", "reads", "unknown", "windows", "trims", "trimAskedMs", "trimmedMs", "maxBacklogMs")
+        private val GUARD_KEYS = listOf(
+            "trimming", "openDrainedMs", "reads", "unknown", "windows", "trimRequests", "trimAskedMs", "trims", "trimmedMs",
+            "maxBacklogMs",
+        )
         private val UPPER = Regex("[A-Z]")
     }
 
@@ -111,9 +118,14 @@ class HelperBridge(
                     Frames.DOWN -> onDownlink?.invoke(Frames.pcm(payload))
                     Frames.INFO -> {
                         val o = runCatching { JSONObject(String(payload)) }.getOrNull()
-                        lastInfo = o
-                        if (o != null && o.has("started")) onStartAnswer(o)
-                        o?.optJSONObject("downlinkStopped")?.let { Log.i(TAG, "helper downlink stopped ${guardCounts(it)}") }
+                        val stopped = o?.optJSONObject("downlinkStopped")
+                        if (stopped != null) {
+                            // Logged only: it can come from an earlier START after a newer answer (U5 review round 1).
+                            Log.i(TAG, "helper downlink stopped start_seq=${startSeq(o)} ${guardCounts(stopped)}")
+                        } else {
+                            lastInfo = o
+                            if (o != null && o.has("started")) onStartAnswer(o)
+                        }
                     }
                 }
             }
@@ -129,7 +141,7 @@ class HelperBridge(
         val pending = startPending
         startPending = false
         val started = o.optBoolean("started")
-        Log.i(TAG, "START answered started=$started capture=${o.optString("capture")} capture_open=${o.optBoolean("captureOpen")} " +
+        Log.i(TAG, "START answered start_seq=${startSeq(o)} started=$started capture=${o.optString("capture")} capture_open=${o.optBoolean("captureOpen")} " +
             "inject=${o.optString("inject")} inject_open=${o.optBoolean("injectOpen")} errors=${o.optJSONArray("errors") ?: "[]"}" +
             (o.optJSONObject("backlogGuard")?.let { " ${guardCounts(it)}" } ?: ""))
         if (started) setState(LabCallAudioPort.State.BRIDGING) else if (pending) fail(REASON_NO_CAPTURE)
@@ -141,6 +153,9 @@ class HelperBridge(
      */
     private fun guardCounts(o: JSONObject): String = GUARD_KEYS.filter { o.opt(it) is Number }
         .joinToString(" ", prefix = "backlog_guard ") { k -> k.replace(UPPER) { "_" + it.value.lowercase() } + "=" + o.optLong(k) }
+
+    /** The helper's START sequence number in an INFO; -1 when it is missing or not a number. */
+    private fun startSeq(o: JSONObject): Long = (o.opt("startSeq") as? Number)?.toLong() ?: -1
 
     /** Never called while holding this bridge's lock (the consumer's callback takes its own locks). */
     private fun fail(reason: String) {
@@ -156,7 +171,7 @@ class HelperBridge(
     override fun offerUplink(frame: ShortArray) { if (_state == LabCallAudioPort.State.BRIDGING) send(Frames.UP, Frames.bytes(frame)) }
 
     override fun start(captureMethod: String, injectMethod: String) {
-        val cfg = JSONObject().put("rate", sampleRate)
+        val cfg = JSONObject().put("rate", sampleRate).put(CaptureBacklogGuard.START_KEY_TRIM, trimBacklog)
         if (captureMethod != "auto") cfg.put("capture", captureMethod)
         if (injectMethod != "auto") cfg.put("inject", injectMethod)
         startPending = true
