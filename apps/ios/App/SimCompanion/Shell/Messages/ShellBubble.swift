@@ -2,8 +2,8 @@
 // what is drawn). The text keeps its own direction (`ParsedMessage.rightToLeft`), whatever the app's language; links,
 // numbers and codes inside right-to-left text keep their order in left-to-right isolates (`ParsedMessage.isolates`).
 //
-// - Own messages on the trailing side on the button gradient, received ones on the card tint; the tail on the last of a
-//   run (`BubbleShape`, the development screen's outline, unchanged).
+// - Own messages on the trailing side on the button gradient, received ones on the system grey (D36: as the iPhone's
+//   Messages app, light or dark); the tail on the last of a run (`BubbleShape`, the development screen's outline).
 // - The delivery status under an own message is a symbol and a word (`IssueKeys`), with its issue under it; an
 //   unknown outcome is never drawn like "Sent".
 // - A one-time code is copied only by an explicit tap: on the code itself, or "Copy code" in the menu, whose label and
@@ -46,7 +46,7 @@ struct ShellBubble: View {
                     .foregroundStyle(mine ? ShellTheme.buttonLabel : ShellTheme.textPrimary)
                     .padding(.horizontal, ShellMetrics.grid * 3)
                     .padding(.vertical, ShellMetrics.grid * 2)
-                    .background(mine ? AnyShapeStyle(Self.mineFill) : AnyShapeStyle(ShellTheme.cardTint),
+                    .background(mine ? AnyShapeStyle(Self.mineFill) : AnyShapeStyle(ShellTheme.incomingBubble),
                                 in: BubbleShape(mine: onRight, tail: entry.tail))
                     .environment(\.openURL, OpenURLAction { url in open(url) })
                     .modifier(ShellSpokenLabel(spoken: SpokenText.message(parsed, codeWord: ShellKey.spokenCode.localized)))

@@ -77,4 +77,25 @@ class GatewaySetupFlowTest {
         assertEquals(PairView.PAIR_AGAIN, GatewaySetupFlow.pairView(PairingState.REPAIR_REQUIRED, false, false))
         assertEquals(PairView.PAIRED, GatewaySetupFlow.pairView(PairingState.PAIRED, false, false))
     }
+
+    /**
+     * The progress bar under the top bar (D37): step n of 5 fills n fifths, so it grows by one fifth a step and is full
+     * on the last numbered step; Welcome and Home (number 0) have no bar, nor has any number outside the steps.
+     */
+    @Test fun theProgressBarFollowsTheNumberedSteps() {
+        for (step in Step.entries) {
+            val p = GatewaySetupFlow.progress(step.number)
+            if (step.number == 0) {
+                assertNull("$step", p)
+            } else {
+                assertEquals("$step", step.number / 5f, p!!, 0f)
+            }
+        }
+        assertEquals(0.2f, GatewaySetupFlow.progress(Step.NEARBY.number)!!, 0f)
+        assertEquals(0.6f, GatewaySetupFlow.progress(Step.PAIRED.number)!!, 1e-6f)
+        assertEquals(1f, GatewaySetupFlow.progress(Step.BATTERY.number)!!, 0f)
+        assertEquals(5, GatewaySetupFlow.NUMBERED)
+        assertNull(GatewaySetupFlow.progress(-1))
+        assertNull(GatewaySetupFlow.progress(GatewaySetupFlow.NUMBERED + 1))
+    }
 }

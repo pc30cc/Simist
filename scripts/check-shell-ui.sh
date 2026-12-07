@@ -4,9 +4,10 @@
 # gateway/ui/theme/Shell*.kt under apps/android/app/src/main/kotlin/com/example/simcompanion). Outside comments it fails
 # on:
 #   - a literal text passed to a call that shows text: any argument of `Text(`, of the shell's own components
-#     (PrimaryGradientButton, SecondaryButton, StatusPill, ShellRow, UnavailableRow, BodyText, SetupStepChip, ShellPage,
-#     TopBarIcon, CardTitle, Fact) or a `contentDescription =` that is a string literal, positional or named, on one
-#     line or spread over several (`Text(\n    "…",`): every shell text comes from the string tables;
+#     (ShellButton, SectionHeader, StatusLabel, ShellRow, UnavailableRow, BodyText, ShellPage, TopBarIcon since D37's
+#     Material 3 shell; PrimaryGradientButton, SecondaryButton, StatusPill, SetupStepChip, CardTitle, Fact of the D21
+#     preview stay listed) or a `contentDescription =` that is a string literal, positional or named, on one line or
+#     spread over several (`Text(\n    "…",`): every shell text comes from the string tables;
 #   - a colour that is not a token: `Color(0x…)`, `Color.White` and the other named colours (Transparent and
 #     Unspecified are allowed) or `.copy(alpha = <number>)` outside ui/theme/ShellColors.kt, the mirror of
 #     packages/design/tokens.json (ShellColorsTest checks the contrast of the tokens only);
@@ -51,7 +52,10 @@
 #     dim the sample banner and swallow its Exit) used without `.sheetSampleBanner(` chained right after its call
 #     (review HC2-4; COPY-RULES.md section 6: the sample banner is in every frame of the sample phone);
 #   - stored: `UserDefaults`, `@AppStorage`, `@SceneStorage`, `NSUbiquitousKeyValueStore`: the shell adds no stored
-#     data, its state is memory only (review SEC-R2-2; the app's root reads launch arguments outside this scope).
+#     data, its state is memory only (review SEC-R2-2; the app's root reads launch arguments outside this scope);
+#   - appearance: a forced light or dark look (`.preferredColorScheme(.dark|.light)`, `.environment(\.colorScheme,
+#     .dark|.light)`, `.toolbarColorScheme(.dark|.light…)`): the shell follows the iPhone's appearance setting (owner
+#     decision D36), except the sample call picture (Shell/Demo/SampleCallPreview.swift), dark as a call screen is.
 # `--self-test` writes a failing and a passing fixture for every pattern of both scopes (multi-line calls and the
 # shell's components included) into a temporary tree and requires the check to fail on each failing one and on no
 # passing one, then checks the real tree. The real tree needs at least one file in one of the two scopes: each
@@ -85,7 +89,8 @@ SCOPE = [f"{KOTLIN}/shell/**/*.kt", f"{KOTLIN}/ui/components/**/*.kt", f"{KOTLIN
 # Calls whose arguments are shown or read out as text: Compose's Text and the shell's own components (their String
 # parameters are titles, labels, reasons and descriptions). QrCard is left out: its text is the pairing payload.
 TEXT_CALLS = ["Text", "PrimaryGradientButton", "SecondaryButton", "StatusPill", "ShellRow", "UnavailableRow", "BodyText",
-              "SetupStepChip", "ShellPage", "TopBarIcon", "CardTitle", "Fact"]
+              "SetupStepChip", "ShellPage", "TopBarIcon", "CardTitle", "Fact", "ShellButton", "SectionHeader",
+              "StatusLabel"]
 TEXT_CALL = re.compile(r"(?<![\w.])(" + "|".join(TEXT_CALLS) + r")\s*\(")
 NAMED = re.compile(r"\s*[A-Za-z_]\w*\s*=(?!=)\s*")
 LITERAL_DESCRIPTION = re.compile(r"\bcontentDescription\s*=(?!=)")
@@ -151,6 +156,12 @@ LITERAL_FAILING = [
     'ShellPage(title = "Home", onBack = null) {}',
     'TopBarIcon(R.drawable.ic_shell_settings, "Settings", onSettings)',
     'Icon(painterResource(R.drawable.ic_shell_qr), contentDescription = "Pairing code")',
+    'ShellButton("Next", onNext)',
+    'ShellButton(\n        text = "Forget this iPhone",\n        onClick = forget,\n        style = ShellButtonStyle.DESTRUCTIVE,\n    )',
+    'SectionHeader("SIM cards")',
+    'StatusLabel("Not yet", StatusTone.ATTENTION)',
+    'ShellRow(title = "Battery", shapes = shapes, icon = R.drawable.ic_shell_battery)',
+    'UnavailableRow(stringResource(R.string.shell_sim_needs_access), "Allow phone access", shapes)',
 ]
 LITERAL_PASSING = [
     "Text(stringResource(R.string.shell_status_linked_title))",
@@ -164,6 +175,10 @@ LITERAL_PASSING = [
     'QrCard(ui.qrText)',
     'val description = stringResource(R.string.shell_qr_description)',
     'Text(name, style = MaterialTheme.typography.titleMedium, color = ShellColors.TextPrimary)',
+    'ShellButton(stringResource(R.string.shell_next), onNext, enabled = GatewaySetupFlow.canContinue(step, facts.setup))',
+    'StatusLabel(stringResource(row.state.label), StatusTone.of(row.state))',
+    'ShellRow(title = name, shapes = shapes, icon = R.drawable.ic_shell_sim, supporting = row.carrier)',
+    'fun ShellButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {}',
 ]
 EXTRA_PASSING = [
     '// Text("Linked") and TextAlign.Left in a line comment',
@@ -352,6 +367,8 @@ SWIFT_SCOPE = [f"{IOS_SHELL}/**/*.swift"]
 # The sample phone's code: no command path (D17-UI-PLAN.md section 4, rule 6).
 DEMO_SCOPE = [f"{IOS_SHELL}/Demo/**/*.swift", "apps/ios/Sources/SimCompanionShell/Demo*.swift"]
 THEME_FILE = f"{IOS_SHELL}/Design/ShellTheme.swift"
+# The one shell file that may force an appearance: the sample call picture is dark, as the iPhone's call screen is (D36).
+APPEARANCE_FILE = f"{IOS_SHELL}/Demo/SampleCallPreview.swift"
 # Views drawn over the whole shell, bars included: each use must chain `.sheetSampleBanner(` right after its call.
 COVERING_VIEWS = ["TourSpotlight"]
 COVERING_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(COVERING_VIEWS) + r")\s*\(")
@@ -386,6 +403,9 @@ SWIFT_PATTERNS = [
     ("colour", re.compile(r"\bUIColor\b"), "UIColor: use a ShellTheme token"),
     ("stored", re.compile(r"\bUserDefaults\b|@(?:AppStorage|SceneStorage)\b|\bNSUbiquitousKeyValueStore\b"),
      "stored data: the shell keeps its state in memory only (review SEC-R2-2)"),
+    ("appearance", re.compile(r"\.(?:preferredColorScheme|toolbarColorScheme)\(\s*\.(?:dark|light)\b"
+                              r"|\\\.colorScheme\s*,\s*\.(?:dark|light)\b"),
+     "a forced light or dark look: the shell follows the iPhone's appearance setting (owner decision D36)"),
 ]
 # On comment-free code with strings kept: SF Symbols that point left or right instead of following the layout.
 SF_DIRECTION = re.compile(r"\"(?:chevron|arrow)\.(?:left|right)\b")
@@ -485,6 +505,9 @@ SWIFT_FAILING = [
     ("colour", "let tint = UIColor.systemGreen"),
     ("stored", "UserDefaults.standard.set(true, forKey: key)"),
     ("stored", "@AppStorage(key) private var seen = false"),
+    ("appearance", "content.preferredColorScheme(.dark)"),
+    ("appearance", "content.environment(\\.colorScheme, .dark)"),
+    ("appearance", ".toolbarColorScheme(.light, for: .navigationBar, .tabBar)"),
     ("glass", "content.glassEffect(.regular, in: .capsule)"),
     ("glass", "GlassEffectContainer { content }"),
     ("glass", "button.buttonStyle(.glass)"),
@@ -510,6 +533,8 @@ SWIFT_PASSING = [
     'Image(systemName: "phone.arrow.up.right")',
     ".frame(maxWidth: .infinity, alignment: .trailing)",
     "Text(shell: .previewNote).lineLimit(3)",
+    "@Environment(\\.colorScheme) private var scheme",
+    ".preferredColorScheme(nil)",
     ".textCase(nil)",
     ".foregroundStyle(ShellTheme.textPrimary)",
     ".background(Color.clear)",
@@ -766,10 +791,13 @@ def swift_findings(root):
                 number, line = at(m.start())
                 out.append(("glass", f"{rel}:{number}: {m.group(0)} outside an iOS 26 availability block: {line}"))
         theme_file = path.as_posix().endswith(THEME_FILE)
+        appearance_file = path.as_posix().endswith(APPEARANCE_FILE)
         debug = debug_lines(bare_lines)
         for number, (line, bare_line) in enumerate(zip(lines, bare_lines), 1):
             for cls, pattern, why in SWIFT_PATTERNS:
                 if cls == "colour" and theme_file:
+                    continue
+                if cls == "appearance" and appearance_file:
                     continue
                 if pattern.search(bare_line):
                     out.append((cls, f"{rel}:{number}: {why}: {line.strip()}"))
@@ -823,6 +851,15 @@ def swift_self_test():
         if got:
             print(f"SELF-TEST FAIL (swift): ShellTheme.swift gave {got}, expected nothing"); ok = False
         theme.unlink()
+        # A forced appearance only in the sample call picture.
+        picture = base / APPEARANCE_FILE
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        picture.write_text("import SwiftUI\nfunc f(_ v: some View) -> some View { v.preferredColorScheme(.dark) }\n",
+                           encoding="utf-8")
+        got = swift_findings(base)[1]
+        if got:
+            print(f"SELF-TEST FAIL (swift): SampleCallPreview.swift gave {got}, expected nothing"); ok = False
+        picture.unlink()
         # The sample phone's code names no live path; the rest of the shell may.
         target.write_text("import SwiftUI\nlet p: PhoneCenter? = nil\n", encoding="utf-8")
         if swift_findings(base)[1]:
@@ -866,7 +903,7 @@ def swift_self_test():
                 print(f"SELF-TEST FAIL (swift): {rel} {'not ' if read else ''}checked"); ok = False
             p.unlink()
     failing = len(SWIFT_FAILING) + len(SWIFT_LITERAL_FAILING) + 1 + len(DEMO_FAILING)
-    passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + len(DEMO_FAILING) + len(DEMO_PASSING)
+    passing = len(SWIFT_PASSING) + len(SWIFT_LITERAL_PASSING) + 1 + 1 + 1 + len(DEMO_FAILING) + len(DEMO_PASSING)
     print(f"self-test (swift): {len(SWIFT_PATTERNS) + 5} patterns ({len(DEMO_ALTERNATIVES)} demo alternatives, each "
           f"needed), {failing} failing and {passing} passing fixtures, scope: {'pass' if ok else 'FAIL'}")
     return ok

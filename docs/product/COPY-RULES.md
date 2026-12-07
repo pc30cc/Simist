@@ -16,11 +16,13 @@ reviews each translation (`docs/l10n/REVIEW.md`).
   D17). The reference app's name is never written into the repository, not in copy, comments, tests or deny-lists.
 - The phrases that `docs/BACKLOG.md` quotes from the reference screens (section 9 below) are never used word for word,
   in English or in a direct translation. Our replacements are in the glossary.
-- The app name comes from one key (`app.name`, placeholder "SIM Companion", D01). The development display names stay
-  as they are and the shell adds no translation of them: on iOS `CFBundleDisplayName` "SIM Companion (dev)"
-  (project.yml) is not localized, and no `InfoPlist.strings` carries it; on Android `app_name` is "SIM Companion (dev)"
-  and, already today, "SIM Companion (توسعه)" in Persian (`values-fa/strings.xml`), so the launcher label differs
-  under a Persian system or app language (`DEV-UI-CONTRACT.md` section 10).
+- The app name comes from one key (`app.name`, "2Tell" since owner decision D36; "SIM Companion" before). The
+  home-screen names are the same word in every language: on iOS `CFBundleDisplayName` "2Tell" (project.yml) is not
+  localized, and no `InfoPlist.strings` carries it; on Android `app_name` is "2Tell" in `values/strings.xml` and
+  `values-fa/strings.xml` (before D36: "SIM Companion (dev)", and "SIM Companion (توسعه)" in Persian). The lab
+  activity is "2Tell Lab". Identifiers stay the `com.example.simcompanion.*` placeholders (D01 open). Turkish adds
+  its suffix after an apostrophe (2Tell'i, 2Tell'de); right-to-left languages follow the direction rules of
+  `docs/l10n/STYLE.md` (a value never starts with the Latin name without a right-to-left mark).
 - No impersonation of Apple's Phone or Messages apps (spec §21), and no Apple or Google artwork. iOS uses SF Symbols
   through the system API; Android uses Material Symbols as vector drawables or our own glyphs.
 
@@ -73,7 +75,7 @@ Rules:
   line: "Using your saved pairing". Other states: "Looking for your Android phone", "Can't reach your Android phone",
   "Reconnecting", "Not paired", "Pair again", "Bluetooth isn't allowed". Each has one action (section 7). A READY link
   without the command session reached the Android phone, so it is never "Looking" or "Can't reach": "Your Android
-  phone can't take requests from here", with "SIM Companion on your Android phone may be too old for this iPhone"
+  phone can't take requests from here", with "2Tell on your Android phone may be too old for this iPhone"
   ("may": the cause is not observable on the iPhone) and no action. The 60 s looking window starts when the link
   drops, not at the last time the app happened to check while linked.
 - Gateway: "Linked to your iPhone" only for READY plus auth PAIRED. Others: "Waiting for your iPhone", "Link is off",
@@ -139,9 +141,9 @@ Rules:
   return-to-call banner is never shown under the sample banner (`D17-UI-PLAN.md` section 4, rule 6).
 
 ## 7. Unavailable features and recovery
-- One reason and one action. Examples: "Not shared by your Android phone. Allow it in SIM Companion on that phone." /
-  "Bluetooth isn't allowed for SIM Companion. Open Settings." / "Can't reach your Android phone. Check that it is
-  nearby, Bluetooth is on on both phones and SIM Companion is running there."
+- One reason and one action. Examples: "Not shared by your Android phone. Allow it in 2Tell on that phone." /
+  "Bluetooth isn't allowed for 2Tell. Open Settings." / "Can't reach your Android phone. Check that it is
+  nearby, Bluetooth is on on both phones and 2Tell is running there."
 - Never a disabled switch that looks like a setting; use an unavailable row with an info symbol.
 - Avoid repeated permission prompts after a refusal; offer the Settings path (spec §21).
 - Destructive actions ("Forget this phone", "Delete copies from this iPhone", "Forget this iPhone") use a destructive
@@ -166,7 +168,8 @@ used word for word, in English or translated directly, and they go on the `check
 
 ## 10. Checks
 - `scripts/check-l10n.py` (U4, U5): a deny-list over the English source (full calling, HD, unlimited, other product
-  names except iPhone and Android, the section 9 phrases), placeholder parity, plural categories, draft headers, and
+  names except iPhone, Android and the app's own name as written, "2Tell" (D36; any other spelling is still
+  caught), the section 9 phrases), placeholder parity, plural categories, draft headers, and
   no `NSMicrophoneUsageDescription` or `CFBundleDisplayName` in any `InfoPlist.strings` (section 5). Two entries also
   look at the translations (review round 3): the setup chip (`shell_setup_step`, `setup.chip`) carries no 'step' word
   in any language (步, adım, خطوة, مرحله/گام, مرحلہ/قدم, langkah/tahap), and the Chinese drafts never say a call is

@@ -12,7 +12,7 @@
 
 public enum ShellKey: String, Sendable, CaseIterable {
     // App
-    case appName = "app.name" // SIM Companion (placeholder, D01; not translated)
+    case appName = "app.name" // 2Tell (owner decision D36; not translated)
 
     // Link status (LinkBadge, CompanionStatus)
     case statusLinked = "status.linked" // Linked
@@ -23,7 +23,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
 
     // Recovery (CompanionStatus)
     case recoveryBluetoothNotAllowed = "recovery.bluetooth_not_allowed" // Bluetooth isn't allowed
-    case recoveryBluetoothNotAllowedDetail = "recovery.bluetooth_not_allowed.detail" // Allow Bluetooth for SIM Companion in Settings.
+    case recoveryBluetoothNotAllowedDetail = "recovery.bluetooth_not_allowed.detail" // Allow Bluetooth for 2Tell in Settings.
     case recoveryNotPairedDetail = "recovery.not_paired.detail" // Pair this iPhone with your Android phone to start.
     case recoveryPairing = "recovery.pairing" // Pairing with your Android phone
     case recoveryPairAgain = "recovery.pair_again" // Pair again
@@ -31,14 +31,14 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case recoveryUnpairedOnAndroid = "recovery.unpaired_on_android" // Unpaired on your Android phone
     case recoveryUnpairedOnAndroidDetail = "recovery.unpaired_on_android.detail" // Your Android phone no longer has this pairing. Pair again to use it.
     case recoveryLinkNotUsable = "recovery.link_not_usable" // Your Android phone can't take requests from here
-    case recoveryLinkNotUsableDetail = "recovery.link_not_usable.detail" // The phones found each other, but this iPhone can't send requests over this link. SIM Companion on your Android phone may be too old for this iPhone.
+    case recoveryLinkNotUsableDetail = "recovery.link_not_usable.detail" // The phones found each other, but this iPhone can't send requests over this link. 2Tell on your Android phone may be too old for this iPhone.
     case recoveryReconnecting = "recovery.reconnecting" // Reconnecting
     case recoveryLooking = "recovery.looking" // Looking for your Android phone
     case recoveryCannotReach = "recovery.cannot_reach" // Can't reach your Android phone
     case recoveryCannotReachDetail = "recovery.cannot_reach.detail" // Check these:
     case recoveryTipNearby = "recovery.tip.nearby" // Your Android phone is nearby.
     case recoveryTipBluetooth = "recovery.tip.bluetooth" // Both phones have Bluetooth on.
-    case recoveryTipRunning = "recovery.tip.running" // SIM Companion is running on the Android phone.
+    case recoveryTipRunning = "recovery.tip.running" // 2Tell is running on the Android phone.
     case recoveryLinkStopped = "recovery.link_stopped" // Link stopped on this iPhone
     case recoveryLinkStoppedDetail = "recovery.link_stopped.detail" // Nothing is looking for your Android phone.
     case recoveryStartOnDevelopmentScreens = "recovery.start_on_development_screens" // For now, start the link on the development screens.
@@ -73,8 +73,8 @@ public enum ShellKey: String, Sendable, CaseIterable {
 
     // Reasons (ShellFeature)
     case reasonNotLinked = "reason.not_linked" // Link with your Android phone to use this.
-    case reasonNotSharedAllow = "reason.not_shared.allow" // Allow it in SIM Companion on that phone.
-    case reasonNotSharedDefaultPhoneApp = "reason.not_shared.default_phone_app" // It needs SIM Companion as the default phone app on that phone.
+    case reasonNotSharedAllow = "reason.not_shared.allow" // Allow it in 2Tell on that phone.
+    case reasonNotSharedDefaultPhoneApp = "reason.not_shared.default_phone_app" // It needs 2Tell as the default phone app on that phone.
     case reasonCallAudio = "reason.call_audio" // For now you talk on the Android phone.
     case reasonUssdNotOffered = "reason.ussd_not_offered" // Your Android phone doesn't offer USSD codes yet.
     case reasonChooseWhatToCopy = "reason.choose_what_to_copy" // For now copying starts by itself once the phones are linked.
@@ -131,7 +131,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
 
     // Command issues (IssueKeys.key(CommandIssue)); "Nothing was sent" only where nothing was sent.
     case issueNotConnected = "issue.not_connected" // Not linked to your Android phone. Nothing was sent.
-    case issueProtocolTooOld = "issue.protocol_too_old" // SIM Companion on your Android phone is too old for this. Nothing was sent.
+    case issueProtocolTooOld = "issue.protocol_too_old" // 2Tell on your Android phone is too old for this. Nothing was sent.
     case issueFeatureNotServed = "issue.feature_not_served" // Your Android phone doesn't offer this right now. Nothing was sent.
     case issueInvalidNumber = "issue.invalid_number" // This number isn't valid. Nothing was sent.
     case issueServiceCodeRefused = "issue.service_code_refused" // Codes with * or # can't be dialled as a number. Nothing was sent.
@@ -139,7 +139,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case issueCallNotFound = "issue.call_not_found" // The call has ended.
     case issueActionNotOffered = "issue.action_not_offered" // This isn't available for the call right now.
     case issueEmergencyNumberRefused = "issue.emergency_number_refused" // Emergency numbers are never dialled through your Android phone from here. Use this iPhone's own Phone app.
-    case issueRoleNotHeld = "issue.role_not_held" // Refused: SIM Companion isn't the default phone or messages app on your Android phone.
+    case issueRoleNotHeld = "issue.role_not_held" // Refused: 2Tell isn't the default phone or messages app on your Android phone.
     case issuePermissionMissing = "issue.permission_missing" // Refused: a permission is missing on your Android phone.
     case issueSimUnavailable = "issue.sim_unavailable" // Refused: the chosen SIM isn't available.
     case issueConsentRequired = "issue.consent_required" // Refused: this needs your consent on your Android phone first.
@@ -300,12 +300,12 @@ public enum ShellKey: String, Sendable, CaseIterable {
     // Setup (U8): Welcome, "Setup 1 of 2: Pair", the scan sheet, "Setup 2 of 2: What your Android phone shares", Ready
     case welcomeTitle = "welcome.title" // Welcome
     case welcomeLead = "welcome.lead" // Texts and calls go through your Android phone's SIM.
-    case welcomeFactNearby = "welcome.fact.nearby" // Your Android phone, with its SIM, stays nearby and runs SIM Companion.
+    case welcomeFactNearby = "welcome.fact.nearby" // Your Android phone, with its SIM, stays nearby and runs 2Tell.
     case welcomeFactBluetooth = "welcome.fact.bluetooth" // The two phones link directly over Bluetooth.
     case welcomeFactNoServer = "welcome.fact.no_server" // Nothing goes through a server.
     case actionSetUp = "action.set_up" // Set up
     case pairTitle = "pair.title" // Pair with your Android phone
-    case pairStepOpen = "pair.step.open" // On your Android phone, touch and hold the SIM Companion icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone.
+    case pairStepOpen = "pair.step.open" // On your Android phone, touch and hold the 2Tell icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone.
     case pairStepScan = "pair.step.scan" // Scan the code your Android phone shows.
     case actionScan = "action.scan" // Scan the code
     case pairWaitingDetail = "pair.waiting.detail" // Keep both phones close until this finishes.
@@ -322,7 +322,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case scanCamera = "scan.camera" // Camera for scanning the pairing code
     case scanRead = "scan.read" // Code read
     case scanDeniedTitle = "scan.denied.title" // The camera isn't allowed
-    case scanDeniedDetail = "scan.denied.detail" // To scan the code, allow the camera for SIM Companion in Settings.
+    case scanDeniedDetail = "scan.denied.detail" // To scan the code, allow the camera for 2Tell in Settings.
     case forgetTitle = "forget.title" // Forget your Android phone?
     case forgetMessage = "forget.message" // This iPhone forgets the pairing and deletes what it copied: messages, call history, contacts and this app's notifications. To link again, pair again.
     case forgetConfirm = "forget.confirm" // Forget
@@ -416,16 +416,16 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case helpCheckRoundTrip = "help.check.round_trip" // Last round trip
     case helpCheckNext = "help.check.next" // Next step
     case helpNextNone = "help.next.none" // Nothing to do. The phones are linked.
-    case helpNextAllowAll = "help.next.allow_all" // Your Android phone shares nothing yet. Open SIM Companion on that phone and allow the parts listed above.
+    case helpNextAllowAll = "help.next.allow_all" // Your Android phone shares nothing yet. Open 2Tell on that phone and allow the parts listed above.
     case helpNextAllowSome = "help.next.allow_some" // Some parts aren't shared yet. Each one above says what to change on your Android phone.
     case helpNextWaitStatus = "help.next.wait_status" // Wait a moment while your Android phone reports what it shares.
     case helpNextWaitLooking = "help.next.wait_looking" // Keep both phones close. This iPhone keeps looking for your Android phone.
     case helpNextChecklist = "help.next.checklist" // Go through the checklist above.
-    case helpNextUpdate = "help.next.update" // Check that SIM Companion on your Android phone is up to date.
+    case helpNextUpdate = "help.next.update" // Check that 2Tell on your Android phone is up to date.
     case helpNextSample = "help.next.sample" // This is the sample phone. It has no link: exit it to check your Android phone.
     case helpTipsTitle = "help.tips.title" // If something doesn't work
     case helpLastProblem = "help.last_problem" // The last request
-    case helpTipNotShared = "help.tip.not_shared" // If a part says it isn't shared by your Android phone, allow it in SIM Companion on that phone.
+    case helpTipNotShared = "help.tip.not_shared" // If a part says it isn't shared by your Android phone, allow it in 2Tell on that phone.
     case helpTipPairing = "help.tip.pairing" // If pairing stops, show a new code on your Android phone and scan it again.
     case helpTourAgain = "help.tour_again" // Take the tour again
     case actionTakeTour = "action.take_tour" // Take the tour

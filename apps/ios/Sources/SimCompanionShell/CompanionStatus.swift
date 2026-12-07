@@ -83,7 +83,7 @@ public enum CompanionStatus: String, Sendable, CaseIterable {
     case linked
     /// The link is READY but the command session is not up (`CommandClient.connected` false): the Android phone was
     /// reached, so neither "Looking" nor the reach checklist applies, and no timer runs. The cause is not observable
-    /// from here (`CommandClient` keeps the agreed minor private): most likely SIM Companion on the Android phone is too
+    /// from here (`CommandClient` keeps the agreed minor private): most likely 2Tell on the Android phone is too
     /// old for commands (`CommandIssue.protocolTooOld`), so the detail says "may be". No action: nothing on this iPhone
     /// fixes it.
     case linkNotUsable

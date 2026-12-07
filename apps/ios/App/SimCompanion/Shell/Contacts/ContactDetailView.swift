@@ -1,8 +1,16 @@
 // A contact's details, and a number's details when it is no contact's (D17-UI-PLAN.md section 8; `ContactsPresenter`
-// decides each number's actions). Each number with its type (a custom label as written) in a left-to-right isolate.
-// Call only while placing calls is offered, Message only while sending texts is; Copy always. When Call or Message is
-// not offered, its one reason is shown once under the numbers. A call goes through `ShellModel.call`: an emergency
-// number goes to this iPhone's own Phone app, never to the Android phone. No add, edit or photos.
+// decides each number's actions). Drawn as the iPhone's own Contacts app draws a contact (owner decision D36), light or
+// dark with the iPhone: the monogram large at the top, the name and organization under it, a row of round Message and
+// Call buttons, then an inset-grouped section of numbers, each with its type (a custom label as written) above it.
+//
+// - Message and Call act on the numbers that offer them (`ContactDetail.messageTargets`, `callTargets`): one number
+//   at once, several through a menu of the numbers. A button no number offers is not shown; the reasons for what is
+//   not offered are listed once under the numbers (`ContactDetail.reasons`). No video, mail or other button the
+//   Android phone cannot serve.
+// - A number's row calls it on a tap while Call is offered (its number in the accent colour, as on the iPhone); its
+//   context menu offers Call and Message when offered, and Copy number always (Copy number is also a VoiceOver action).
+// - Each number in a left-to-right isolate. A call goes through `ShellModel.call`: an emergency number goes to this
+//   iPhone's own Phone app, never to the Android phone. No add, edit, photos or "my card".
 
 import SimCompanionPhone
 import SimCompanionProtocol
@@ -28,35 +36,11 @@ struct ShellContactDetailView: View {
     let contactID: UInt64
 
     var body: some View {
-        let context = model.listContext
         let contact = model.source.store.contactList.first { $0.id == contactID }
-        ScrollView {
-            if let contact {
-                let detail = ContactsPresenter().detail(contact, context: context)
-                VStack(spacing: ShellMetrics.cardGap) {
-                    VStack(spacing: ShellMetrics.grid * 2) {
-                        ShellAvatar(initials: detail.initials, tile: detail.avatarTile, large: true)
-                        Text(verbatim: detail.title)
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(ShellTheme.textPrimary)
-                            .multilineTextAlignment(.center)
-                        if let organization = detail.organization {
-                            Text(verbatim: organization)
-                                .font(.subheadline)
-                                .foregroundStyle(ShellTheme.textSecondary)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
-                    ShellNumbersCard(model: model, numbers: detail.numbers)
-                }
-                .padding(.horizontal, ShellMetrics.screenMargin)
-                .padding(.vertical, ShellMetrics.grid * 4)
-            }
+        if let contact {
+            ShellDetailList(model: model, detail: ContactsPresenter().detail(contact, context: model.listContext),
+                            showsType: true)
         }
-        .shellScreenBackground()
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -66,125 +50,234 @@ struct ShellNumberDetailView: View {
     let number: String
 
     var body: some View {
-        let row = ContactsPresenter.numberRow(number, context: model.listContext)
-        ScrollView {
-            VStack(spacing: ShellMetrics.cardGap) {
-                VStack(spacing: ShellMetrics.grid * 2) {
-                    ShellAvatar(initials: "", tile: ContactsPresenter.avatarTile(number), large: true)
-                    Text(verbatim: row.display)
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(ShellTheme.textPrimary)
-                        .environment(\.layoutDirection, .leftToRight)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                ShellNumbersCard(model: model, numbers: [row], showsType: false)
-            }
-            .padding(.horizontal, ShellMetrics.screenMargin)
-            .padding(.vertical, ShellMetrics.grid * 4)
-        }
-        .shellScreenBackground()
-        .navigationBarTitleDisplayMode(.inline)
+        ShellDetailList(model: model, detail: ContactsPresenter.numberDetail(number, context: model.listContext),
+                        showsType: false)
     }
 }
 
-/// The numbers with Call, Message and Copy, and the reasons once for what is not offered.
-private struct ShellNumbersCard: View {
+/// The details screen: header, round actions, numbers, reasons.
+private struct ShellDetailList: View {
     let model: ShellModel
-    let numbers: [ContactNumberRow]
-    var showsType = true
+    let detail: ContactDetail
+    /// The type above each number (a contact's); a lone number has none.
+    let showsType: Bool
+    /// The conversation Message opened.
+    @State private var opened: ShellOpenedThread?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ShellCard {
-            ForEach(numbers) { row in
-                VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
-                    VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
-                        if showsType {
-                            Text(verbatim: ShellFormat.phoneType(row.type))
-                                .font(.footnote)
-                                .foregroundStyle(ShellTheme.textSecondary)
-                        }
-                        Text(verbatim: row.display)
-                            .font(.shellRow)
-                            .foregroundStyle(ShellTheme.textPrimary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    // In one line when they fit, else one under the other (long words, large text).
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: ShellMetrics.grid * 2) { actions(row) }
-                        VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) { actions(row) }
-                    }
+        List {
+            Section {
+                header
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            }
+            Section {
+                ForEach(detail.numbers) { row in
+                    ShellNumberRow(model: model, row: row, showsType: showsType,
+                                   call: { call(row.number) }, message: { message(row.number) })
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                if !detail.reasons.isEmpty {
+                    VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
+                        ForEach(detail.reasons, id: \.self) { reason in
+                            ShellReasonLine(reason: reason)
+                        }
+                    }
+                    .padding(.top, ShellMetrics.grid)
+                }
             }
-            ForEach(reasons, id: \.self) { reason in
-                ShellReasonLine(reason: reason)
-            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $opened) { thread in
+            ShellThreadView(model: model, address: thread.address)
         }
     }
 
-    @ViewBuilder private func actions(_ row: ContactNumberRow) -> some View {
+    /// The monogram, the name and organization, and the round Message and Call buttons.
+    private var header: some View {
+        VStack(spacing: ShellMetrics.grid * 3) {
+            ShellAvatar(initials: detail.initials, large: true)
+            VStack(spacing: ShellMetrics.grid) {
+                Text(verbatim: detail.title)
+                    .font(.title.weight(.semibold))
+                    .foregroundStyle(ShellTheme.textPrimary)
+                    .multilineTextAlignment(.center)
+                if let organization = detail.organization {
+                    Text(verbatim: organization)
+                        .font(.subheadline)
+                        .foregroundStyle(ShellTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            if !detail.messageTargets.isEmpty || !detail.callTargets.isEmpty {
+                HStack(alignment: .top, spacing: ShellMetrics.grid * 3) {
+                    if !detail.messageTargets.isEmpty {
+                        ShellRoundAction(title: .actionMessage, symbol: "message.fill", targets: detail.messageTargets,
+                                         showsType: showsType) { message($0.number) }
+                    }
+                    if !detail.callTargets.isEmpty {
+                        ShellRoundAction(title: .actionCall, symbol: "phone.fill", targets: detail.callTargets,
+                                         showsType: showsType) { call($0.number) }
+                    }
+                }
+                .padding(.top, ShellMetrics.grid)
+            }
+        }
+        .padding(.vertical, ShellMetrics.grid * 2)
+    }
+
+    private func call(_ number: String) {
+        if let url = model.call(number, sim: nil) { openURL(url) }
+    }
+
+    private func message(_ number: String) {
+        opened = ShellOpenedThread(address: number)
+    }
+}
+
+/// One number: its type above it, the number in the accent colour while a tap calls it; Call, Message and Copy in its
+/// context menu, Copy also as a VoiceOver action.
+private struct ShellNumberRow: View {
+    let model: ShellModel
+    let row: ContactNumberRow
+    let showsType: Bool
+    let call: () -> Void
+    let message: () -> Void
+
+    var body: some View {
+        Group {
+            if row.call.isAvailable {
+                Button(action: call) { content(numberColour: ShellTheme.accent) }
+                    .accessibilityHint(Text(shell: .actionCall))
+            } else {
+                content(numberColour: ShellTheme.textPrimary)
+            }
+        }
+        .contextMenu { menu }
+        .accessibilityAction(named: Text(shell: .actionCopyNumber)) { copy() }
+    }
+
+    private func content(numberColour: Color) -> some View {
+        VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
+            if showsType {
+                Text(verbatim: ShellFormat.phoneType(row.type))
+                    .font(.subheadline)
+                    .foregroundStyle(ShellTheme.textPrimary)
+            }
+            Text(verbatim: row.display)
+                .font(.body)
+                .foregroundStyle(numberColour)
+        }
+        .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var menu: some View {
         if row.call.isAvailable {
-            ShellActionChip(title: .actionCall, symbol: "phone.fill") {
-                if let url = model.call(row.number, sim: nil) { openURL(url) }
+            Button(action: call) {
+                Label {
+                    Text(shell: .actionCall)
+                } icon: {
+                    Image(systemName: "phone")
+                }
             }
         }
         if row.message.isAvailable {
-            NavigationLink {
-                ShellThreadView(model: model, address: row.number)
+            Button(action: message) {
+                Label {
+                    Text(shell: .actionMessage)
+                } icon: {
+                    Image(systemName: "message")
+                }
+            }
+        }
+        Button(action: copy) {
+            Label {
+                Text(shell: .actionCopyNumber)
+            } icon: {
+                Image(systemName: "doc.on.doc")
+            }
+        }
+    }
+
+    private func copy() {
+        LocalPasteboard.copy(row.number)
+        model.show(ActionNotice.copied)
+    }
+}
+
+/// A round Message or Call button under the name: acts on the one number, or offers a menu of the numbers.
+private struct ShellRoundAction: View {
+    let title: ShellKey
+    let symbol: String
+    let targets: [ContactNumberRow]
+    let showsType: Bool
+    let act: (ContactNumberRow) -> Void
+
+    var body: some View {
+        if targets.count == 1, let only = targets.first {
+            Button {
+                act(only)
             } label: {
-                ShellActionChipLabel(title: .actionMessage, symbol: "message.fill")
+                ShellRoundActionLabel(title: title, symbol: symbol)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Menu {
+                ForEach(targets) { row in
+                    Button {
+                        act(row)
+                    } label: {
+                        ShellNumberChoice(row: row, showsType: showsType)
+                    }
+                }
+            } label: {
+                ShellRoundActionLabel(title: title, symbol: symbol)
             }
             .buttonStyle(.plain)
         }
-        ShellActionChip(title: .actionCopyNumber, symbol: "doc.on.doc") {
-            LocalPasteboard.copy(row.number)
-            model.show(ActionNotice.copied)
-        }
-    }
-
-    /// Why Call or Message is not offered, each reason once.
-    private var reasons: [ShellKey] {
-        var out: [ShellKey] = []
-        for row in numbers {
-            for state in [row.call, row.message] {
-                if case .unavailable(let reason?) = state, !out.contains(reason) { out.append(reason) }
-            }
-        }
-        return out
     }
 }
 
-/// A small action under a number.
-struct ShellActionChip: View {
-    let title: ShellKey
-    let symbol: String
-    let action: () -> Void
+/// A number in a menu of numbers: the number, and its type under it.
+private struct ShellNumberChoice: View {
+    let row: ContactNumberRow
+    let showsType: Bool
 
     var body: some View {
-        Button(action: action) {
-            ShellActionChipLabel(title: title, symbol: symbol)
+        Text(verbatim: row.display)
+        if showsType {
+            Text(verbatim: ShellFormat.phoneType(row.type))
         }
-        .buttonStyle(.plain)
     }
 }
 
-struct ShellActionChipLabel: View {
+/// A round action: the symbol in the accent colour on the cell colour, its word under it.
+private struct ShellRoundActionLabel: View {
     let title: ShellKey
     let symbol: String
+    @ScaledMetric(relativeTo: .title3) private var size = 56.0
 
     var body: some View {
-        Label {
-            Text(shell: title)
-        } icon: {
+        VStack(spacing: ShellMetrics.grid * 1.5) {
             Image(systemName: symbol)
+                .font(.title3.weight(.medium))
+                .foregroundStyle(ShellTheme.accent)
+                .frame(width: CGFloat(size), height: CGFloat(size))
+                .background(ShellTheme.cell, in: Circle())
+                .accessibilityHidden(true)
+            Text(shell: title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(ShellTheme.accent)
+                .multilineTextAlignment(.center)
         }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(ShellTheme.accent)
-        .padding(.horizontal, ShellMetrics.grid * 3)
-        .frame(minHeight: ShellMetrics.touchMin)
-        .background(ShellTheme.cardTint, in: Capsule())
-        .contentShape(Capsule())
+        .frame(minWidth: CGFloat(size) + ShellMetrics.grid * 4, minHeight: ShellMetrics.touchMin)
+        .contentShape(Rectangle())
     }
 }

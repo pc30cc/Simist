@@ -9,6 +9,9 @@
 //   otherwise the row carries the reason. A withheld or unknown caller has nothing to call back. Emergency numbers are
 //   routed before any call (`ShellSource.call`).
 // - Without call history (`CALL_LOG_SYNC` not served, not linked, no status yet) the list shows that reason.
+// - The row as on the iPhone's Phone app (owner decision D36): a tap calls back while calling back is offered, else it
+//   opens the number's details (where the reason is); the info button opens the details; a small symbol marks an
+//   outgoing call only. The kind's word is on the second line of every row, so a missed call is never colour alone.
 
 import Foundation
 import SimCompanionPhone
@@ -66,6 +69,16 @@ public enum RecentsFilter: String, Sendable, CaseIterable {
     public var word: ShellKey { self == .all ? .recentsFilterAll : .recentsFilterMissed }
 }
 
+/// What a tap on a recent call's row does.
+public enum RecentTap: Equatable, Sendable {
+    /// Calls the number back (`RecentRow.callBack` is offered).
+    case call
+    /// Opens the number's details, where Call, Message and Copy are, with the reason for any that is not offered.
+    case details
+    /// A withheld or unknown caller: nothing to call or open.
+    case none
+}
+
 public struct RecentRow: Equatable, Sendable, Identifiable {
     /// The gateway's call-log id.
     public let id: UInt64
@@ -83,6 +96,18 @@ public struct RecentRow: Equatable, Sendable, Identifiable {
     public let message: ActionState
     /// Made-up data of the sample phone.
     public let isSample: Bool
+
+    /// A tap on the row (D36: as on the iPhone, it calls back).
+    public var tap: RecentTap {
+        if number == nil { return .none }
+        return callBack.isAvailable ? .call : .details
+    }
+
+    /// The info button: the number's details, for any caller that has a number.
+    public var hasDetails: Bool { number != nil }
+
+    /// The small symbol before the name: outgoing calls only, as the iPhone's recents mark them.
+    public var directionSymbol: String? { kind == .outgoing ? kind.symbol : nil }
 }
 
 public struct RecentsPresenter: Equatable, Sendable {

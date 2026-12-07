@@ -1,12 +1,19 @@
-// The "Nightglass" tokens of the product shell (D17-UI-PLAN.md section 5) as SwiftUI values. The single source is
-// packages/design/tokens.json, mirrored in SimCompanionShell/ShellTokens.swift (checked on Linux by ShellTokensTests,
-// contrast thresholds included). This is the only file under Shell/ that turns colour components into a `Color`
-// (scripts/check-shell-ui.sh, class colour): every other shell view takes its colours from here.
+// The colours, spacing and fonts of the product shell. This is the only file under Shell/ that turns colour components
+// or UIKit colours into a SwiftUI `Color` (scripts/check-shell-ui.sh, class colour): every other shell view takes its
+// colours from here.
 //
-// Dark only in this round (`.preferredColorScheme(.dark)` on the shell root). System fonts only, Dynamic Type styles.
+// Light and dark follow the iPhone's appearance setting (owner decision D36; before it the shell was dark only, D28).
+// Every screen colour is a role of `ShellAppearance` (SimCompanionShell), drawn with the iPhone's own semantic and
+// system colours (`UIColor.label`, `.systemGroupedBackground`, `.systemBlue`, `.systemRed`, …), which the system
+// resolves for light, dark and Increase Contrast by itself; `ShellAppearanceTests` checks their contrast on Linux. The
+// "Nightglass" tokens (packages/design/tokens.json, ShellTokens.swift) stay only where the colour carries its own
+// background in both appearances: the primary button's gradient and the outgoing message bubble, the sample and call
+// banners, the icon tiles and the tour's scrim, and the sample call picture, which is dark as the iPhone's call screen
+// is. System fonts only, Dynamic Type styles.
 
 import SwiftUI
 import SimCompanionShell
+import UIKit
 
 extension Color {
     /// A token colour, opaque or at [opacity].
@@ -14,35 +21,72 @@ extension Color {
         let c = color.components
         self.init(.sRGB, red: c.red, green: c.green, blue: c.blue, opacity: opacity)
     }
+
+    /// One of the iPhone's own colours; it follows light, dark and Increase Contrast.
+    init(system: SystemColor) {
+        self.init(uiColor: system.uiColor)
+    }
+
+    /// A role's colour (`ShellAppearance`).
+    init(role: ShellRole) {
+        self.init(system: role.system)
+    }
+}
+
+extension SystemColor {
+    /// The UIKit colour of this name.
+    var uiColor: UIColor {
+        switch self {
+        case .label: return .label
+        case .secondaryLabel: return .secondaryLabel
+        case .tertiaryLabel: return .tertiaryLabel
+        case .separator: return .separator
+        case .systemFill: return .systemFill
+        case .systemBackground: return .systemBackground
+        case .systemGroupedBackground: return .systemGroupedBackground
+        case .secondarySystemGroupedBackground: return .secondarySystemGroupedBackground
+        case .systemGray: return .systemGray
+        case .systemGray5: return .systemGray5
+        case .systemBlue: return .systemBlue
+        case .systemGreen: return .systemGreen
+        case .systemOrange: return .systemOrange
+        case .systemRed: return .systemRed
+        case .white: return .white
+        }
+    }
 }
 
 enum ShellTheme {
     // MARK: Text
 
-    static var textPrimary: Color { Color(shell: ShellTokens.Text.primary) }
-    static var textSecondary: Color { Color(shell: ShellTokens.Text.secondary) }
-    static var textTertiary: Color { Color(shell: ShellTokens.Text.tertiary) }
-    /// Accent text, links and the tint of system controls.
-    static var accent: Color { Color(shell: ShellTokens.Text.accent) }
+    static var textPrimary: Color { Color(role: .textPrimary) }
+    /// Second lines, footnotes, section titles, captions.
+    static var textSecondary: Color { Color(role: .textSecondary) }
+    /// Chevrons and placeholder symbols only, never words.
+    static var textTertiary: Color { Color(role: .textTertiary) }
+    /// Links, the info button and the tint of system controls: the iPhone's own blue.
+    static var accent: Color { Color(role: .accent) }
 
-    // MARK: Background
+    // MARK: Surfaces
 
-    static var backgroundTop: Color { Color(shell: ShellTokens.Background.top) }
-    static var backgroundMiddle: Color { Color(shell: ShellTokens.Background.middle) }
-    static var backgroundBottom: Color { Color(shell: ShellTokens.Background.bottom) }
-    /// Under Reduce Transparency and Increase Contrast.
-    static var backgroundFlat: Color { Color(shell: ShellTokens.Background.flat) }
-    static var glow: Color { Color(shell: ShellTokens.Background.glow, opacity: ShellTokens.Background.glowOpacity) }
+    /// Plain lists (Recents, Contacts, Messages) and the keypad.
+    static var plainBackground: Color { Color(role: .background) }
+    /// Screens of cards and inset-grouped lists.
+    static var groupedBackground: Color { Color(role: .groupedBackground) }
+    /// A card or an inset-grouped row on the grouped background.
+    static var cell: Color { Color(role: .cell) }
+    static var separator: Color { Color(role: .separator) }
 
     // MARK: Cards (never glass)
 
-    static var cardTint: Color { Color(shell: ShellTokens.Card.tint, opacity: ShellTokens.Card.tintOpacity) }
-    /// Under Reduce Transparency.
-    static var cardSolid: Color { Color(shell: ShellTokens.Card.solid) }
+    /// A card's surface (the inset-grouped cell colour; opaque, so Reduce Transparency changes nothing).
+    static var cardTint: Color { cell }
+    /// The same surface where a solid one is asked for (Reduce Transparency, over a scrim).
+    static var cardSolid: Color { cell }
 
+    /// A card's outline: none, as an inset-grouped section has none; the separator under Increase Contrast.
     static func cardStroke(increasedContrast: Bool) -> Color {
-        Color(shell: ShellTokens.Card.stroke,
-              opacity: increasedContrast ? ShellTokens.Card.strokeOpacityIncreasedContrast : ShellTokens.Card.strokeOpacity)
+        increasedContrast ? separator : Color.clear
     }
 
     // MARK: Buttons
@@ -51,10 +95,26 @@ enum ShellTheme {
     static var buttonEnd: Color { Color(shell: ShellTokens.Button.gradientEnd) }
     static var buttonLabel: Color { Color(shell: ShellTokens.Button.label) }
     static var buttonGlow: Color { Color(shell: ShellTokens.Button.glow, opacity: ShellTokens.Button.glowOpacity) }
-    static var buttonDisabled: Color { Color(shell: ShellTokens.Button.disabled) }
-    static var buttonDisabledLabel: Color {
-        Color(shell: ShellTokens.Button.label, opacity: ShellTokens.Button.disabledLabelOpacity)
-    }
+    static var buttonDisabled: Color { Color(role: .fill) }
+    static var buttonDisabledLabel: Color { textSecondary }
+
+    // MARK: Keypad and contacts
+
+    static var keypadKey: Color { Color(role: .keypadKey) }
+    /// The keypad's green call button.
+    static var callButton: Color { Color(role: .callButton) }
+    /// The glyph on the call button and the initials on a monogram: white in both appearances.
+    static var glyphOnColour: Color { Color(role: .glyphOnColour) }
+    /// A contact's monogram circle.
+    static var monogram: Color { Color(role: .monogram) }
+
+    // MARK: Message bubbles
+
+    /// A received message's bubble (the system grey of the iPhone's own Messages app), on the plain background.
+    static var incomingBubble: Color { Color(role: .incomingBubble) }
+
+    /// Behind code in an outgoing bubble (on the button gradient, which is the same in both appearances).
+    static var outgoingCodeBackground: Color { Color(shell: ShellTokens.Background.top, opacity: 0.35) }
 
     // MARK: Banners
 
@@ -66,8 +126,8 @@ enum ShellTheme {
 
     // MARK: Guided tour
 
-    /// The scrim around the tour's spotlight: the flat background at 78 %, so the lit control and the tour card stand
-    /// out while the screen under it stays recognisable. The card itself is `cardSolid` (no tint over a scrim).
+    /// The scrim around the tour's spotlight: the dark token at 78 % in both appearances, so the lit control and the
+    /// tour card stand out while the screen under it stays recognisable. The card itself is `cardSolid`.
     static var tourScrim: Color { Color(shell: ShellTokens.Background.flat, opacity: 0.78) }
 
     // MARK: Icon tiles
@@ -76,14 +136,14 @@ enum ShellTheme {
 
     // MARK: Status (always with a symbol and a word, never colour alone)
 
+    /// A tone's symbol, outline or fill.
     static func tone(_ tone: StatusTone) -> Color {
-        switch tone {
-        case .success: return Color(shell: ShellTokens.Status.success)
-        case .info: return Color(shell: ShellTokens.Status.info)
-        case .warning: return Color(shell: ShellTokens.Status.warning)
-        case .danger: return Color(shell: ShellTokens.Status.danger)
-        case .neutral: return textSecondary
-        }
+        Color(role: ShellRole.tone(tone))
+    }
+
+    /// The word next to a tone's symbol (`ShellRole.toneText`: the red for danger, else the primary text).
+    static func toneText(_ tone: StatusTone) -> Color {
+        Color(role: ShellRole.toneText(tone))
     }
 }
 

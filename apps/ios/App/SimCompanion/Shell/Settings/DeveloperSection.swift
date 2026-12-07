@@ -25,7 +25,7 @@ struct DeveloperSection: View {
                     Image(systemName: "hammer")
                 }
                 .font(.footnote)
-                .foregroundStyle(ShellTheme.textTertiary)
+                .foregroundStyle(ShellTheme.textSecondary)
             }
         }
         .padding(.top, ShellMetrics.grid * 2)

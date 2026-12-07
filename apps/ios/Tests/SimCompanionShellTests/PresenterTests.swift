@@ -209,6 +209,39 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         #expect(none.empty == reason && none.note == nil)
     }
 
+    @Test func aTapCallsBackAsOnTheIPhoneOrOpensTheDetailsWithTheReason() {
+        let s = store(calls: calls, contacts: [person(1, "Maya", [n1])])
+        func rows(_ f: FeatureContext, sample: Bool = false) -> [UInt64: RecentRow] {
+            Dictionary(uniqueKeysWithValues: RecentsPresenter().list(s, context: context(s, features: f, sample: sample))
+                .rows.map { ($0.id, $0) })
+        }
+        let linked = rows(.live(linked: true, served: everything))
+        for id in [1, 2, 3, 4, 5] as [UInt64] {
+            #expect(linked[id]?.tap == .call && linked[id]?.hasDetails == true, "\(id)")
+        }
+        #expect(rows(.sample, sample: true)[3]?.tap == .call) // the sample phone's call only says what it did not do
+        // Calling back not offered: the tap opens the details, where the reason is; never a call.
+        for f in [FeatureContext.live(linked: true, served: everything.subtracting([.callDial])),
+                  .live(linked: false, served: everything), .live(linked: true, served: nil)] {
+            let r = rows(f)
+            #expect(r[1]?.tap == .details && r[3]?.tap == .details, "\(f)")
+            #expect(r[1]?.callBack.isAvailable == false)
+        }
+        // A withheld caller: nothing to call or open, in every state.
+        #expect(linked[6]?.tap == RecentTap.none && linked[6]?.hasDetails == false)
+        #expect(rows(.sample, sample: true)[6]?.tap == RecentTap.none)
+    }
+
+    @Test func onlyAnOutgoingCallCarriesTheSmallDirectionSymbolAndEveryRowItsWord() {
+        let s = store(calls: calls)
+        let rows = RecentsPresenter().list(s, context: context(s)).rows
+        #expect(rows.first { $0.id == 2 }?.directionSymbol == "phone.arrow.up.right")
+        for row in rows where row.id != 2 { #expect(row.directionSymbol == nil, "\(row.id)") }
+        // The second line's word: a missed call is never colour alone.
+        #expect(rows.first { $0.id == 3 }?.kind.word == .callTypeMissed)
+        #expect(rows.first { $0.id == 4 }?.kind.word == .callTypeDeclined)
+    }
+
     @Test func theSimBadgeShowsOnlyWithMoreThanOneSim() {
         let one = [sim("sample-ref-01", label: "Personal")]
         let two = one + [sim("sample-ref-02", label: "Work")]
@@ -419,6 +452,34 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         let notLinked = ContactsPresenter().detail(c, context: context(s, features: .live(linked: false, served: nil)))
         #expect(notLinked.numbers.allSatisfy { $0.call == .unavailable(.reasonNotLinked) })
         #expect(PhoneTypeLabel.of(SCv1_ContactPhone()) == .word(.phoneTypeOther))
+    }
+
+    @Test func theDetailsRoundButtonsActOnTheNumbersThatOfferThemAndTheReasonsShowOnce() {
+        var c = person(1, "Maya", [n1, n2])
+        var landline = SCv1_ContactPhone()
+        landline.number = "*100#" // a service code: never texted
+        landline.type = .home
+        c.phones.append(landline)
+        let s = store(contacts: [c])
+        let all = ContactsPresenter().detail(c, context: context(s))
+        #expect(all.callTargets.map(\.number) == [n1, n2, "*100#"])
+        #expect(all.messageTargets.map(\.number) == [n1, n2])
+        #expect(all.reasons.isEmpty)
+        let callsOnly = ContactsPresenter().detail(c, context: context(s, features: .live(linked: true, served: [.callDial])))
+        #expect(callsOnly.callTargets.count == 3 && callsOnly.messageTargets.isEmpty)
+        #expect(callsOnly.reasons == [.reasonNotSharedAllow]) // once, not once per number
+        let notLinked = ContactsPresenter().detail(c, context: context(s, features: .live(linked: false, served: nil)))
+        #expect(notLinked.callTargets.isEmpty && notLinked.messageTargets.isEmpty)
+        #expect(notLinked.reasons == [.reasonNotLinked])
+        let checking = ContactsPresenter().detail(c, context: context(s, features: .live(linked: true, served: nil)))
+        #expect(checking.reasons == [.pillChecking])
+        // A number that is no contact's: its own details, the number as the title, the same rules for its one row.
+        let lone = ContactsPresenter.numberDetail(n3, context: context(s, features: .live(linked: true, served: [.smsSend])))
+        #expect(lone.title == PhoneFormat.display(n3) && lone.initials.isEmpty && lone.organization == nil)
+        #expect(lone.numbers.map(\.number) == [n3] && lone.numbers.first?.type == .word(.phoneTypeOther))
+        #expect(lone.callTargets.isEmpty && lone.reasons == [.reasonNotSharedAllow])
+        #expect(ContactsPresenter.numberDetail(n3, context: context(s, features: .sample, sample: true)).isSample)
+        #expect(ContactsPresenter.reasons([]) == [])
     }
 
     @Test func aRowsInfoButtonFindsTheContactByItsLastTenDigits() {

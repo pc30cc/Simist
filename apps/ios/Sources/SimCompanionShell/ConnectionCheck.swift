@@ -7,7 +7,7 @@
 //   screens for a link stopped on this iPhone (debug builds), or one sentence. A READY link without the command session
 //   only says to check the version on the Android phone ("may be too old": the cause is not observable here).
 // - "Nothing to do" only when linked and nothing in the share list is "Not shared". Linked with a status that shares
-//   none of it (today's phones send features=[]) says so and points to SIM Companion on the Android phone; linked with
+//   none of it (today's phones send features=[]) says so and points to 2Tell on the Android phone; linked with
 //   some parts not shared points to the reason each of them shows (U10 review R1).
 // - The sample phone has no link status: its check says so and points to Exit.
 

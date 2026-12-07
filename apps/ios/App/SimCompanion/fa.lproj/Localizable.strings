@@ -44,7 +44,7 @@
 "pairing.scan.title" = "اسکن کد جفت‌سازی";
 "pairing.scan.camera" = "نمای دوربین برای کد جفت‌سازی";
 "pairing.scan.denied.title" = "دسترسی به دوربین نیست";
-"pairing.scan.denied.body" = "برای اسکن کد جفت‌سازی، در تنظیمات به SIM Companion اجازهٔ دوربین بدهید.";
+"pairing.scan.denied.body" = "برای اسکن کد جفت‌سازی، در تنظیمات به 2Tell اجازهٔ دوربین بدهید.";
 "pairing.waiting" = "در حال اتصال به گوشی اندروید…";
 "pairing.cancel" = "لغو";
 "pairing.unpair" = "لغو جفت‌سازی";

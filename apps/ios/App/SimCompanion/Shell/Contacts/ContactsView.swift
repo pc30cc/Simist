@@ -5,6 +5,11 @@
 // at the trailing edge (plain sections before; U9 review R9).
 // Contacts carries its "In testing" pill above the list while it shows live data (U9 review R4). No add, edit, "my
 // card" or photos.
+//
+// Drawn as the iPhone's own Contacts app draws its list (owner decision D36), light or dark with the iPhone: a large
+// title, search, a plain list of names under the system's section headers, the letters as a section index (iOS 26).
+// A row is the name alone, as there; the monogram is on the contact's details. Favourites stay a section at the top
+// (the iPhone keeps them in the Phone app's own tab; this shell has no such tab).
 
 import Foundation
 import SimCompanionShell
@@ -17,6 +22,9 @@ struct ShellContactsView: View {
     @State private var presenter = ContactsPresenter(
         letters: ArabicScriptOrder(language: Bundle.main.preferredLocalizations.first),
         latin: LatinSections(language: Bundle.main.preferredLocalizations.first))
+    /// The contact whose details are open. A row is a button, not a link, so that it carries no chevron, as on the
+    /// iPhone.
+    @State private var opened: ShellContactItem?
 
     var body: some View {
         let context = model.listContext
@@ -25,27 +33,23 @@ struct ShellContactsView: View {
             let testing = context.inTesting(ShellFeature.contactsList)
             if !testing.isEmpty {
                 ShellInTestingHeader(features: testing)
-                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
             if let note = outcome.note {
                 ShellListNote(note: note)
-                    .listRowBackground(Color.clear)
             }
             if let empty = outcome.empty {
                 ShellEmptyStateView(state: empty)
-                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
             ForEach(outcome.rows) { section in
                 Section {
                     ForEach(section.rows) { row in
-                        NavigationLink {
-                            ShellContactDetailView(model: model, contactID: row.id)
+                        Button {
+                            opened = ShellContactItem(id: row.id)
                         } label: {
                             ShellContactRowView(row: row)
                         }
-                        .listRowBackground(Color.clear)
                     }
                 } header: {
                     ShellSectionHeader(section: section)
@@ -55,11 +59,18 @@ struct ShellContactsView: View {
         }
         .modifier(ShellSectionIndex())
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .searchable(text: $presenter.query, prompt: Text(shell: .searchPrompt))
         .refreshable { model.perform(.refresh) }
         .navigationTitle(Text(shell: .tabContacts))
+        .navigationDestination(item: $opened) { item in
+            ShellContactDetailView(model: model, contactID: item.id)
+        }
     }
+}
+
+/// A contact whose details are open.
+struct ShellContactItem: Hashable, Identifiable {
+    let id: UInt64
 }
 
 /// A letter section's entry in the section index (iOS 26; before it the sections stay plain). Favourites has none:
@@ -91,7 +102,7 @@ private struct ShellSectionIndex: ViewModifier {
     }
 }
 
-/// A section's title: "Favourites", a letter as written, or "#".
+/// A section's title in the system's own header style: "Favourites", a letter as written, or "#".
 private struct ShellSectionHeader: View {
     let section: ContactSection
 
@@ -103,31 +114,18 @@ private struct ShellSectionHeader: View {
             case .other: Text(verbatim: section.id)
             }
         }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(ShellTheme.textSecondary)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// One contact: avatar, name as written, a star for a favourite.
+/// One contact: the name as written, as the iPhone's Contacts list shows it.
 struct ShellContactRowView: View {
     let row: ContactRow
 
     var body: some View {
-        HStack(spacing: ShellMetrics.grid * 3) {
-            ShellAvatar(initials: row.initials, tile: row.avatarTile)
-            Text(verbatim: row.title)
-                .font(.shellRow)
-                .foregroundStyle(ShellTheme.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if row.starred {
-                Image(systemName: "star.fill")
-                    .font(.footnote)
-                    .foregroundStyle(ShellTheme.tone(.warning))
-                    .accessibilityLabel(Text(shell: .contactsFavourites))
-            }
-        }
-        .frame(minHeight: ShellMetrics.rowMin)
-        .accessibilityElement(children: .combine)
+        Text(verbatim: row.title)
+            .font(.body)
+            .foregroundStyle(ShellTheme.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin, alignment: .leading)
     }
 }

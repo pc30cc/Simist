@@ -25,12 +25,13 @@ they stay byte-identical (scripts/check-dev-ui-contract.py). Check classes, each
   letters       Arabic-script letter variants: Arabic ي ك ه (no ی ک ہ ھ ے), Persian ی ک ه (no ي ك ى ہ ھ ے),
                 Urdu ی ک ہ ھ ے (no ي ك ى ه)
   english       no English left in a translation: in ar, fa, ur and zh-Hans no Latin word outside the allowlist
-                (SIM, USSD, iPhone, Android, Bluetooth, QR and the app name SIM Companion); in id and tr no value equal
-                to the English one unless it holds only allowlisted words
+                (SIM, USSD, iPhone, Android, Bluetooth, QR and the app name 2Tell, owner decision D36); in id and tr
+                no value equal to the English one unless it holds only allowlisted words
   denylist      the English source avoids what COPY-RULES rules out: full calling, HD, unlimited, encrypted/secure,
                 "connected" (the status says Linked), the phrases BACKLOG quotes from the reference app's screens,
                 "Step n of m", internal terms (LK1, LT1, GATT, L2CAP, PSK, Noise, gateway, catalogue), other product
-                names, "companion" outside the app name, and test wording for call audio (it is "Not yet", not "In
+                names (the app's own name counts only as written, 2Tell; another spelling of it, or 2tell-old, is
+                caught), "companion" outside the app name, and test wording for call audio (it is "Not yet", not "In
                 testing": G2-MEDIA is open)
   direction     the paragraph direction Android picks from the text (the first strong character; Compose's default
                 text direction in an RTL layout and TextView's FIRSTSTRONG_RTL; STYLE.md sections 1 and 3): with
@@ -54,8 +55,8 @@ The development tables (Localizable.strings) are not checked here: en and fa sta
                 Shell.stringsdict: nothing before the XML declaration, a plist whose every entry has
                 NSStringLocalizedFormatKey and plural-rule variables
   keys          English holds every ShellKey and nothing else, each in exactly one of Shell.strings (text) and
-                Shell.stringsdict (counts); every language has the same keys in the same file; app.name is "SIM
-                Companion" in every language (never translated)
+                Shell.stringsdict (counts); every language has the same keys in the same file; app.name is "2Tell" in
+                every language (never translated; owner decision D36)
   placeholders  only positional %n$@ / %n$lld (and %%); the same placeholders as English in every language and
                 every plural form; English numbers them 1..n; a plural entry's format key is positional (%1$#@name@)
                 and its value type matches English
@@ -147,7 +148,8 @@ RTL = {"ar", "fa", "ur"}
 DIRECTION_DECIDERS = {"L", "R", "AL", "LRE", "LRO", "RLE", "RLO", "LRI", "RLI", "FSI"}
 ISOLATE_OPEN = "\u2066\u2067\u2068"   # LRI, RLI, FSI
 PDI = "\u2069"
-APP_NAME = "SIM Companion"
+# The product name shown in the apps (owner decision D36; it was "SIM Companion" before). Never translated.
+APP_NAME = "2Tell"
 ALLOWED_WORDS = {"SIM", "USSD", "iPhone", "Android", "Bluetooth", "QR"}
 
 # The English deny-list (COPY-RULES sections 3, 4, 9 and 10).
@@ -166,9 +168,17 @@ DENY = [
     (re.compile(r"\b(LK1|LT1|NV1|EV1|GATT|L2CAP|PSK|Noise)\b"), "an internal protocol term"),
     (re.compile(r"\bgateway\b", re.I), "an internal term ('this phone', 'your Android phone')"),
     (re.compile(r"\bcatalogue\b", re.I), "an internal term"),
+    # The app's own name, APP_NAME exactly as written, is not another product: deny_scan() takes it out first (D36).
+    # Any other spelling of 2tell (the owner's earlier project, D18) is still caught, and so is its "-old" form.
     (re.compile(r"\b(WhatsApp|Telegram|Google|Samsung|Xiaomi|Huawei|Apple|Phone Link|Unison|2tell)\b", re.I),
      "another product's name"),
+    (re.compile(r"\b2tell[- ]?old\b", re.I), "the owner's earlier project (D18), not the app's name"),
 ]
+
+
+def deny_scan(text):
+    """The text the English deny-list reads: the app's own name (APP_NAME, exact spelling) taken out (D36)."""
+    return re.sub(re.escape(APP_NAME) + r"(?![- ]?old\b)", " ", text)
 # The deny-list in translation (review round 3, R3-COPY-1 / L10N-R3-1 / L10N-R3-2): the English list cannot see a
 # phrase translated directly. COPY-RULES section 9 maps the reference app's "Step 1 of 2" to "Setup 1 of 2", with no
 # 'step' word in any language, so the setup chip (Android shell_setup_step, iPhone setup.chip) carries none of these.
@@ -476,7 +486,7 @@ def check_tables(root, tables, ledger, fail):
         if re.search(r"companion", scan, re.I):
             fail("denylist", rel(root, en.path), f"{label}: 'companion' outside the app name {APP_NAME!r}")
         for pattern, why in DENY:
-            m = pattern.search(value)
+            m = pattern.search(deny_scan(value))
             if m:
                 fail("denylist", rel(root, en.path), f"{label}: {m.group(0)!r}: {why}")
         if label.startswith("shell_call_audio"):
@@ -650,6 +660,8 @@ def _breakers(res, review):
         ("denylist", "call audio said to be in testing",
          lambda: _edit(p("en"), r"(<string name=\"shell_call_audio_why\">)[^<]*",
                        r"\1Moving call audio between the phones is still being tested.")),
+        ("denylist", "the app's name in another spelling",
+         lambda: _edit(p("en"), r"(<string name=\"shell_pair_body\">On your iPhone, open )2Tell", r"\g<1>2tell")),
         ("denylist", "a 'step' word in the zh-Hans setup chip",
          lambda: _edit(p("zh-Hans"), r"(<string name=\"shell_setup_step\">)[^<]*", r"\1设置第 %1$d 步，共 %2$d 步")),
         ("denylist", "a 'step' word in the tr setup chip",
@@ -726,7 +738,7 @@ PROJECT_YML = "apps/ios/project.yml"
 IOS_UNTRANSLATED = {"app.name": APP_NAME}
 INFOPLIST_KEYS = ("NSBluetoothAlwaysUsageDescription", "NSCameraUsageDescription")
 INFOPLIST_NEVER = {
-    "CFBundleDisplayName": "the development display name 'SIM Companion (dev)' is never localized "
+    "CFBundleDisplayName": "the display name '2Tell' (owner decision D36) is never localized "
                            "(COPY-RULES section 1)",
     "NSMicrophoneUsageDescription": "the microphone text waits for the E01 copy review and is not localized "
                                     "(COPY-RULES sections 2 and 5)",
@@ -1108,7 +1120,7 @@ def check_ios_tables(root, tables, ledger, registry, project, fail):
             fail("denylist", en_name, f"{label}: 'companion' outside the app name {APP_NAME!r}")
         for text in {value, ios_sample(value)}:
             for pattern, why in DENY + IOS_DENY:
-                m = pattern.search(text)
+                m = pattern.search(deny_scan(text))
                 if m:
                     fail("denylist", en_name, f"{label}: {m.group(0)!r}: {why}")
         if "call_audio" in label:
@@ -1372,6 +1384,8 @@ def _ios_breakers(base):
          lambda: _edit(p("en"), r'^("whatworks\.call_audio\.note" = ")[^"]*', r"\1Call audio is being tested.")),
         ("denylist", "talking on this iPhone",
          lambda: _edit(p("en"), r'^("reason\.call_audio" = ")[^"]*', r"\1You talk on this iPhone.")),
+        ("denylist", "the owner's earlier project by name",
+         lambda: _edit(p("en"), r'^("recovery\.tip\.running" = ")2Tell', r"\g<1>2Tell-old")),
         ("denylist", "a 'step' word in the zh-Hans setup chip",
          lambda: _edit(p("zh-Hans"), r'^("setup\.chip" = ")[^"]*', r"\1设置第 %1$lld 步，共 %2$lld 步")),
         ("denylist", "a 'step' word in the ar setup chip",
@@ -1383,7 +1397,7 @@ def _ios_breakers(base):
         ("direction", "an isolate left open in ur", lambda: _edit(p("ur"), r"(SIM %1\$lld)\\U2069", r"\1")),
         ("direction", "a right-to-left mark in tr", lambda: _edit(p("tr"), r'^("tour\.next" = ")', r"\1\\U200F")),
         ("infoplist", "CFBundleDisplayName localized in ar",
-         lambda: _edit(p("ar", IOS_INFOPLIST), r"\Z", '"CFBundleDisplayName" = "SIM Companion";\n')),
+         lambda: _edit(p("ar", IOS_INFOPLIST), r"\Z", '"CFBundleDisplayName" = "2Tell";\n')),
         ("infoplist", "the microphone text in English",
          lambda: _edit(p("en", IOS_INFOPLIST), r"\Z", '"NSMicrophoneUsageDescription" = "The microphone is used.";\n')),
         ("infoplist", "the English camera text differs from project.yml",

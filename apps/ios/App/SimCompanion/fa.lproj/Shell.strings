@@ -8,7 +8,7 @@
    left-to-right isolate (U+2066 … U+2069). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
-"app.name" = "SIM Companion";
+"app.name" = "2Tell";
 
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
@@ -20,7 +20,7 @@
 
 /* Recovery (CompanionStatus): one state, one reason, one action */
 "recovery.bluetooth_not_allowed" = "اجازهٔ استفاده از Bluetooth داده نشده است";
-"recovery.bluetooth_not_allowed.detail" = "در تنظیمات، به SIM Companion اجازهٔ استفاده از Bluetooth را بدهید.";
+"recovery.bluetooth_not_allowed.detail" = "در تنظیمات، به 2Tell اجازهٔ استفاده از Bluetooth را بدهید.";
 "recovery.not_paired.detail" = "برای شروع، این iPhone را با گوشی Android خود جفت کنید.";
 "recovery.pairing" = "در حال جفت شدن با گوشی Android شما";
 "recovery.pair_again" = "دوباره جفت کنید";
@@ -28,14 +28,14 @@
 "recovery.unpaired_on_android" = "جفت‌سازی در گوشی Android شما لغو شد";
 "recovery.unpaired_on_android.detail" = "این جفت‌سازی دیگر در گوشی Android شما نیست. برای استفاده، دوباره جفت کنید.";
 "recovery.link_not_usable" = "گوشی Android شما نمی‌تواند از اینجا درخواست بپذیرد";
-"recovery.link_not_usable.detail" = "دو گوشی یکدیگر را پیدا کردند، اما این iPhone نمی‌تواند از طریق این پیوند درخواست بفرستد. ممکن است SIM Companion روی گوشی Android شما برای این iPhone قدیمی باشد.";
+"recovery.link_not_usable.detail" = "دو گوشی یکدیگر را پیدا کردند، اما این iPhone نمی‌تواند از طریق این پیوند درخواست بفرستد. ممکن است 2Tell روی گوشی Android شما برای این iPhone قدیمی باشد.";
 "recovery.reconnecting" = "در حال برقراری دوبارهٔ پیوند";
 "recovery.looking" = "در جست‌وجوی گوشی Android شما";
 "recovery.cannot_reach" = "گوشی Android شما در دسترس نیست";
 "recovery.cannot_reach.detail" = "این موارد را بررسی کنید:";
 "recovery.tip.nearby" = "گوشی Android شما در همین نزدیکی است.";
 "recovery.tip.bluetooth" = "\U200FBluetooth هر دو گوشی روشن است.";
-"recovery.tip.running" = "برنامهٔ SIM Companion روی گوشی Android باز است و پیوند آن روشن است.";
+"recovery.tip.running" = "برنامهٔ 2Tell روی گوشی Android باز است و پیوند آن روشن است.";
 "recovery.link_stopped" = "پیوند در این iPhone متوقف شده است";
 "recovery.link_stopped.detail" = "اکنون هیچ جست‌وجویی برای گوشی Android شما انجام نمی‌شود.";
 "recovery.start_on_development_screens" = "فعلاً پیوند را از صفحه‌های توسعه شروع کنید.";
@@ -70,8 +70,8 @@
 
 /* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
 "reason.not_linked" = "برای استفاده از این، با گوشی Android خود پیوند برقرار کنید.";
-"reason.not_shared.allow" = "در SIM Companion روی آن گوشی اجازه دهید.";
-"reason.not_shared.default_phone_app" = "برای این کار، SIM Companion باید برنامهٔ پیش‌فرض تلفن در آن گوشی باشد.";
+"reason.not_shared.allow" = "در 2Tell روی آن گوشی اجازه دهید.";
+"reason.not_shared.default_phone_app" = "برای این کار، 2Tell باید برنامهٔ پیش‌فرض تلفن در آن گوشی باشد.";
 "reason.call_audio" = "فعلاً با گوشی Android صحبت می‌کنید.";
 "reason.ussd_not_offered" = "گوشی Android شما هنوز کدهای USSD را ارائه نمی‌کند.";
 "reason.choose_what_to_copy" = "فعلاً کپی کردن پس از برقراری پیوند دو گوشی خودبه‌خود شروع می‌شود.";
@@ -128,7 +128,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "پیوندی با گوشی Android شما برقرار نیست. چیزی ارسال نشد.";
-"issue.protocol_too_old" = "نسخهٔ SIM Companion روی گوشی Android شما برای این کار قدیمی است. چیزی ارسال نشد.";
+"issue.protocol_too_old" = "نسخهٔ 2Tell روی گوشی Android شما برای این کار قدیمی است. چیزی ارسال نشد.";
 "issue.feature_not_served" = "گوشی Android شما در حال حاضر این را ارائه نمی‌کند. چیزی ارسال نشد.";
 "issue.invalid_number" = "این شماره معتبر نیست. چیزی ارسال نشد.";
 "issue.service_code_refused" = "کدهای دارای * یا # را نمی‌توان مثل شماره گرفت. چیزی ارسال نشد.";
@@ -136,7 +136,7 @@
 "issue.call_not_found" = "تماس تمام شده است.";
 "issue.action_not_offered" = "این گزینه اکنون برای این تماس در دسترس نیست.";
 "issue.emergency_number_refused" = "شماره‌های اضطراری هرگز از اینجا از طریق گوشی Android شما گرفته نمی‌شوند. از برنامهٔ تلفن خود این iPhone استفاده کنید.";
-"issue.role_not_held" = "رد شد: SIM Companion برنامهٔ پیش‌فرض تلفن یا پیام در گوشی Android شما نیست.";
+"issue.role_not_held" = "رد شد: 2Tell برنامهٔ پیش‌فرض تلفن یا پیام در گوشی Android شما نیست.";
 "issue.permission_missing" = "رد شد: یک مجوز در گوشی Android شما داده نشده است.";
 "issue.sim_unavailable" = "رد شد: سیم‌کارت انتخاب‌شده در دسترس نیست.";
 "issue.consent_required" = "رد شد: این کار اول به رضایت شما در گوشی Android نیاز دارد.";
@@ -301,12 +301,12 @@
    opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "خوش آمدید";
 "welcome.lead" = "پیامک‌ها و تماس‌ها از طریق سیم‌کارت گوشی Android شما انجام می‌شوند.";
-"welcome.fact.nearby" = "گوشی Android شما همراه با سیم‌کارتش نزدیک می‌ماند و SIM Companion روی آن اجرا می‌شود.";
+"welcome.fact.nearby" = "گوشی Android شما همراه با سیم‌کارتش نزدیک می‌ماند و 2Tell روی آن اجرا می‌شود.";
 "welcome.fact.bluetooth" = "دو گوشی مستقیماً از طریق Bluetooth به هم پیوند می‌خورند.";
 "welcome.fact.no_server" = "هیچ چیزی از سرور عبور نمی‌کند.";
 "action.set_up" = "راه‌اندازی";
 "pair.title" = "جفت کردن با گوشی Android شما";
-"pair.step.open" = "در گوشی Android خود، نماد SIM Companion را لمس کنید و نگه دارید و «طراحی جدید (پیش‌نمایش)» را انتخاب کنید. روی «راه‌اندازی این گوشی» بزنید، مراحل را دنبال کنید، سپس روی «جفت کردن iPhone» بزنید. اگر گوشی Android شما یک iPhone را «جفت‌شده» نشان داد، اول همان‌جا روی «فراموش کردن این iPhone» بزنید.";
+"pair.step.open" = "در گوشی Android خود، نماد 2Tell را لمس کنید و نگه دارید و «طراحی جدید (پیش‌نمایش)» را انتخاب کنید. روی «راه‌اندازی این گوشی» بزنید، مراحل را دنبال کنید، سپس روی «جفت کردن iPhone» بزنید. اگر گوشی Android شما یک iPhone را «جفت‌شده» نشان داد، اول همان‌جا روی «فراموش کردن این iPhone» بزنید.";
 "pair.step.scan" = "کدی را که گوشی Android شما نشان می‌دهد اسکن کنید.";
 "action.scan" = "اسکن کد";
 "pair.waiting.detail" = "تا پایان این کار، دو گوشی را نزدیک هم نگه دارید.";
@@ -322,7 +322,7 @@
 "scan.camera" = "دوربین برای اسکن کد جفت‌سازی";
 "scan.read" = "کد خوانده شد";
 "scan.denied.title" = "اجازهٔ استفاده از دوربین داده نشده است";
-"scan.denied.detail" = "برای اسکن کد، در تنظیمات به SIM Companion اجازهٔ استفاده از دوربین را بدهید.";
+"scan.denied.detail" = "برای اسکن کد، در تنظیمات به 2Tell اجازهٔ استفاده از دوربین را بدهید.";
 "forget.title" = "گوشی Android شما فراموش شود؟";
 "forget.message" = "این iPhone جفت‌سازی را فراموش می‌کند و آنچه را کپی کرده است حذف می‌کند: پیام‌ها، سابقهٔ تماس‌ها، مخاطبان و اعلان‌های این برنامه. در گوشی Android هم این iPhone را فراموش کنید. برای پیوند دوباره، دوباره جفت کنید.";
 "forget.confirm" = "فراموش کردن";
@@ -412,16 +412,16 @@
 "help.check.round_trip" = "آخرین رفت‌وبرگشت";
 "help.check.next" = "گام بعدی";
 "help.next.none" = "کاری لازم نیست. پیوند دو گوشی برقرار است.";
-"help.next.allow_all" = "گوشی Android شما هنوز چیزی را به اشتراک نمی‌گذارد. SIM Companion را روی آن گوشی باز کنید و به بخش‌هایی که در بالا آمده اجازه دهید.";
+"help.next.allow_all" = "گوشی Android شما هنوز چیزی را به اشتراک نمی‌گذارد. 2Tell را روی آن گوشی باز کنید و به بخش‌هایی که در بالا آمده اجازه دهید.";
 "help.next.allow_some" = "برخی بخش‌ها هنوز به اشتراک گذاشته نمی‌شوند. هر کدام در بالا می‌گوید چه چیزی را روی گوشی Android خود تغییر دهید.";
 "help.next.wait_status" = "کمی صبر کنید تا گوشی Android شما گزارش دهد چه چیزهایی را به اشتراک می‌گذارد.";
 "help.next.wait_looking" = "دو گوشی را نزدیک هم نگه دارید. این iPhone همچنان در جست‌وجوی گوشی Android شماست.";
 "help.next.checklist" = "فهرست بررسی بالا را مرور کنید.";
-"help.next.update" = "بررسی کنید که SIM Companion روی گوشی Android شما به‌روز باشد.";
+"help.next.update" = "بررسی کنید که 2Tell روی گوشی Android شما به‌روز باشد.";
 "help.next.sample" = "این گوشی نمونه است و پیوندی ندارد: برای بررسی گوشی Android خود از آن خارج شوید.";
 "help.tips.title" = "اگر چیزی کار نکرد";
 "help.last_problem" = "آخرین درخواست";
-"help.tip.not_shared" = "اگر بخشی می‌گوید گوشی Android شما آن را به اشتراک نمی‌گذارد، در SIM Companion روی همان گوشی اجازه‌اش را بدهید.";
+"help.tip.not_shared" = "اگر بخشی می‌گوید گوشی Android شما آن را به اشتراک نمی‌گذارد، در 2Tell روی همان گوشی اجازه‌اش را بدهید.";
 "help.tip.pairing" = "اگر جفت‌سازی متوقف شد، کد تازه‌ای روی گوشی Android خود نشان دهید و دوباره اسکن کنید.";
 "help.tour_again" = "دیدن دوبارهٔ گشت راهنما";
 "action.take_tour" = "شروع گشت راهنما";

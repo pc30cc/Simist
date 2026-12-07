@@ -75,12 +75,12 @@ if [[ "$spec" == project-contacts.yml ]]; then
   say "OK: SimCompanionContacts.appex embedded (com.apple.contact.provider.extension)"
 fi
 
-# D17 (step U7): the development display name, never localized (COPY-RULES section 1), and the seven language folders
-# the app ships in every configuration, each with the shell's tables and the localized Bluetooth and camera prompts
-# (InfoPlist.strings; Xcode may compile .strings to binary property lists, so they are read with plutil).
+# D17 (step U7): the display name (2Tell, owner decision D36), never localized (COPY-RULES section 1), and the seven
+# language folders the app ships in every configuration, each with the shell's tables and the localized Bluetooth and
+# camera prompts (InfoPlist.strings; Xcode may compile .strings to binary property lists, so they are read with plutil).
 display=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$plist" 2>/dev/null || true)
-[[ "$display" == "SIM Companion (dev)" ]] \
-  || { say "FAIL: CFBundleDisplayName is '${display}', expected 'SIM Companion (dev)'"; exit $EXIT_FAIL; }
+[[ "$display" == "2Tell" ]] \
+  || { say "FAIL: CFBundleDisplayName is '${display}', expected '2Tell'"; exit $EXIT_FAIL; }
 app="$(dirname "$plist")"
 for lang in en ar zh-Hans id fa tr ur; do
   for file in Shell.strings Shell.stringsdict InfoPlist.strings; do
@@ -95,7 +95,7 @@ for lang in en ar zh-Hans id fa tr ur; do
     say "FAIL: $lang.lproj/InfoPlist.strings localizes CFBundleDisplayName or NSMicrophoneUsageDescription"; exit $EXIT_FAIL
   fi
 done
-say "OK: CFBundleDisplayName = SIM Companion (dev); en ar zh-Hans id fa tr ur lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts"
+say "OK: CFBundleDisplayName = 2Tell; en ar zh-Hans id fa tr ur lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts"
 
 # D17 (step U10): the open-source licences the shell's Help and About show (LicencesView reads THIRD_PARTY_NOTICES from
 # the bundle; project.yml copies it as a resource): present in the built app and equal to the repository's file.

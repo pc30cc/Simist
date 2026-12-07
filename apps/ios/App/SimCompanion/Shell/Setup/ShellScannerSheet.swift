@@ -78,9 +78,7 @@ struct ShellScannerSheet: View {
                     }
                 }
             }
-            .modifier(ShellNavigationChrome())
         }
-        .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
     }
 

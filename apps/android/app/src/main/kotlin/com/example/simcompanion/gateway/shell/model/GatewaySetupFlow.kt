@@ -15,7 +15,7 @@ import com.example.simcompanion.protocol.PairingState
  */
 object GatewaySetupFlow {
     enum class Step(
-        /** Position on the "Setup n of [NUMBERED]" chip; 0 for Welcome and Home, which show no chip. */
+        /** Position on the "Setup n of [NUMBERED]" label and progress bar; 0 for Welcome and Home, which show neither. */
         val number: Int,
         @StringRes val title: Int,
     ) {
@@ -29,8 +29,15 @@ object GatewaySetupFlow {
         HOME(0, R.string.shell_home_title),
     }
 
-    /** The chip's total. */
+    /** The label's total. */
     const val NUMBERED = 5
+
+    /**
+     * How far the progress bar under the top bar is filled on the step at [number] (D37: Material's linear progress
+     * indicator for the numbered steps): n of [NUMBERED], so step 1 shows a fifth and step 5 a full bar; null for the
+     * pages that are not numbered steps (Welcome, Home: no bar).
+     */
+    fun progress(number: Int): Float? = if (number in 1..NUMBERED) number.toFloat() / NUMBERED else null
 
     data class Facts(
         /** BLUETOOTH_ADVERTISE and BLUETOOTH_CONNECT (PermissionChecklist.requiredGranted for the Nearby step). */

@@ -1,28 +1,13 @@
-// The shell's screen background (D17-UI-PLAN.md section 5): a vertical gradient with a soft glow at the top; the flat
-// colour under Reduce Transparency or Increase Contrast.
+// The shell's screen background: the iPhone's grouped background (light grey in light, black in dark; owner decision
+// D36), behind the cards and inset-grouped lists of Settings, setup and the detail screens. Plain lists (Recents,
+// Contacts, Messages) draw the system background themselves. Before D36 this was the dark "Nightglass" gradient.
 
 import SwiftUI
 import SimCompanionShell
 
 struct ShellBackground: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
     var body: some View {
-        if reduceTransparency || contrast == .increased {
-            ShellTheme.backgroundFlat.ignoresSafeArea()
-        } else {
-            LinearGradient(stops: [
-                Gradient.Stop(color: ShellTheme.backgroundTop, location: 0),
-                Gradient.Stop(color: ShellTheme.backgroundMiddle, location: CGFloat(ShellTokens.Background.middleStop)),
-                Gradient.Stop(color: ShellTheme.backgroundBottom, location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-            .overlay(alignment: .top) {
-                RadialGradient(colors: [ShellTheme.glow, Color.clear], center: .top, startRadius: 0, endRadius: 360)
-                    .frame(height: 360)
-            }
-            .ignoresSafeArea()
-        }
+        ShellTheme.groupedBackground.ignoresSafeArea()
     }
 }
 
@@ -30,5 +15,11 @@ extension View {
     /// The shell background behind a screen's content.
     func shellScreenBackground() -> some View {
         background { ShellBackground() }
+    }
+
+    /// The system background (white in light, black in dark) behind a screen that is not made of cards: a
+    /// conversation.
+    func shellPlainBackground() -> some View {
+        background { ShellTheme.plainBackground.ignoresSafeArea() }
     }
 }

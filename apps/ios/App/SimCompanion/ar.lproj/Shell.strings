@@ -8,7 +8,7 @@
    isolate (U+2066 … U+2069). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
-"app.name" = "SIM Companion";
+"app.name" = "2Tell";
 
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
@@ -20,7 +20,7 @@
 
 /* Recovery (CompanionStatus): one state, one reason, one action */
 "recovery.bluetooth_not_allowed" = "لا يُسمح باستخدام Bluetooth";
-"recovery.bluetooth_not_allowed.detail" = "اسمح لتطبيق SIM Companion باستخدام Bluetooth من الإعدادات.";
+"recovery.bluetooth_not_allowed.detail" = "اسمح لتطبيق 2Tell باستخدام Bluetooth من الإعدادات.";
 "recovery.not_paired.detail" = "للبدء، أقرِن جهاز iPhone هذا بهاتف Android.";
 "recovery.pairing" = "جارٍ الإقران مع هاتف Android";
 "recovery.pair_again" = "أعِد الإقران";
@@ -28,14 +28,14 @@
 "recovery.unpaired_on_android" = "أُلغي الإقران على هاتف Android";
 "recovery.unpaired_on_android.detail" = "لم يعد هذا الإقران موجودًا على هاتف Android. أعِد الإقران لاستخدامه.";
 "recovery.link_not_usable" = "لا يستطيع هاتف Android تلقي الطلبات من هنا";
-"recovery.link_not_usable.detail" = "عثر الهاتفان على بعضهما، لكن جهاز iPhone هذا لا يستطيع إرسال الطلبات عبر هذا الربط. قد يكون إصدار SIM Companion على هاتف Android أقدم من أن يعمل مع جهاز iPhone هذا.";
+"recovery.link_not_usable.detail" = "عثر الهاتفان على بعضهما، لكن جهاز iPhone هذا لا يستطيع إرسال الطلبات عبر هذا الربط. قد يكون إصدار 2Tell على هاتف Android أقدم من أن يعمل مع جهاز iPhone هذا.";
 "recovery.reconnecting" = "جارٍ إعادة الربط";
 "recovery.looking" = "جارٍ البحث عن هاتف Android";
 "recovery.cannot_reach" = "تعذّر الوصول إلى هاتف Android";
 "recovery.cannot_reach.detail" = "تحقّق من الآتي:";
 "recovery.tip.nearby" = "هاتف Android قريب منك.";
 "recovery.tip.bluetooth" = "\U200FBluetooth قيد التشغيل على كلا الهاتفين.";
-"recovery.tip.running" = "تطبيق SIM Companion مفتوح على هاتف Android والربط فيه قيد التشغيل.";
+"recovery.tip.running" = "تطبيق 2Tell مفتوح على هاتف Android والربط فيه قيد التشغيل.";
 "recovery.link_stopped" = "الربط متوقف على جهاز iPhone هذا";
 "recovery.link_stopped.detail" = "لا يجري البحث عن هاتف Android الآن.";
 "recovery.start_on_development_screens" = "حاليًا، ابدأ الربط من شاشات التطوير.";
@@ -70,8 +70,8 @@
 
 /* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
 "reason.not_linked" = "لاستخدام هذه الميزة، اربط جهازك بهاتف Android.";
-"reason.not_shared.allow" = "اسمح بذلك في تطبيق SIM Companion على ذلك الهاتف.";
-"reason.not_shared.default_phone_app" = "يتطلب ذلك تعيين SIM Companion تطبيقًا افتراضيًا للهاتف على ذلك الهاتف.";
+"reason.not_shared.allow" = "اسمح بذلك في تطبيق 2Tell على ذلك الهاتف.";
+"reason.not_shared.default_phone_app" = "يتطلب ذلك تعيين 2Tell تطبيقًا افتراضيًا للهاتف على ذلك الهاتف.";
 "reason.call_audio" = "في الوقت الحالي، تتحدث عبر هاتف Android.";
 "reason.ussd_not_offered" = "لا يتيح هاتف Android رموز USSD بعد.";
 "reason.choose_what_to_copy" = "في الوقت الحالي، يبدأ النسخ تلقائيًا بمجرد ربط الهاتفين.";
@@ -128,7 +128,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "غير مرتبط بهاتف Android. لم يُرسَل أي شيء.";
-"issue.protocol_too_old" = "إصدار SIM Companion على هاتف Android قديم جدًا لهذا. لم يُرسَل أي شيء.";
+"issue.protocol_too_old" = "إصدار 2Tell على هاتف Android قديم جدًا لهذا. لم يُرسَل أي شيء.";
 "issue.feature_not_served" = "لا يتيح هاتف Android هذا الآن. لم يُرسَل أي شيء.";
 "issue.invalid_number" = "هذا الرقم غير صالح. لم يُرسَل أي شيء.";
 "issue.service_code_refused" = "لا يمكن طلب الرموز التي تحتوي على * أو # كرقم هاتف. لم يُرسَل أي شيء.";
@@ -136,7 +136,7 @@
 "issue.call_not_found" = "انتهت المكالمة.";
 "issue.action_not_offered" = "هذا غير متاح لهذه المكالمة الآن.";
 "issue.emergency_number_refused" = "لا تُطلب أرقام الطوارئ أبدًا عبر هاتف Android من هنا. استخدم تطبيق الهاتف على جهاز iPhone هذا.";
-"issue.role_not_held" = "مرفوض: SIM Companion ليس تطبيق الهاتف أو الرسائل الافتراضي على هاتف Android.";
+"issue.role_not_held" = "مرفوض: 2Tell ليس تطبيق الهاتف أو الرسائل الافتراضي على هاتف Android.";
 "issue.permission_missing" = "مرفوض: ينقص إذنٌ على هاتف Android.";
 "issue.sim_unavailable" = "مرفوض: شريحة SIM المختارة غير متاحة.";
 "issue.consent_required" = "مرفوض: يتطلب هذا موافقتك على هاتف Android أولًا.";
@@ -301,12 +301,12 @@
    opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "مرحبًا";
 "welcome.lead" = "تمر الرسائل النصية والمكالمات عبر شريحة SIM في هاتف Android.";
-"welcome.fact.nearby" = "يبقى هاتف Android وفيه شريحة SIM قريبًا منك، ويعمل عليه تطبيق SIM Companion.";
+"welcome.fact.nearby" = "يبقى هاتف Android وفيه شريحة SIM قريبًا منك، ويعمل عليه تطبيق 2Tell.";
 "welcome.fact.bluetooth" = "يرتبط الهاتفان مباشرةً عبر Bluetooth.";
 "welcome.fact.no_server" = "لا يمر أي شيء عبر خادم.";
 "action.set_up" = "إعداد";
 "pair.title" = "الإقران مع هاتف Android";
-"pair.step.open" = "على هاتف Android، المس أيقونة SIM Companion مع الاستمرار، واختر «التصميم الجديد (معاينة)». اضغط على «إعداد هذا الهاتف» واتبع الخطوات، ثم اضغط على «إقران جهاز iPhone». إذا عرض هاتف Android جهاز iPhone على أنه «مقترن»، فاضغط هناك أولًا على «نسيان جهاز iPhone هذا».";
+"pair.step.open" = "على هاتف Android، المس أيقونة 2Tell مع الاستمرار، واختر «التصميم الجديد (معاينة)». اضغط على «إعداد هذا الهاتف» واتبع الخطوات، ثم اضغط على «إقران جهاز iPhone». إذا عرض هاتف Android جهاز iPhone على أنه «مقترن»، فاضغط هناك أولًا على «نسيان جهاز iPhone هذا».";
 "pair.step.scan" = "امسح رمز الإقران الذي يعرضه هاتف Android.";
 "action.scan" = "مسح الرمز";
 "pair.waiting.detail" = "أبقِ الهاتفين قريبين حتى تنتهي العملية.";
@@ -322,7 +322,7 @@
 "scan.camera" = "الكاميرا لمسح رمز الإقران";
 "scan.read" = "تمت قراءة الرمز";
 "scan.denied.title" = "الكاميرا غير مسموح بها";
-"scan.denied.detail" = "لمسح الرمز، اسمح باستخدام الكاميرا لتطبيق SIM Companion في الإعدادات.";
+"scan.denied.detail" = "لمسح الرمز، اسمح باستخدام الكاميرا لتطبيق 2Tell في الإعدادات.";
 "forget.title" = "هل تريد نسيان هاتف Android؟";
 "forget.message" = "ينسى جهاز iPhone هذا الإقران ويحذف ما نسخه: الرسائل وسجل المكالمات وجهات الاتصال وإشعارات هذا التطبيق. على هاتف Android، انسَ جهاز iPhone هذا أيضًا. للربط مرة أخرى، أعِد الإقران.";
 "forget.confirm" = "نسيان";
@@ -412,16 +412,16 @@
 "help.check.round_trip" = "زمن آخر ذهاب وإياب";
 "help.check.next" = "الخطوة التالية";
 "help.next.none" = "لا شيء مطلوب. الهاتفان مرتبطان.";
-"help.next.allow_all" = "لا يشارك هاتف Android أي شيء بعد. افتح SIM Companion على ذلك الهاتف واسمح بالأجزاء المذكورة أعلاه.";
+"help.next.allow_all" = "لا يشارك هاتف Android أي شيء بعد. افتح 2Tell على ذلك الهاتف واسمح بالأجزاء المذكورة أعلاه.";
 "help.next.allow_some" = "بعض الأجزاء غير مُشارَكة بعد. يوضح كل جزء أعلاه ما يجب تغييره على هاتف Android.";
 "help.next.wait_status" = "انتظر قليلًا حتى يعرض هاتف Android ما يشاركه.";
 "help.next.wait_looking" = "أبقِ الهاتفين قريبين. يواصل جهاز iPhone هذا البحث عن هاتف Android.";
 "help.next.checklist" = "راجع قائمة التحقق أعلاه.";
-"help.next.update" = "تأكد من أن SIM Companion على هاتف Android محدَّث.";
+"help.next.update" = "تأكد من أن 2Tell على هاتف Android محدَّث.";
 "help.next.sample" = "هذا هو الهاتف التجريبي، ولا يوجد ربط فيه: اخرج منه لفحص هاتف Android.";
 "help.tips.title" = "إذا لم يعمل شيء ما";
 "help.last_problem" = "الطلب الأخير";
-"help.tip.not_shared" = "إذا ظهر أن جزءًا ما لا يشاركه هاتف Android، فاسمح به في SIM Companion على ذلك الهاتف.";
+"help.tip.not_shared" = "إذا ظهر أن جزءًا ما لا يشاركه هاتف Android، فاسمح به في 2Tell على ذلك الهاتف.";
 "help.tip.pairing" = "إذا توقف الإقران، فاعرض رمزًا جديدًا على هاتف Android وامسحه ضوئيًا مرة أخرى.";
 "help.tour_again" = "ابدأ الجولة مرة أخرى";
 "action.take_tour" = "ابدأ الجولة";

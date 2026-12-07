@@ -19,6 +19,9 @@
 //   the name, so it is the same on every launch and every device.
 // - Detail: each number with its localized phone type (a custom label as written). Call only when placing calls is
 //   available, Message only when sending texts is; Copy is always offered. No add, edit, "my card" or photos.
+// - The detail's round Message and Call buttons under the name (owner decision D36: as the iPhone's Contacts app) act
+//   on the numbers that offer them (`messageTargets`, `callTargets`; a choice when there are several) and are not shown
+//   when no number offers them; the reasons for what is not offered are listed once (`reasons`).
 
 import Foundation
 import SimCompanionPhone
@@ -96,6 +99,13 @@ public struct ContactDetail: Equatable, Sendable {
     public let avatarTile: Int
     public let numbers: [ContactNumberRow]
     public let isSample: Bool
+
+    /// The numbers the Call button calls: those that offer Call, in the contact's order.
+    public var callTargets: [ContactNumberRow] { numbers.filter { $0.call.isAvailable } }
+    /// The numbers the Message button texts: those that offer Message, in the contact's order.
+    public var messageTargets: [ContactNumberRow] { numbers.filter { $0.message.isAvailable } }
+    /// Why Call or Message is not offered, each reason once.
+    public var reasons: [ShellKey] { ContactsPresenter.reasons(numbers) }
 }
 
 public struct ContactsPresenter: Equatable, Sendable {
@@ -156,6 +166,14 @@ public struct ContactsPresenter: Equatable, Sendable {
                              avatarTile: Self.avatarTile(title), numbers: numbers, isSample: context.sample)
     }
 
+    /// The details of a number that is no contact's (a recent call's): the number as the title, no initials (the
+    /// monogram shows a person symbol), its one row typed "Other".
+    public static func numberDetail(_ number: String, context: ListContext) -> ContactDetail {
+        let row = numberRow(number, context: context)
+        return ContactDetail(id: 0, title: row.display, organization: nil, initials: "", avatarTile: avatarTile(number),
+                             numbers: [row], isSample: context.sample)
+    }
+
     /// One number with its actions: Call while placing calls is offered, Message while sending texts is and the number
     /// can take a text. Also the details of a number that is no contact's (a recent call's), typed "Other".
     public static func numberRow(_ number: String, type: PhoneTypeLabel = .word(.phoneTypeOther),
@@ -163,6 +181,18 @@ public struct ContactsPresenter: Equatable, Sendable {
         ContactNumberRow(number: number, display: PhoneFormat.display(number, region: context.region), type: type,
                          call: context.action(.placeCalls),
                          message: NumberShape.canReply(to: number) ? context.action(.sendTexts) : .notApplicable)
+    }
+
+    /// Why Call or Message is not offered on [numbers], each reason once, in the numbers' order (Call's before
+    /// Message's for each number).
+    public static func reasons(_ numbers: [ContactNumberRow]) -> [ShellKey] {
+        var out: [ShellKey] = []
+        for row in numbers {
+            for state in [row.call, row.message] {
+                if case .unavailable(let reason?) = state, !out.contains(reason) { out.append(reason) }
+            }
+        }
+        return out
     }
 
     /// The contact a number belongs to (same last ten digits, `PhoneFormat.matchKey`), for a row's info button.

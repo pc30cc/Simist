@@ -45,11 +45,11 @@
     },
     {
       "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
-      "sha256": "2cc187471df285bd96274772090d91cae12dc56f5c8572c58b26732dd69d523e"
+      "sha256": "bca66796a84ba144ae050a39c43f2efd0800872cffbf7ab466bc67008bcffc4c"
     },
     {
       "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
-      "sha256": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216"
+      "sha256": "4fb479c7c690212fd34329a39b235b8eee97f78fcbe207122cd33ce95848ed5a"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
@@ -89,15 +89,15 @@
     },
     {
       "path": "apps/android/app/src/main/res/values/strings.xml",
-      "sha256": "eacd834680b44af52a063bf958c58094433ca45747e134c9839d7a15442a84bf"
+      "sha256": "42a5c678f1d6e0d0d7905a2046c4006fed28217b0edd89486210d48e8d77fc25"
     },
     {
       "path": "apps/android/app/src/main/res/values-fa/strings.xml",
-      "sha256": "b270ce333e44ea1c420713e2db1b2e7bf414e8bb41d76e89dfd7d5f7323987a5"
+      "sha256": "f26552be38fc0f2fec89275f5cae9f7e3fc0b2e6f42de1184a04f55043dddf8b"
     },
     {
       "path": "apps/android/app/src/main/AndroidManifest.xml",
-      "sha256": "6f04e76ee8be8e24fbd5270b485269563e620d4cbc4f5bf254dcf9c1c7d7bbf3"
+      "sha256": "18ca51d9d58847bb0290991d8627bbfa0f71a1c1598cf82cd40db2a11598285c"
     },
     {
       "path": "apps/android/app/src/development/AndroidManifest.xml",
@@ -443,9 +443,9 @@
       "entries": [
         {
           "key": "app_name",
-          "en": "SIM Companion (dev)",
-          "fa": "SIM Companion (توسعه)",
-          "quoted_by": "tests/procedures/DIAG-001.md ('open SIM Companion (dev)')",
+          "en": "2Tell",
+          "fa": "2Tell",
+          "quoted_by": "tests/procedures/DIAG-001.md ('open 2Tell'); the home-screen name (owner decision D36, was 'SIM Companion (dev)')",
           "used_in": []
         },
         {
@@ -1044,9 +1044,9 @@
     },
     {
       "file": "apps/ios/project.yml",
-      "text": "INFOPLIST_KEY_CFBundleDisplayName: \"SIM Companion (dev)\"\n",
+      "text": "INFOPLIST_KEY_CFBundleDisplayName: \"2Tell\"\n",
       "count": 1,
-      "why": "the display name the run texts name; never localized"
+      "why": "the display name the run texts name (2Tell, owner decision D36; was 'SIM Companion (dev)'); never localized"
     },
     {
       "file": "apps/ios/project.yml",
@@ -1779,6 +1779,41 @@
       "from": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376",
       "to": "b9fcb4a88e8a6c7783e507bb162cbc44dbee16866e3ce17ac95a0f177f787eaa",
       "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's BAT-1 (2b1efbb) passes each launch intent to controller.syntheticRun (null in release; the debug-only extras sc_synthetic_history_new, sc_synthetic_series and sc_synthetic_series_stop, now launch_key pins); tabs, extras, saved-state keys and labels unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/AndroidManifest.xml",
+      "from": "6f04e76ee8be8e24fbd5270b485269563e620d4cbc4f5bf254dcf9c1c7d7bbf3",
+      "to": "18ca51d9d58847bb0290991d8627bbfa0f71a1c1598cf82cd40db2a11598285c",
+      "reason": "D35 app icons: android:icon=@mipmap/ic_launcher and android:roundIcon=@mipmap/ic_launcher_round on <application> (claude/app-icons-2tell c498255); the launcher activity, its intent filters and every quoted element are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/res/values/strings.xml",
+      "from": "eacd834680b44af52a063bf958c58094433ca45747e134c9839d7a15442a84bf",
+      "to": "42a5c678f1d6e0d0d7905a2046c4006fed28217b0edd89486210d48e8d77fc25",
+      "reason": "owner decision D36 (2Tell): app_name is '2Tell' (was 'SIM Companion (dev)'), and the product name in link_test_notification_title, link_notification_title_paired, link_notification_title_unpaired and pairing_scan_hint is 2Tell; no key added, removed or moved, every other value unchanged; the app_name label pin and DIAG-001.md follow; no run script quotes these texts (lk1-battery-start.sh's 'Settings > Apps' prompt now names 2Tell)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/res/values-fa/strings.xml",
+      "from": "b270ce333e44ea1c420713e2db1b2e7bf414e8bb41d76e89dfd7d5f7323987a5",
+      "to": "f26552be38fc0f2fec89275f5cae9f7e3fc0b2e6f42de1184a04f55043dddf8b",
+      "reason": "owner decision D36 (2Tell): app_name is '2Tell' (was 'SIM Companion (توسعه)'), and the product name in the three notification titles and pairing_scan_hint is 2Tell (link_notification_title_unpaired now starts with U+200F so it reads right to left); no key added, removed or moved, every other value unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "from": "2cc187471df285bd96274772090d91cae12dc56f5c8572c58b26732dd69d523e",
+      "to": "bca66796a84ba144ae050a39c43f2efd0800872cffbf7ab466bc67008bcffc4c",
+      "reason": "owner decision D36 (2Tell): pairing.scan.denied.body names 2Tell, the app's name in iOS Settings since the display name changed; 207 keys in the same order and line-aligned with fa as before, every other value unchanged, no label pin changed; the five generated English copies re-synced with scripts/l10n.py sync-dev",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "from": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216",
+      "to": "4fb479c7c690212fd34329a39b235b8eee97f78fcbe207122cd33ce95848ed5a",
+      "reason": "owner decision D36 (2Tell): pairing.scan.denied.body names 2Tell, the app's name in iOS Settings since the display name changed; 207 keys in the same order as en, every other value unchanged, no label pin changed",
       "date": "2026-12-07"
     }
   ]

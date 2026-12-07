@@ -5,7 +5,7 @@
    and plural categories in step with the English source (scripts/check-l10n.py --ios, ShellCatalogTests). */
 
 /* App: the D01 placeholder name; one key, never translated or transliterated */
-"app.name" = "SIM Companion";
+"app.name" = "2Tell";
 
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
@@ -17,7 +17,7 @@
 
 /* Recovery (CompanionStatus): one state, one reason, one action */
 "recovery.bluetooth_not_allowed" = "Bluetooth tidak diizinkan";
-"recovery.bluetooth_not_allowed.detail" = "Izinkan Bluetooth untuk SIM Companion di Pengaturan.";
+"recovery.bluetooth_not_allowed.detail" = "Izinkan Bluetooth untuk 2Tell di Pengaturan.";
 "recovery.not_paired.detail" = "Pasangkan iPhone ini dengan ponsel Android Anda untuk memulai.";
 "recovery.pairing" = "Memasangkan dengan ponsel Android Anda";
 "recovery.pair_again" = "Pasangkan lagi";
@@ -25,14 +25,14 @@
 "recovery.unpaired_on_android" = "Pemasangan dihapus di ponsel Android Anda";
 "recovery.unpaired_on_android.detail" = "Ponsel Android Anda tidak lagi menyimpan pemasangan ini. Pasangkan lagi untuk memakainya.";
 "recovery.link_not_usable" = "Ponsel Android Anda tidak bisa menerima permintaan dari sini";
-"recovery.link_not_usable.detail" = "Kedua ponsel sudah saling menemukan, tetapi iPhone ini tidak bisa mengirim permintaan melalui tautan ini. Versi SIM Companion di ponsel Android Anda mungkin sudah terlalu lama untuk iPhone ini.";
+"recovery.link_not_usable.detail" = "Kedua ponsel sudah saling menemukan, tetapi iPhone ini tidak bisa mengirim permintaan melalui tautan ini. Versi 2Tell di ponsel Android Anda mungkin sudah terlalu lama untuk iPhone ini.";
 "recovery.reconnecting" = "Menautkan ulang";
 "recovery.looking" = "Mencari ponsel Android Anda";
 "recovery.cannot_reach" = "Ponsel Android Anda tidak terjangkau";
 "recovery.cannot_reach.detail" = "Periksa hal berikut:";
 "recovery.tip.nearby" = "Ponsel Android Anda ada di dekat Anda.";
 "recovery.tip.bluetooth" = "Bluetooth menyala di kedua ponsel.";
-"recovery.tip.running" = "SIM Companion terbuka di ponsel Android dan tautannya aktif.";
+"recovery.tip.running" = "2Tell terbuka di ponsel Android dan tautannya aktif.";
 "recovery.link_stopped" = "Tautan dihentikan di iPhone ini";
 "recovery.link_stopped.detail" = "Saat ini ponsel Android Anda tidak sedang dicari.";
 "recovery.start_on_development_screens" = "Untuk sementara, mulai tautan di layar pengembangan.";
@@ -67,8 +67,8 @@
 
 /* Reasons (ShellFeature): one reason and one action; "Not yet" always comes with a "for now" sentence */
 "reason.not_linked" = "Tautkan dengan ponsel Android Anda untuk memakai ini.";
-"reason.not_shared.allow" = "Izinkan di SIM Companion pada ponsel itu.";
-"reason.not_shared.default_phone_app" = "Ini memerlukan SIM Companion sebagai aplikasi telepon default di ponsel itu.";
+"reason.not_shared.allow" = "Izinkan di 2Tell pada ponsel itu.";
+"reason.not_shared.default_phone_app" = "Ini memerlukan 2Tell sebagai aplikasi telepon default di ponsel itu.";
 "reason.call_audio" = "Untuk saat ini Anda berbicara lewat ponsel Android.";
 "reason.ussd_not_offered" = "Ponsel Android Anda belum menyediakan kode USSD.";
 "reason.choose_what_to_copy" = "Untuk saat ini penyalinan dimulai sendiri setelah kedua ponsel tertaut.";
@@ -125,7 +125,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "Tidak tertaut ke ponsel Android Anda. Tidak ada yang dikirim.";
-"issue.protocol_too_old" = "Versi SIM Companion di ponsel Android Anda sudah terlalu lama untuk ini. Tidak ada yang dikirim.";
+"issue.protocol_too_old" = "Versi 2Tell di ponsel Android Anda sudah terlalu lama untuk ini. Tidak ada yang dikirim.";
 "issue.feature_not_served" = "Ponsel Android Anda tidak menyediakan ini saat ini. Tidak ada yang dikirim.";
 "issue.invalid_number" = "Nomor ini tidak valid. Tidak ada yang dikirim.";
 "issue.service_code_refused" = "Kode dengan * atau # tidak bisa dipanggil sebagai nomor. Tidak ada yang dikirim.";
@@ -133,7 +133,7 @@
 "issue.call_not_found" = "Panggilan sudah berakhir.";
 "issue.action_not_offered" = "Ini tidak tersedia untuk panggilan ini sekarang.";
 "issue.emergency_number_refused" = "Nomor darurat tidak pernah dipanggil lewat ponsel Android Anda dari sini. Gunakan aplikasi Telepon bawaan iPhone ini.";
-"issue.role_not_held" = "Ditolak: SIM Companion bukan aplikasi telepon atau pesan default di ponsel Android Anda.";
+"issue.role_not_held" = "Ditolak: 2Tell bukan aplikasi telepon atau pesan default di ponsel Android Anda.";
 "issue.permission_missing" = "Ditolak: ada izin yang belum diberikan di ponsel Android Anda.";
 "issue.sim_unavailable" = "Ditolak: SIM yang dipilih tidak tersedia.";
 "issue.consent_required" = "Ditolak: ini perlu persetujuan Anda di ponsel Android terlebih dahulu.";
@@ -298,12 +298,12 @@
    opens that shell on Welcome) as that shell shows them in this language */
 "welcome.title" = "Selamat datang";
 "welcome.lead" = "Pesan teks dan panggilan berjalan lewat SIM ponsel Android Anda.";
-"welcome.fact.nearby" = "Ponsel Android Anda, dengan SIM-nya, tetap berada di dekat Anda dan menjalankan SIM Companion.";
+"welcome.fact.nearby" = "Ponsel Android Anda, dengan SIM-nya, tetap berada di dekat Anda dan menjalankan 2Tell.";
 "welcome.fact.bluetooth" = "Kedua ponsel bertaut langsung lewat Bluetooth.";
 "welcome.fact.no_server" = "Tidak ada yang melewati server.";
 "action.set_up" = "Siapkan";
 "pair.title" = "Pasangkan dengan ponsel Android Anda";
-"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone. Jika ponsel Android Anda menampilkan iPhone sebagai Dipasangkan, ketuk Lupakan iPhone ini di sana terlebih dahulu.";
+"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon 2Tell, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone. Jika ponsel Android Anda menampilkan iPhone sebagai Dipasangkan, ketuk Lupakan iPhone ini di sana terlebih dahulu.";
 "pair.step.scan" = "Pindai kode yang ditampilkan ponsel Android Anda.";
 "action.scan" = "Pindai kode";
 "pair.waiting.detail" = "Dekatkan kedua ponsel sampai proses ini selesai.";
@@ -319,7 +319,7 @@
 "scan.camera" = "Kamera untuk memindai kode pemasangan";
 "scan.read" = "Kode terbaca";
 "scan.denied.title" = "Kamera tidak diizinkan";
-"scan.denied.detail" = "Untuk memindai kode, izinkan kamera untuk SIM Companion di Pengaturan.";
+"scan.denied.detail" = "Untuk memindai kode, izinkan kamera untuk 2Tell di Pengaturan.";
 "forget.title" = "Lupakan ponsel Android Anda?";
 "forget.message" = "iPhone ini melupakan pemasangan dan menghapus yang telah disalinnya: pesan, riwayat panggilan, kontak, dan notifikasi aplikasi ini. Di ponsel Android Anda, lupakan juga iPhone ini. Untuk bertaut lagi, pasangkan lagi.";
 "forget.confirm" = "Lupakan";
@@ -409,16 +409,16 @@
 "help.check.round_trip" = "Waktu bolak-balik terakhir";
 "help.check.next" = "Langkah berikutnya";
 "help.next.none" = "Tidak ada yang perlu dilakukan. Kedua ponsel tertaut.";
-"help.next.allow_all" = "Ponsel Android Anda belum membagikan apa pun. Buka SIM Companion di ponsel itu dan izinkan bagian yang tercantum di atas.";
+"help.next.allow_all" = "Ponsel Android Anda belum membagikan apa pun. Buka 2Tell di ponsel itu dan izinkan bagian yang tercantum di atas.";
 "help.next.allow_some" = "Beberapa bagian belum dibagikan. Setiap bagian di atas menjelaskan apa yang perlu diubah di ponsel Android Anda.";
 "help.next.wait_status" = "Tunggu sebentar selagi ponsel Android Anda melaporkan apa yang dibagikannya.";
 "help.next.wait_looking" = "Dekatkan kedua ponsel. iPhone ini terus mencari ponsel Android Anda.";
 "help.next.checklist" = "Periksa daftar di atas satu per satu.";
-"help.next.update" = "Pastikan SIM Companion di ponsel Android Anda sudah versi terbaru.";
+"help.next.update" = "Pastikan 2Tell di ponsel Android Anda sudah versi terbaru.";
 "help.next.sample" = "Ini ponsel contoh dan tidak punya tautan: keluar untuk memeriksa ponsel Android Anda.";
 "help.tips.title" = "Jika ada yang tidak berfungsi";
 "help.last_problem" = "Permintaan terakhir";
-"help.tip.not_shared" = "Jika suatu bagian tertulis tidak dibagikan oleh ponsel Android Anda, izinkan di SIM Companion pada ponsel tersebut.";
+"help.tip.not_shared" = "Jika suatu bagian tertulis tidak dibagikan oleh ponsel Android Anda, izinkan di 2Tell pada ponsel tersebut.";
 "help.tip.pairing" = "Jika pemasangan terhenti, tampilkan kode baru di ponsel Android Anda lalu pindai lagi.";
 "help.tour_again" = "Ikuti tur lagi";
 "action.take_tour" = "Ikuti tur";

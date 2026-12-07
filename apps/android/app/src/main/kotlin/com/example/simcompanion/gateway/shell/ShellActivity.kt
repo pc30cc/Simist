@@ -9,13 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,7 +120,9 @@ class ShellActivity : ComponentActivity() {
             finish()
             return
         }
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        // Edge to edge with the system's own bar styles (D37): transparent bars whose icons follow light or dark, as
+        // Android's own apps draw them; ShellPage keeps its content out of them.
+        enableEdgeToEdge()
         val controller = LinkTestController.get(applicationContext)
         val collector = PlatformFactsCollector(this)
         val actions = actions(controller)

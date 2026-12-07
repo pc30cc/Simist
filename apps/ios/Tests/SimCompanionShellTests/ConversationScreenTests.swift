@@ -148,6 +148,20 @@ private func person(_ id: UInt64, _ name: String, _ numbers: [String], organizat
         #expect(KeypadPresenter.state(odd, context: context(linked)).route == .invalid)
         #expect(KeypadPresenter.pasted(String(repeating: "5", count: 50)).count == KeypadPresenter.maxLength)
     }
+
+    @Test func deleteAppearsOnceSomethingIsTypedAndTheKeysCarryThePhonesLetters() {
+        // As on the iPhone's keypad (D36): no Delete while nothing is typed, in every route.
+        for f in contexts {
+            #expect(!KeypadPresenter.state("", context: context(f)).showsDelete, "\(f)")
+            for typed in ["1", "+", "*", "112", n1, "*100#", "1+2"] {
+                #expect(KeypadPresenter.state(typed, context: context(f)).showsDelete, "\(typed) in \(f)")
+            }
+        }
+        // The letters printed under the keys: the same in every language, as on a phone.
+        #expect(KeypadPresenter.keys.flatMap { $0 }.map(\.letters)
+            == ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "+", ""])
+        #expect(KeypadPresenter.keys.allSatisfy { $0.count == 3 } && KeypadPresenter.keys.count == 4)
+    }
 }
 
 // MARK: - A conversation

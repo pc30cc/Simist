@@ -55,7 +55,6 @@ struct SettingsView: View {
             SettingsDestination(page: page, model: model, leave: leave)
                 .shellScreenBackground()
                 .navigationBarTitleDisplayMode(.inline)
-                .modifier(ShellNavigationChrome())
         }
     }
 

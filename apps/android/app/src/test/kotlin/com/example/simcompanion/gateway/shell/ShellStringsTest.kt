@@ -230,37 +230,37 @@ class ShellStringsTest {
     }
 
     @Test @Config(qualifiers = "ar") fun arabicIsRightToLeft() {
-        assertDirection(View.LAYOUT_DIRECTION_RTL, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_RTL, "2Tell")
         assertEquals(parse("-ar").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
     @Test @Config(qualifiers = "fa") fun persianIsRightToLeft() {
-        assertDirection(View.LAYOUT_DIRECTION_RTL, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_RTL, "2Tell")
         assertEquals(parse("-fa").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
     @Test @Config(qualifiers = "ur") fun urduIsRightToLeft() {
-        assertDirection(View.LAYOUT_DIRECTION_RTL, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_RTL, "2Tell")
         assertEquals(parse("-ur").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
     @Test @Config(qualifiers = "b+zh+Hans") fun chineseIsLeftToRight() {
-        assertDirection(View.LAYOUT_DIRECTION_LTR, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
         assertEquals(parse("-b+zh+Hans").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
     @Test @Config(qualifiers = "in") fun indonesianIsLeftToRight() {
-        assertDirection(View.LAYOUT_DIRECTION_LTR, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
         assertEquals(parse("-in").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
     @Test @Config(qualifiers = "tr") fun turkishIsLeftToRight() {
-        assertDirection(View.LAYOUT_DIRECTION_LTR, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
         assertEquals(parse("-tr").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 
     @Test @Config(qualifiers = "en") fun englishIsLeftToRight() {
-        assertDirection(View.LAYOUT_DIRECTION_LTR, "SIM Companion")
+        assertDirection(View.LAYOUT_DIRECTION_LTR, "2Tell")
         assertEquals(parse("").strings["shell_home_title"], app.getString(R.string.shell_home_title))
     }
 

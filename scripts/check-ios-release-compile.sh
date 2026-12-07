@@ -27,6 +27,6 @@ xcodebuild -project SimCompanion.xcodeproj -scheme SimCompanion -configuration R
 app="$ROOT/build/ios/DerivedData/Build/Products/Release-iphonesimulator/SimCompanion.app"
 [[ -f "$app/Info.plist" ]] || { say "FAIL: no Release SimCompanion.app at $app"; exit $EXIT_FAIL; }
 display=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$app/Info.plist" 2>/dev/null || true)
-[[ "$display" == "SIM Companion (dev)" ]] \
-  || { say "FAIL: Release CFBundleDisplayName is '${display}', expected 'SIM Companion (dev)'"; exit $EXIT_FAIL; }
-say "OK: iOS Release compile (simulator, unsigned, no archive); CFBundleDisplayName = SIM Companion (dev)"
+[[ "$display" == "2Tell" ]] \
+  || { say "FAIL: Release CFBundleDisplayName is '${display}', expected '2Tell'"; exit $EXIT_FAIL; }
+say "OK: iOS Release compile (simulator, unsigned, no archive); CFBundleDisplayName = 2Tell"

@@ -63,7 +63,6 @@ struct SetupFlowView: View {
                 }
                 #endif
             }
-            .modifier(ShellNavigationChrome())
         }
         // Each step is a new screen: its own scroll position and state.
         .id(step)

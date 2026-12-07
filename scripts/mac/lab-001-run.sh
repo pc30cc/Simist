@@ -317,7 +317,7 @@ media_setup() {
   begin M0 "preflight" || stop 4 "needs owner: M0 is needed before any call"
   yn helper_connected "Does the lab screen on A show CONNECTED?"
   [ "$ANSWER" = yes ] || { rec "verdict=FAIL"; log "M0 end"; stop 4 "needs owner: tap Connect in the lab screen (after lab-helper-start.sh)"; }
-  yn mic_permission "Is B's microphone permission for SIM Companion granted (Settings > Privacy & Security > Microphone)?"
+  yn mic_permission "Is B's microphone permission for 2Tell granted (Settings > Privacy & Security > Microphone)?"
   [ "$ANSWER" = yes ] || { rec "verdict=FAIL"; log "M0 end"; stop 4 "needs owner: grant B's microphone permission"; }
   finish
 }
@@ -343,7 +343,7 @@ print_sheets() { # the tester's sheets for every case of the run, before the tes
 
 call_case() { # CASE DIRECTION: M1 (outgoing B->C, dialled on the iPhone) or M2 (incoming C->B, answered on the iPhone)
   if [ "$2" = out ]; then
-    begin "$1" "outgoing call: on B, dial line C in SIM Companion; the tester answers and says aloud that they consent" || return 0
+    begin "$1" "outgoing call: on B, dial line C in 2Tell; the tester answers and says aloud that they consent" || return 0
   else
     begin "$1" "incoming call: the tester calls A's line from C; answer on B; the tester says aloud that they consent" || return 0
   fi

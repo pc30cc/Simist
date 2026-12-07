@@ -38,7 +38,7 @@
     <string name="shell_bluetooth_on_body">Bluetooth açık.</string>
     <string name="shell_bluetooth_turn_on">Bluetooth\'u aç</string>
     <string name="shell_pair_title">iPhone eşleştir</string>
-    <string name="shell_pair_body">iPhone\'unuzda SIM Companion\'ı açın ve bu telefonun gösterdiği kodu tarayın. Her kod yalnızca bir kez ve kısa bir süre için çalışır.</string>
+    <string name="shell_pair_body">iPhone\'unuzda 2Tell\'i açın ve bu telefonun gösterdiği kodu tarayın. Her kod yalnızca bir kez ve kısa bir süre için çalışır.</string>
     <string name="shell_pair_button">iPhone eşleştir</string>
     <string name="shell_pair_scan_hint">Bu kodu iPhone\'unuzla tarayın.</string>
     <plurals name="shell_pair_seconds_left">
@@ -91,7 +91,7 @@
     <string name="shell_status_link_failed_detail">Bu telefon bağlantıyı Bluetooth üzerinden başlatamadı.</string>
     <string name="shell_status_try_again">Tekrar dene</string>
     <string name="shell_status_waiting_title">iPhone\'unuz bekleniyor</string>
-    <string name="shell_status_waiting_detail">Bağlantı açık. Şimdilik bağlantıyı iPhone\'unuzda SIM Companion\'ın geliştirme ekranlarından başlatın.</string>
+    <string name="shell_status_waiting_detail">Bağlantı açık. Şimdilik bağlantıyı iPhone\'unuzda 2Tell\'in geliştirme ekranlarından başlatın.</string>
     <string name="shell_status_linked_title">iPhone\'unuzla bağlantı etkin</string>
     <string name="shell_status_linked_detail">Kayıtlı eşleştirme kullanılıyor</string>
     <string name="shell_card_iphone">iPhone</string>

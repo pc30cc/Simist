@@ -231,12 +231,10 @@ private struct TourPagedSheet: View {
                         }
                     }
                 }
-                .modifier(ShellNavigationChrome())
                 // The sample phone's banner on this sheet too (U11): Exit skips the tour, then leaves the sample phone.
                 .sheetSampleBanner(model) { model.skipTour() }
             }
         }
-        .preferredColorScheme(.dark)
         .tint(ShellTheme.accent)
         .interactiveDismissDisabled()
     }
