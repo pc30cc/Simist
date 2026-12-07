@@ -503,7 +503,10 @@ different name and domain per brand; every site sends its customers to the same 
   Material shell, NF-3, the admin panel) as 86bcb55f, no rebase. Two conflicts, both sides kept:
   `.github/workflows/ci.yml` (header comment only: main's text plus the brand validator sentence; main's admin path
   filters and jobs unchanged, the brand step stays in the host job) and `scripts/mutation-smoke.sh` (main's NF-3 entries
-  NB1–NB72 and the BV entries together, no id twice, 1115 entries; `brand_suite` added to main's baseline list).
+  NB1–NB72 and the BV entries together, no id twice, 1115 entries; `brand_suite` added to main's baseline list). main
+  moved on while the checks ran: a second `git merge origin/main` (de0de8bf: NF-3 in the shell, D38 item 3) as e9dbf74b
+  had no conflicts (git merged `scripts/mutation-smoke.sh`: 1141 entries, no id twice, `brand_suite` still in the
+  baseline list).
 - **The name 2Tell (D36), 728730b6.** main shows the plain name in every build: `CFBundleDisplayName` `2Tell` in
   `project.yml` and `project-contacts.yml`, Android `app_name` `2Tell` in `values/` and `values-fa/` (no "(dev)" or
   "(توسعه)" suffix; `values-ar` and `values-tr` have no `strings.xml`), the lab activity `2Tell Lab`. The validator
@@ -512,18 +515,23 @@ different name and domain per brand; every site sends its customers to the same 
   cases now carry the old suffixes (`drift-display-name` "(dev)", `drift-android-name` "(توسعه)"). New mutants: BV31
   (the old "<name> (dev)" rule back), BV32 (the Persian app name not compared), BV33 (`project.yml`'s display name not
   compared). The store languages were already D34's four.
-- **Results on 5efab613 (the merged branch with the name change; this note's commit adds documentation only):** `python3
-  -I scripts/brand/validate.py --all` exit 0 (`placeholder equals today: 18 values compared in 10 files`, `ok
-  placeholder: '2Tell', android com.example.simcompanion.gateway, ios com.example.simcompanion.companion, family default
-  (SCPB:), not store-eligible`, `result: ok (exit 0; 0 issues)`); `--self-test` exit 0 (`self-test: 77 fixture cases, 92
-  runs, 42 codes covered by a failing fixture: ok`); `bash scripts/test-ui.sh` exit 0 (`dev-ui contract: OK (25 hashed
-  files, …, mutation targets of scripts/mutation-smoke.sh)`, `check-l10n: android: OK (4 languages, …)`, `check-l10n:
-  ios: OK (4 languages, …)`, `shell UI: 84 files, 0 findings`). Targeted mutation smoke from a clean clone at 5efab613
-  (`git clone`, never in a working checkout): every entry whose file is in `git diff --name-only origin/main...HEAD` (32
-  of 1118, all `scripts/brand/validate.py`: BV1–BV5, BV7–BV33), with a copy of the script that skips the other 1086 ids
+- **Results on 5efab613 (the first merge with the name change):** `python3 -I scripts/brand/validate.py --all` exit 0
+  (`placeholder equals today: 18 values compared in 10 files`, `ok placeholder: '2Tell', android
+  com.example.simcompanion.gateway, ios com.example.simcompanion.companion, family default (SCPB:), not store-eligible`,
+  `result: ok (exit 0; 0 issues)`); `--self-test` exit 0 (`self-test: 77 fixture cases, 92 runs, 42 codes covered by a
+  failing fixture: ok`); `bash scripts/test-ui.sh` exit 0 (`dev-ui contract: OK (25 hashed files, …, mutation targets of
+  scripts/mutation-smoke.sh)`, `check-l10n: android: OK (4 languages, …)`, `check-l10n: ios: OK (4 languages, …)`,
+  `shell UI: 84 files, 0 findings`). Targeted mutation smoke from a clean clone at 5efab613 (`git clone`, never in a
+  working checkout): every entry whose file is in `git diff --name-only origin/main...HEAD` (32 of 1118, all
+  `scripts/brand/validate.py`: BV1–BV5, BV7–BV33), with a copy of the script that skips the other 1086 ids
   (`SKIP_IDS_FILE`, one inserted line), `ANDROID_HOME=… nice -n 10 bash … --json …`, 22:04Z to 22:14Z: baseline all 27
   suites `pass` (`brand_suite` included); 32 of 32 `caught=true reverted=true`; `main working tree unchanged: true`;
-  exit 0.
+  exit 0. **Again on e9dbf74b (the second merge; the commits after it add documentation only):** `validate.py --all`
+  exit 0 (the same 18 values in 10 files, `result: ok (exit 0; 0 issues)`), `--self-test` exit 0 (77 cases, 92 runs, 42
+  codes: ok), `bash scripts/test-ui.sh` exit 0 (`check-l10n: ios: OK (4 languages, 364 strings and 8 plural entries in
+  the English source, 372 ShellKey cases)`, `shell UI: 85 files, 0 findings`); the targeted mutation smoke from a new
+  clean clone at e9dbf74b, 32 of 1141 entries (the same BV ids; 1109 skipped), 22:15Z to 22:24Z: baseline all 27 suites
+  `pass`; 32 of 32 `caught=true reverted=true`; `main working tree unchanged: true`; exit 0.
 - **Not covered by S1:** the shell's own name entries (`strings_shell.xml` `shell_app_name`, `Shell.strings` `app.name`,
   both `2Tell`) are not compared with the brand file; they belong to the strings engine of S3/S4.
 
