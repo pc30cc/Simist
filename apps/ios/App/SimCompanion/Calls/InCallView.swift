@@ -229,7 +229,8 @@ struct CallScreenPresenter: ViewModifier {
                 }
             }
             .fullScreenCover(isPresented: Binding(get: { phone.showCallScreen && live }, set: { phone.showCallScreen = $0 })) {
-                InCallView(phone: phone)
+                // NF-2: a tapped notice closes it (nothing typed here; the call goes on, its banner brings it back).
+                InCallView(phone: phone).heldInput(phone, holds: false, close: { phone.showCallScreen = false })
             }
             // D22: a call started from the Phone app's Recents or a contact card names the Android SIM before dialling.
             // The number comes with the dialog (`presenting:`): SwiftUI clears the binding, so `phoneAppCall`, before a

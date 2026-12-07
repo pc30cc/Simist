@@ -131,28 +131,62 @@ final class LocalNotifier {
     /// nil when it is not known. Returns once Notification Center has the notice (or refused it): the reply's
     /// background task ends only after that, so iOS cannot stop the app with the notice still on its way.
     func postReply(_ notice: ReplyOutcome.Notice, route: SmsNoticeRoute, name: String?, draft: String) async {
-        guard notice != .none else { return }
-        let unconfirmed = notice == .unconfirmed
-        let content = UNMutableNotificationContent()
-        switch (unconfirmed, name) {
-        case (false, let name?): content.title = String(localized: "messages.reply.not_sent.title \(name)")
-        case (false, nil): content.title = String(localized: "messages.reply.not_sent.title_unknown")
-        case (true, let name?): content.title = String(localized: "messages.reply.unconfirmed.title \(name)")
-        case (true, nil): content.title = String(localized: "messages.reply.unconfirmed.title_unknown")
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            addReply(notice, route: route, name: name, draft: draft) { _ in c.resume() }
         }
-        content.subtitle = unconfirmed ? String(localized: "messages.reply.unconfirmed.subtitle")
+    }
+
+    /// The same notice as `postReply`, handed to Notification Center in this call (`center.add` before it returns: the
+    /// expiry handler has no time for a task, review round 3 N2); [added] runs on the main actor once Notification
+    /// Center has it (or refused it), at once when there is no notice to post.
+    func addReply(_ notice: ReplyOutcome.Notice, route: SmsNoticeRoute, name: String?, draft: String,
+                  added: @escaping @MainActor @Sendable (Bool) -> Void) {
+        guard notice != .none else { return added(true) }
+        let unconfirmed = notice == .unconfirmed
+        let title: String
+        switch (unconfirmed, name) {
+        case (false, let name?): title = String(localized: "messages.reply.not_sent.title \(name)")
+        case (false, nil): title = String(localized: "messages.reply.not_sent.title_unknown")
+        case (true, let name?): title = String(localized: "messages.reply.unconfirmed.title \(name)")
+        case (true, nil): title = String(localized: "messages.reply.unconfirmed.title_unknown")
+        }
+        let subtitle = unconfirmed ? String(localized: "messages.reply.unconfirmed.subtitle")
             : String(localized: "messages.reply.not_sent.subtitle")
+        add(replyRequest(title: title, subtitle: subtitle, route: route, draft: draft),
+            kind: unconfirmed ? "sms_reply_unconfirmed" : "sms_reply_not_sent", added: added)
+    }
+
+    /// NF-2 review round 3 (N4): a "Not sent" or "Not confirmed" notice whose draft never reached its sheet goes back to
+    /// Notification Center with the tapped notice's own title and subtitle, so its class stays what the person saw (an
+    /// empty title: the "Not confirmed" wording, which never invites a blind resend). A new identifier of the same scheme.
+    func repostReply(title: String, subtitle: String, route: SmsNoticeRoute, draft: String) {
+        let known = !title.isEmpty
+        add(replyRequest(title: known ? title : String(localized: "messages.reply.unconfirmed.title_unknown"),
+                         subtitle: known ? subtitle : String(localized: "messages.reply.unconfirmed.subtitle"),
+                         route: route, draft: draft),
+            kind: "sms_reply_posted_again", added: { _ in })
+    }
+
+    private func replyRequest(title: String, subtitle: String, route: SmsNoticeRoute, draft: String) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.subtitle = subtitle
         content.body = draft
         content.threadIdentifier = NotificationRoutes.threadIdentifier(route.conversation)
         content.sound = .default
         content.userInfo = route.notSent.userInfo
         let id = NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
-        let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
-        let kind = unconfirmed ? "sms_reply_unconfirmed" : "sms_reply_not_sent"
-        let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            center.add(request) { error in c.resume(returning: error == nil) }
+        return UNNotificationRequest(identifier: id, content: content, trigger: nil)
+    }
+
+    private func add(_ request: UNNotificationRequest, kind: String, added: @escaping @MainActor @Sendable (Bool) -> Void) {
+        center.add(request) { [weak self] error in
+            let ok = error == nil
+            Task { @MainActor in
+                self?.onLog?("NOTIFY posted kind=\(kind) ok=\(ok)")
+                added(ok)
+            }
         }
-        onLog?("NOTIFY posted kind=\(kind) ok=\(ok)")
     }
 }
 
@@ -164,10 +198,13 @@ enum CallNoticeTap {
     static func hex(_ ref: Data) -> String { ref.map { String(format: "%02x", $0) }.joined() }
 }
 
-/// NF-2: a tap on an SMS or "Not sent" notice, as `CallNoticeTap` (`PhoneCenter` opens its conversation; the app shows
-/// the session tab). In-process only: the route (ids) and, for "Not sent", the draft.
+/// NF-2: a tap on an SMS, "Not sent" or "Not confirmed" notice, as `CallNoticeTap` (`PhoneCenter` opens its
+/// conversation; the app shows the session tab). In-process only: the route (ids) and, for "Not sent" / "Not
+/// confirmed", the draft and the notice's title and subtitle (to post it again if its sheet never comes up).
 enum SmsNoticeTap {
     static let name = Notification.Name("SimCompanion.smsNoticeTapped")
     static let routeKey = "route"
     static let draftKey = "draft"
+    static let titleKey = "title"
+    static let subtitleKey = "subtitle"
 }

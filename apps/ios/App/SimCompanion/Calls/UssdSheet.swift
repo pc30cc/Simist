@@ -80,6 +80,8 @@ struct UssdSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // NF-2: a tapped notice closes it only while no code is typed (its lines stay in `PhoneCenter`).
+        .heldInput(phone, holds: !code.isEmpty, close: { dismiss() })
     }
 
     private var isCode: Bool {

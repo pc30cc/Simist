@@ -24,6 +24,9 @@ struct SimCompanionApp: App {
                         CompanionLinkService.shared.sceneBecameActive()
                         #endif
                     }
+                    #if DEBUG
+                    if phase == .background { CompanionLinkService.shared.sceneEnteredBackground() }
+                    #endif
                 }
                 #if DEBUG
                 // NF-2: a tapped SMS or "Not sent" notice opens its conversation over the session tab.

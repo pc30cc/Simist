@@ -59,9 +59,12 @@ final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable
             await NoticeActions.reply(route, requestID: request.identifier, actionID: action, delivered: delivered,
                                       text: text)
         } else if action == UNNotificationDefaultActionIdentifier {
-            // A "Not sent" notice's body is the draft (`LocalNotifier.postReply`).
-            let draft = route.kind == .notSent ? request.content.body : ""
-            await NoticeActions.open(route, draft: draft)
+            // A "Not sent" / "Not confirmed" notice's body is the draft (`LocalNotifier.addReply`); its title and subtitle
+            // go along, to post it again unchanged if its sheet never comes up.
+            let reply = route.kind == .notSent
+            let content = request.content
+            await NoticeActions.open(route, draft: reply ? content.body : "", title: reply ? content.title : "",
+                                     subtitle: reply ? content.subtitle : "")
         }
     }
 }
@@ -69,55 +72,67 @@ final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable
 /// NF-2's thin glue between the delegate and the session's `PhoneCenter` (debug builds; `CompanionLinkService`).
 @MainActor
 enum NoticeActions {
-    /// A Reply: under a background task, ended on every path once the reply has returned, which is after its notice (if
-    /// any) is in Notification Center. The reply's own bounds (`ReplyPlan`) are shorter than the time iOS gives; if iOS
-    /// ends that time first, its expiry handler ends every reply at once (`PhoneCenter.expireReplies`: nothing is sent
-    /// after it, and the "Not sent" / "Not confirmed" notice is handed over) before the task ends. Nothing else keeps
-    /// the app awake.
+    /// A Reply: under a background task, ended once the reply has returned, which is after its notice (if any) is in
+    /// Notification Center. The reply's own bounds (`ReplyPlan`) are shorter than the time iOS gives; if iOS ends that
+    /// time first, its expiry handler ends every reply at once and hands their notices over in the same call
+    /// (`PhoneCenter.expireReplies`: nothing is sent after it), and the task ends when Notification Center has them or
+    /// at the end of a short grace (`BackgroundTask`). Nothing else keeps the app awake.
     static func reply(_ route: SmsNoticeRoute, requestID: String, actionID: String, delivered: Date,
                       text: String) async {
         #if DEBUG
         let phone = CompanionLinkService.shared.session.phone
-        let task = BackgroundTask(name: "sc-sms-reply") { phone.expireReplies() }
+        let task = BackgroundTask(name: "sc-sms-reply") { handedOver in phone.expireReplies(handedOver: handedOver) }
         defer { task.end() }
         await phone.reply(route, requestID: requestID, actionID: actionID, delivered: delivered, text: text)
         #endif
     }
 
     /// A tap: the phone center opens the conversation (it observes `SmsNoticeTap`, as `CallNoticeTap`).
-    static func open(_ route: SmsNoticeRoute, draft: String) {
+    static func open(_ route: SmsNoticeRoute, draft: String, title: String, subtitle: String) {
         NotificationCenter.default.post(name: SmsNoticeTap.name, object: nil,
-                                        userInfo: [SmsNoticeTap.routeKey: route, SmsNoticeTap.draftKey: draft])
+                                        userInfo: [SmsNoticeTap.routeKey: route, SmsNoticeTap.draftKey: draft,
+                                                   SmsNoticeTap.titleKey: title, SmsNoticeTap.subtitleKey: subtitle])
     }
 }
 
-/// One `UIApplication` background task, ended exactly once by `end()`. When iOS is about to end the time, its expiry
-/// handler runs [onExpiry] first (the replies end and their notices are handed to Notification Center); the reply then
-/// ends the task once its notice is posted, and at the latest `expiryGraceMs` later, so iOS never has to stop the app.
+/// One `UIApplication` background task, ended exactly once. Normally `end()` ends it when the reply returns. When iOS
+/// is about to end the time, its expiry handler (main actor) runs [onExpiry] at once: the replies end and their notices
+/// are handed to Notification Center in that call (`PhoneCenter.expireReplies`). The task then ends when Notification
+/// Center has them ([onExpiry]'s `handedOver`), or at the end of a grace of at most `expiryGraceMax` and never past
+/// the time iOS still gives minus `expiryMargin`, whichever comes first; `end()` no longer ends it then.
 @MainActor
 final class BackgroundTask {
-    /// After the expiry, how long the notices may take before the task ends anyway (iOS calls the handler shortly
-    /// before the time runs out; how shortly is not documented [I]).
-    static let expiryGraceMs = 1_000
+    /// iOS calls the expiry handler shortly before the time runs out; how shortly is not documented [I].
+    static let expiryGraceMax: TimeInterval = 1.0
+    static let expiryMargin: TimeInterval = 0.5
     private var id = UIBackgroundTaskIdentifier.invalid
+    private var expired = false
 
-    init(name: String, onExpiry: @escaping @MainActor @Sendable () -> Void) {
+    init(name: String,
+         onExpiry: @escaping @MainActor @Sendable (_ handedOver: @escaping @MainActor @Sendable () -> Void) -> Void) {
         id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
-            MainActor.assumeIsolated {
-                onExpiry()
-                self?.endAfterGrace()
-            }
+            MainActor.assumeIsolated { self?.expire(onExpiry) }
         }
     }
 
-    private func endAfterGrace() {
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(Self.expiryGraceMs))
-            self?.end()
-        }
+    private func expire(_ onExpiry: @MainActor @Sendable (_ handedOver: @escaping @MainActor @Sendable () -> Void) -> Void) {
+        guard id != .invalid, !expired else { return }
+        expired = true
+        let grace = min(Self.expiryGraceMax,
+                        max(0, UIApplication.shared.backgroundTimeRemaining - Self.expiryMargin))
+        // Held strongly until the task ends: the reply may return (and drop its reference) before the notices are in.
+        onExpiry { self.finish() }
+        guard id != .invalid else { return } // nothing to hand over: ended already
+        DispatchQueue.main.asyncAfter(deadline: .now() + grace) { MainActor.assumeIsolated { self.finish() } }
     }
 
+    /// The reply returned. After the expiry the hand-over or the grace ends the task instead.
     func end() {
+        guard !expired else { return }
+        finish()
+    }
+
+    private func finish() {
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         id = .invalid

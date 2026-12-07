@@ -90,6 +90,15 @@ final class CompanionLinkService {
         session.sceneBecameActive()
         #endif
     }
+
+    /// The app's scene went to the background (`SimCompanionApp`): a tapped notice's draft whose sheet never came up
+    /// goes back to Notification Center (NF-2, `PhoneCenter.sceneEnteredBackground`). Debug builds only.
+    func sceneEnteredBackground() {
+        #if DEBUG
+        guard started else { return }
+        session.phone.sceneEnteredBackground()
+        #endif
+    }
 }
 
 /// Creates the link service when the process starts (scene-based SwiftUI app: the delegate still gets

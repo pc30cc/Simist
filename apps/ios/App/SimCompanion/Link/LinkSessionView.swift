@@ -113,12 +113,12 @@ struct LinkSessionView: View {
         }
         .modifier(CallScreenPresenter(phone: model.phone)) // WS-I: the full-screen call view and its return banner
         .modifier(ThreadTargetPresenter(phone: model.phone)) // NF-2: a tapped SMS or "Not sent" notice's conversation
-        .onChange(of: model.phone.presentationsCleared) { scanning = false } // NF-2: the thread comes up instead
         .sheet(isPresented: $scanning) {
             PairingScannerView(onText: { text in
                 scanning = false
                 model.pair(with: text)
             }, onClose: { scanning = false })
+            .heldInput(model.phone, holds: false, close: { scanning = false }) // NF-2: a tapped notice closes it
         }
     }
 }

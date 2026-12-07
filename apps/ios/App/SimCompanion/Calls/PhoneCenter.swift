@@ -16,12 +16,32 @@ struct UssdLine: Identifiable, Equatable {
     var rightToLeft: Bool { MessageText.isRightToLeft(text) }
 }
 
-/// NF-2: the conversation a tapped SMS or "Not sent" notice opens (`ThreadTargetPresenter`), with a "Not sent" notice's
-/// draft for the composer. Memory only.
-struct ThreadTarget: Identifiable {
+/// NF-2: the conversation a tapped SMS, "Not sent" or "Not confirmed" notice opens (`ThreadTargetPresenter`), with a
+/// "Not sent" / "Not confirmed" notice's draft for the composer, and that notice's title and subtitle, so that a draft
+/// whose sheet never came up can be posted again as the same notice (`PhoneCenter.sceneEnteredBackground`). Memory only.
+struct ThreadTarget: Identifiable, Sendable {
     let id = UUID()
     let route: SmsNoticeRoute
     let draft: String
+    let title: String
+    let subtitle: String
+}
+
+/// NF-2: counts the expiry's notices handed to Notification Center; [done] runs once all are there.
+@MainActor
+private final class NoticeCountdown {
+    private var left: Int
+    private let done: @MainActor () -> Void
+
+    init(_ count: Int, done: @escaping @MainActor () -> Void) {
+        left = count
+        self.done = done
+    }
+
+    func tick() {
+        left -= 1
+        if left == 0 { done() }
+    }
 }
 
 /// NF-2: one reply under way (`PhoneCenter.reply`): its plan, what it sends, and the answer to its one-row fetch.
@@ -35,9 +55,8 @@ private final class ReplyRun {
     /// The gateway answered that fetch: with the row (`fetchedRow`), or without it (its word that the row is gone).
     var fetchAnswered = false
     var fetchedRow: SCv1_SmsMessage?
-    /// Ended by `PhoneCenter.expireReplies`, which reported it and posts its notice (`expiryNotice`).
+    /// Ended by `PhoneCenter.expireReplies`, which logged it and handed its notice to Notification Center.
     var endedByExpiry = false
-    var expiryNotice: Task<Void, Never>?
 
     init(plan: ReplyPlan, route: SmsNoticeRoute, text: String) {
         self.plan = plan
@@ -100,19 +119,28 @@ final class PhoneCenter {
     /// (memory only, never logged).
     private(set) var phoneAppCall: String?
 
-    /// NF-2: a tapped SMS or "Not sent" notice, with its draft, from the tap until its sheet has been shown and closed
-    /// (`ThreadTargetPresenter`).
-    private(set) var threadTarget: ThreadTarget?
-    /// Its sheet is asked for: once the other presentations had the time to close (`openThread`).
+    /// NF-2: tapped SMS, "Not sent" and "Not confirmed" notices, oldest first, each with its draft, from the tap until
+    /// its sheet has been shown and closed. A later tap never replaces one (review round 3, N4): it waits behind it.
+    private(set) var pendingThreads = PendingThreads<ThreadTarget>()
+    /// The head's sheet is asked for (`ThreadTargetPresenter`): once no other sheet of these screens is open.
     private(set) var threadTargetPresented = false
-    /// The target whose sheet appeared (only then may closing the sheet drop the draft).
+    /// The target whose sheet is asked for or shown.
+    var threadTarget: ThreadTarget? { threadTargetPresented ? pendingThreads.head : nil }
+    /// The target whose sheet appeared (only then may closing the sheet drop it and its draft).
     @ObservationIgnored private var threadTargetShown: UUID?
-    /// Bumped by a tap on a notice: every other presentation of these screens closes (SwiftUI shows one at a time).
+    /// Bumped by a tap on a notice: every open sheet of these screens that holds none of the person's input closes
+    /// (`View.heldInput`); one that holds input stays, and the thread waits until it has closed (review round 3, N3).
     private(set) var presentationsCleared = 0
-    /// How long the closing presentations get before the thread's sheet is asked for (their animation).
+    /// The open sheets of these screens (`View.heldInput`) and whether each holds the person's input.
+    @ObservationIgnored private var presentations: [UUID: Bool] = [:]
+    /// How long closing presentations get before the thread's sheet is asked for (their animation), and before a request
+    /// that did not show the sheet is checked; how many requests one wait makes at most.
     static let threadTargetDelayMs = 600
-    /// Its text's row was asked for (the conversation was not held: iOS ended the app since).
-    @ObservationIgnored private var threadTargetFetched = false
+    static let threadTargetAttempts = 3
+    /// The latest scheduled request or check (an earlier one that fires later does nothing).
+    @ObservationIgnored private var threadRequest = 0
+    /// Targets whose text's row was asked for (the text was not held: iOS ended the app since).
+    @ObservationIgnored private var threadRowsAsked: Set<UUID> = []
     /// NF-2: the key of the conversation tokens (`NoticeKeyFile`; PRIVACY_DATA_MAP C25), read once, deleted at Unpair.
     @ObservationIgnored private let noticeKeyFile = NoticeKeyFile.applicationSupport()
     @ObservationIgnored private var noticeKey: Data?
@@ -228,11 +256,15 @@ final class PhoneCenter {
             let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String
             MainActor.assumeIsolated { self?.openCall(hex: ref) }
         }
-        // NF-2: a tap on an SMS or "Not sent" notice opens its conversation (with the draft).
+        // NF-2: a tap on an SMS, "Not sent" or "Not confirmed" notice opens its conversation (with the draft).
         NotificationCenter.default.addObserver(forName: SmsNoticeTap.name, object: nil, queue: .main) { [weak self] n in
             let route = n.userInfo?[SmsNoticeTap.routeKey] as? SmsNoticeRoute
             let draft = n.userInfo?[SmsNoticeTap.draftKey] as? String ?? ""
-            MainActor.assumeIsolated { if let route { self?.openThread(route, draft: draft) } }
+            let title = n.userInfo?[SmsNoticeTap.titleKey] as? String ?? ""
+            let subtitle = n.userInfo?[SmsNoticeTap.subtitleKey] as? String ?? ""
+            MainActor.assumeIsolated {
+                if let route { self?.openThread(route, draft: draft, title: title, subtitle: subtitle) }
+            }
         }
         // Review of D22: the switches can be read once protected data is available (findings 1), and a session lost
         // while the app goes to the background ends its ring and notices at once (finding 2: iOS suspends the app,
@@ -356,7 +388,7 @@ final class PhoneCenter {
             followMedia()
             followScreen()
             collectUssd()
-            if connected { syncIfDue(); contactsProvider.startIfDue(); askThreadTargetRow() }
+            if connected { syncIfDue(); contactsProvider.startIfDue(); askThreadTargetRows() }
         } while again
         armCallTick()
     }
@@ -494,9 +526,11 @@ final class PhoneCenter {
         pairingGeneration += 1
         wakeReplies()
         replyDedupe.forgetAll()
-        threadTarget = nil
+        pendingThreads.clear()
         threadTargetPresented = false
         threadTargetShown = nil
+        threadRowsAsked.removeAll()
+        threadRequest += 1
         noticeKey = nil
         noticeKeyFile.clear()
         version += 1
@@ -597,9 +631,13 @@ final class PhoneCenter {
     func confirmPhoneAppCall(_ number: String, sim: Data) {
         phoneAppCall = nil
         dial(number, sim: sim)
+        presentThreadSoon() // NF-2: a tapped notice waited for this choice (review round 3, N5)
     }
 
-    func cancelPhoneAppCall() { phoneAppCall = nil }
+    func cancelPhoneAppCall() {
+        phoneAppCall = nil
+        presentThreadSoon()
+    }
 
     /// An action on the call screen: through CallKit while CallKit holds the call, else straight to the gateway. A tap
     /// CallKit refuses goes to the gateway directly (NF-1 (b), `screenTapRefused`): one command per tap, computed from
@@ -802,28 +840,32 @@ final class PhoneCenter {
                     return await endReply(o, route, text)
                 }
             case .finish(let o):
-                if run.endedByExpiry {
-                    if let notice = run.expiryNotice { await notice.value } // reported by the expiry; notice on its way
-                    return
-                }
+                if run.endedByExpiry { return } // logged, and its notice handed over, by `expireReplies`
                 return await endReply(o, route, text)
             }
         }
     }
 
-    /// NF-2: iOS is about to end a reply's background time (`BackgroundTask`'s expiry handler). Every reply under way
-    /// ends now, in this main-actor step, so none is sent after it (`ReplyPlan.expire`); each gets its notice ("Not
-    /// sent" before the hand-over, "Not confirmed" after it) handed to Notification Center at once, and its task ends
-    /// once the notice is there.
-    func expireReplies() {
+    /// NF-2: iOS is about to end a reply's background time (`BackgroundTask`'s expiry handler, on the main actor). Every
+    /// reply under way ends now, in this call, so none is sent after it; which notice each gets is the plan's
+    /// (`ReplyPlan.expire`: "Not sent" before the hand-over, "Not confirmed" after it). Each notice is handed to
+    /// Notification Center in this call too (`LocalNotifier.addReply`: no task, no wait in between, review round 3 N2);
+    /// [handedOver] runs once Notification Center has them all (at once when there are none).
+    func expireReplies(handedOver: @escaping @MainActor @Sendable () -> Void) {
+        var notices: [(ReplyOutcome.Notice, SmsNoticeRoute, String)] = []
         for run in replyRuns {
             let op = run.plan.operationID.flatMap { commands.operations[$0] }
             guard let o = run.plan.expire(phase: op?.phase, segmentsSent: op?.segmentsSent ?? 0) else { continue }
             run.endedByExpiry = true
-            let route = run.route, text = run.text
-            run.expiryNotice = Task { @MainActor [weak self] in await self?.endReply(o, route, text) }
+            onLog?("NOTIFY action=reply outcome=\(o.rawValue)")
+            if o.notice != .none { notices.append((o.notice, run.route, run.text)) }
         }
         wakeReplies()
+        guard !notices.isEmpty else { return handedOver() }
+        let countdown = NoticeCountdown(notices.count, done: handedOver)
+        for (notice, route, text) in notices {
+            notifier.addReply(notice, route: route, name: replyName(route), draft: text) { _ in countdown.tick() }
+        }
     }
 
     /// Logs the outcome class and, when the person must know, posts the reply's notice; returns once it is posted.
@@ -867,62 +909,124 @@ final class PhoneCenter {
         for c in waiting { c.resume() }
     }
 
-    /// A tap on an SMS or "Not sent" notice: its conversation over the session screen, with the draft in the composer.
-    /// Every other presentation closes first (SwiftUI shows one sheet at a time: one asked for over another may never
-    /// show, and the draft with it): the call screen (the call goes on; its banner brings it back), the USSD sheet, a
-    /// Phone-app call waiting for its SIM, and the views' own sheets (`presentationsCleared`). The thread's sheet is
-    /// asked for once they had the time to close; the target, with its draft, stays until its sheet has been shown.
-    private func openThread(_ route: SmsNoticeRoute, draft: String) {
-        showCallScreen = false
-        showUssd = false
-        if phoneAppCall != nil { cancelPhoneAppCall() }
+    /// A tap on an SMS, "Not sent" or "Not confirmed" notice: its conversation over the session screen, with the draft in
+    /// the composer (review round 3). The tap joins the queue (`PendingThreads`): it never replaces an earlier tap's
+    /// target, and the oldest of a full queue goes back to Notification Center with its draft. Every open sheet of these
+    /// screens that holds none of the person's input closes (`presentationsCleared`: the call screen, whose call goes on
+    /// and whose banner brings it back, an empty composer, the scanner, the Unpair dialog, a thread sheet with nothing
+    /// typed). One that holds input (a composer or a forward with text, a typed USSD code, a thread sheet with a draft)
+    /// stays, and so does a Phone-app call waiting for its SIM: the thread's sheet comes up once they have closed.
+    private func openThread(_ route: SmsNoticeRoute, draft: String, title: String, subtitle: String) {
+        let target = ThreadTarget(route: route, draft: draft, title: title, subtitle: subtitle)
+        if let dropped = pendingThreads.add(target) { postThreadAgain(dropped) }
+        let open: String
+        switch threadOpen(for: target) {
+        case .thread: open = "found"
+        case .unmatched: open = "unmatched"
+        case .waiting: open = "waiting"
+        }
+        onLog?("NOTIFY action=open outcome=\(open) pending=\(pendingThreads.targets.count)")
+        askThreadTargetRows()
         presentationsCleared += 1
-        let target = ThreadTarget(route: route, draft: draft)
-        threadTarget = target
-        threadTargetPresented = false
-        threadTargetShown = nil
-        threadTargetFetched = false
-        onLog?("NOTIFY action=open outcome=\(conversation(for: target) == nil ? "waiting" : "found")")
-        askThreadTargetRow()
+        presentThreadSoon()
+    }
+
+    /// The head's sheet is asked for after `threadTargetDelayMs` (the closing sheets' animation), if nothing holds the
+    /// screen then.
+    private func presentThreadSoon(attempt: Int = 0) {
+        guard !pendingThreads.isEmpty else { return }
+        threadRequest += 1
+        let request = threadRequest
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
-            guard let self, self.threadTarget?.id == target.id else { return }
-            self.threadTargetPresented = true
+            guard let self, request == self.threadRequest else { return }
+            self.presentThread(attempt: attempt)
+        }
+    }
+
+    /// A sheet of these screens is open (`heldInput`), or a Phone-app call waits for its SIM.
+    private var threadScreenBusy: Bool { !presentations.isEmpty || phoneAppCall != nil }
+
+    private func presentThread(attempt: Int) {
+        guard let head = pendingThreads.head, threadTargetShown == nil, !threadScreenBusy else { return }
+        threadTargetPresented = true
+        // Checked once more: a request SwiftUI did not show (a sheet was still closing) is made again, a few times.
+        threadRequest += 1
+        let request = threadRequest
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
+            guard let self, request == self.threadRequest, self.threadTargetShown != head.id,
+                  self.pendingThreads.head?.id == head.id else { return }
+            self.threadTargetPresented = false
+            if attempt + 1 < Self.threadTargetAttempts { self.presentThreadSoon(attempt: attempt + 1) }
+            // Else it stays pending: asked for again when a sheet closes or a notice is tapped, and its draft goes back
+            // to Notification Center if the app goes to the background first.
         }
     }
 
     /// The thread's sheet appeared: from now on closing it may drop the target and its draft.
     func threadTargetAppeared(_ id: UUID) {
-        if threadTarget?.id == id { threadTargetShown = id }
+        if pendingThreads.head?.id == id { threadTargetShown = id }
     }
 
-    /// The thread's sheet closed (the person, or SwiftUI). A target whose sheet never appeared keeps its draft and is
-    /// asked for again.
-    func closeThreadTarget() {
-        guard let t = threadTarget else { return }
-        if threadTargetShown == t.id {
-            threadTarget = nil
-            threadTargetPresented = false
-            threadTargetShown = nil
-        } else {
-            threadTargetPresented = false
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
-                guard let self, self.threadTarget?.id == t.id else { return }
-                self.threadTargetPresented = true
-            }
+    /// The thread's sheet is to close (its Close button, a swipe, or a tap while it holds no input).
+    func dismissThreadSheet() {
+        threadTargetPresented = false
+    }
+
+    /// The thread's sheet closed (`onDismiss`). A target whose sheet was shown leaves; then the next one comes up.
+    func threadSheetDismissed() {
+        threadTargetPresented = false
+        guard let shown = threadTargetShown else { return }
+        pendingThreads.remove(shown)
+        threadRowsAsked.remove(shown)
+        threadTargetShown = nil
+        presentThreadSoon()
+    }
+
+    /// A sheet of these screens appeared, or its input changed (`heldInput`).
+    func presentationOpened(_ id: UUID, holdsInput: Bool) {
+        presentations[id] = holdsInput
+    }
+
+    /// A sheet of these screens closed: a waiting thread may come up.
+    func presentationClosed(_ id: UUID) {
+        presentations[id] = nil
+        presentThreadSoon()
+    }
+
+    /// The app's scene went to the background (`SimCompanionApp`): a target whose sheet has not been shown leaves the
+    /// queue, and its draft goes back to Notification Center as the same notice (N4: a draft is never lost).
+    func sceneEnteredBackground() {
+        let left = pendingThreads.leaveUnshown(keeping: threadTargetShown)
+        if threadTargetShown == nil { threadTargetPresented = false }
+        threadRowsAsked = threadRowsAsked.filter { id in pendingThreads.targets.contains { $0.id == id } }
+        for t in left { postThreadAgain(t) }
+    }
+
+    /// A "Not sent" or "Not confirmed" notice's draft that never reached its sheet: posted again with that notice's title
+    /// and subtitle (a new identifier of the same scheme, the same thread and user info). Nothing is sent.
+    private func postThreadAgain(_ t: ThreadTarget) {
+        guard t.route.kind == .notSent, !t.draft.isEmpty else { return }
+        notifier.repostReply(title: t.title, subtitle: t.subtitle, route: t.route, draft: t.draft)
+        onLog?("NOTIFY action=open outcome=posted_again")
+    }
+
+    /// Where [target]'s sheet opens (`ConversationTokens.threadOpen`): exactly the sender's address, never a
+    /// look-alike's (review round 3, N1).
+    func threadOpen(for target: ThreadTarget) -> ThreadOpen {
+        guard let t = tokens(create: false) else { return .unmatched }
+        return t.threadOpen(for: target.route, row: store.messages[target.route.messageID],
+                            held: store.messages.values.map(\.address), conversations: store.conversations)
+    }
+
+    /// A tapped notice whose text is not held (iOS ended the app since): its row is asked once.
+    private func askThreadTargetRows() {
+        guard commands.connected else { return }
+        for t in pendingThreads.targets where !threadRowsAsked.contains(t.id) && store.messages[t.route.messageID] == nil {
+            let id = t.route.messageID
+            if commands.requestFetch(.sms, ranges: [id...id], pageSize: 1) != nil { threadRowsAsked.insert(t.id) }
         }
-    }
-
-    /// The conversation of [target], once this iPhone holds it (after a relaunch: when the sync or the fetch brings it).
-    func conversation(for target: ThreadTarget) -> Conversation? {
-        tokens(create: false)?.conversation(target.route.conversation, in: store.conversations)
-    }
-
-    /// A tapped notice whose conversation is not held (iOS ended the app since): its text's row is asked once.
-    private func askThreadTargetRow() {
-        guard let t = threadTarget, !threadTargetFetched, commands.connected, conversation(for: t) == nil else { return }
-        threadTargetFetched = commands.requestFetch(.sms, ranges: [t.route.messageID...t.route.messageID], pageSize: 1) != nil
     }
 
     // MARK: USSD
