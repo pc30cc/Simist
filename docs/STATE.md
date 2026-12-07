@@ -265,7 +265,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      coordinator stopped the run at its setup). New findings F12 (first connects after a restart fail and spend the
      attempts: restored pending connects, refused start delays; slow only in B9#1), F13 (lines missing from the iPhone
      capture), F14 (the report's B9#1 first READY is one-sided), F15; fixes coded on branches
-     `claude/ws-g-b9-restart` and `claude/ws-t-capture-f13` (host only, not merged).
+     `claude/ws-g-b9-restart` and `claude/ws-t-capture-f13` (host only; merged into main 3931ac5 on 2026-12-07, TR #213;
+     not yet built on the Mac or run on a phone).
    - Done with you on 2026-12-06 18:29–19:02 (Mac clock): B13 on the installed ad99a58 build (no install, pairing
      kept; TR #198–#199, EV-B04-BG-4, synthetic events only, PARTIAL): the iPhone restarted with the gateway unplugged
      and carried away; after the first unlock the new background process reached an authenticated READY on both phones
@@ -277,7 +278,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      EV-B04-BG-3, B13 here), so no per-run B9 verdict is claimed. New finding F16 (the gateway's reconnect timers ran
      9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
      capture across the restart).
-   - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes once merged and built,
+   - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes (merged 3931ac5, TR #213;
+     a Mac build of main comes first),
      then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
      implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
    - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
