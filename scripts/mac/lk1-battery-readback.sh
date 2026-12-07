@@ -18,11 +18,17 @@
 #   R2           the history again (battery-gw-STAMP-R2.jsonl) and the phone's own `sha256sum` of it (the hash only,
 #                battery-gw-sha256-STAMP.txt); the series state file if there is one (none: the timed series is not
 #                implemented, it waits for the owner's answer to Q1; no stop extra is sent for the same reason);
-#                `adb logcat -d -v epoch -s SCLinkTest:I` (battery-gw-ring-STAMP.log) and `adb logcat -g` (sizes only).
+#                `adb logcat -d -v epoch -s SCLinkTest:I` through `lk1-battery-report.py --ring-filter`
+#                (battery-gw-ring-STAMP.log: only the SYNTH lines the report's C5 reads, cut after what it reads, so no
+#                other SCLinkTest text reaches the Mac copy) and `adb logcat -g` (sizes only).
 #   report       lk1-battery-report.py LOG_DIR STAMP --readback-stamp S2 (its exit code is this script's when every
 #                step ran).
-# Exit codes: 0 every check ok, 1 a check failed or the dump did not merge, 2 usage, 3 BLOCKED (no adb gateway, no
-# capture, no history on the gateway), 4 the owner stopped, or the dump stayed incomplete after 3 taps.
+# A copy over `adb exec-out` is a history only when it begins with a record ("{"): exec-out puts the phone's stderr in
+# the same stream and exits 0 whatever happened, so a missing file or package, or a build that is not debuggable,
+# would otherwise be copied as a "history" (its error text).
+# Exit codes: 0 every check ok, 1 a check failed or the dump did not merge (two dumps differ, a digest mismatch, a
+# record cut off in every dump), 2 usage, 3 BLOCKED (no adb gateway, no capture, no history on the gateway, the
+# capture's log missing at the merge), 4 the owner stopped, or the dump stayed incomplete after 3 taps.
 emulate -L zsh
 set -u
 (( $# >= 1 && $# <= 2 )) || { print -u2 "usage: lk1-battery-readback.sh STAMP [MINUTES]"; exit 2; }
@@ -58,9 +64,19 @@ note() { # note KEY PROMPT: the owner's typed words, kept apart
   read -r answer
   act "owner $1: ${answer:-?}"
 }
-copy() { # copy FILE: the gateway history, byte for byte (exec-out: no tty, no line-end changes)
+copy() { # copy FILE: the gateway history, byte for byte (exec-out: no tty, no line-end changes). 1: no history.
+  local first
   $ADB exec-out run-as $PKG cat $HIST > $1 2>/dev/null
-  act "copy $(basename $1) rc=$? bytes=$(wc -c < $1 | tr -d ' ')"
+  first=$(head -c 1 $1 2>/dev/null)
+  if [[ $first == "{" ]]; then
+    act "copy ${1:t} bytes=$(wc -c < $1 | tr -d ' ')"
+    return 0
+  fi
+  # Not a record: run-as's or cat's error (exec-out exits 0), or nothing. Its first line goes to the terminal only.
+  print -r -- "  the copy began with: $(head -n 1 $1 2>/dev/null | cut -c 1-120 | tr -cd '[:print:]')"
+  rm -f $1
+  act "copy ${1:t}: no history (the copy does not begin with a record)"
+  return 1
 }
 
 [[ -f $REPORT ]] || { print "BLOCKED: $REPORT missing"; exit 3; }
@@ -71,8 +87,7 @@ note seen_before_replug "What did the iPhone's lock screen show just before you 
 note touched "Did you touch either phone during the run (no, or what)?"
 
 # R1 -------------------------------------------------------------------------------------------------------------------
-copy $OUT/battery-gw-$STAMP-R1.jsonl
-[[ -s $OUT/battery-gw-$STAMP-R1.jsonl ]] || { act "no gateway history: nothing more to read"; exit 3; }
+copy $OUT/battery-gw-$STAMP-R1.jsonl || { act "BLOCKED: no gateway history on $PKG: nothing more to read"; exit 3; }
 
 # S2 -------------------------------------------------------------------------------------------------------------------
 OLD=$(cat $OUT/lt1-current 2>/dev/null)
@@ -101,8 +116,9 @@ note bracket "Did 5 test events show on the iPhone (y/n)?"
 rc=4
 for try in 1 2 3; do
   owner "Tap 'Dump test history to log (debug)' on the iPhone (try $try of 3), then wait until the button is enabled again."
-  for i in {1..120}; do # this try's dump has ended: one more end line than before
-    (( $(grep -c 'LK1 HIST end n=' $OUT/lt1-ios-$S2.log 2>/dev/null) >= try )) && break
+  for i in {1..120}; do # this try's dump has ended: one more end line than before (no log yet: none)
+    ends=$(grep -c 'LK1 HIST end n=' $OUT/lt1-ios-$S2.log 2>/dev/null)
+    (( ${ends:-0} >= try )) && break
     sleep 1
   done
   sleep 2
@@ -114,18 +130,23 @@ done
 (( rc == 0 )) || act "the iPhone history did not merge completely (rc=$rc): the report's C2 fails"
 
 # R2, sha256, series state, ring -----------------------------------------------------------------------------------------
-copy $OUT/battery-gw-$STAMP-R2.jsonl
-$ADB shell run-as $PKG sha256sum $HIST 2>/dev/null | tr -d '\r' | awk '{print $1"  "$2}' > $OUT/battery-gw-sha256-$STAMP.txt
-act "gateway sha256sum rc=${pipestatus[1]}"
+copy $OUT/battery-gw-$STAMP-R2.jsonl || act "R2: no gateway history (the report's C3 fails)"
+# The hash only, and only a hash (64 hex digits): an error line is not kept.
+$ADB shell run-as $PKG sha256sum $HIST 2>/dev/null | tr -d '\r' |
+  awk 'length($1) == 64 && $1 !~ /[^0-9a-f]/ {print $1"  "$2}' > $OUT/battery-gw-sha256-$STAMP.txt
+st=(${pipestatus[@]})
+act "gateway sha256sum rc=${st[1]} hash=$([[ -s $OUT/battery-gw-sha256-$STAMP.txt ]] && print yes || print no)"
 $ADB exec-out run-as $PKG cat $SERIES > $OUT/battery-gw-series-$STAMP.json 2>/dev/null
-if [[ -s $OUT/battery-gw-series-$STAMP.json ]]; then
+if [[ $(head -c 1 $OUT/battery-gw-series-$STAMP.json 2>/dev/null) == "{" ]]; then
   act "series state copied"
 else
   rm -f $OUT/battery-gw-series-$STAMP.json
   act "no series state (the timed series is not implemented: waits for the owner's answer to Q1)"
 fi
-$ADB logcat -d -v epoch -s SCLinkTest:I > $OUT/battery-gw-ring-$STAMP.log 2>/dev/null
-act "logcat ring copied rc=$?"
+RING=$OUT/battery-gw-ring-$STAMP.log
+$ADB logcat -d -v epoch -s SCLinkTest:I 2>/dev/null | python3 -I $REPORT --ring-filter > $RING
+st=(${pipestatus[@]})
+act "logcat ring copied, SYNTH lines only: adb rc=${st[1]} filter rc=${st[2]} lines=$(wc -l < $RING | tr -d ' ')"
 $ADB logcat -g > $OUT/battery-gw-ringsize-$STAMP.txt 2>/dev/null
 act "logcat ring sizes rc=$?"
 
@@ -133,6 +154,8 @@ act "logcat ring sizes rc=$?"
 python3 -I $REPORT $OUT $STAMP --readback-stamp $S2
 rr=$?
 act "report rc=$rr"
-(( rc == 0 || rc == 4 )) || exit 1
-(( rc == 4 )) && exit 4
-exit $rr
+case $rc in
+  0) exit $rr ;;
+  3|4) exit $rc ;;
+  *) exit 1 ;;
+esac
