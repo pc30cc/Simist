@@ -154,3 +154,26 @@ func TestCodeFromOldBinaryIsRehashed(t *testing.T) {
 		t.Fatalf("redeem: %d %s", r.Code, r.Body)
 	}
 }
+
+// Review N8: with every Argon2 slot taken, unknown and known emails get the same 503 busy, so the answer does not
+// tell which accounts exist.
+func TestBusyAnswerDoesNotRevealAccounts(t *testing.T) {
+	e := setup(t)
+	e.signupVerified(t, "n8.known@example.test")
+	old := security.ArgonWait
+	security.ArgonWait = 50 * time.Millisecond
+	release := security.HoldAllArgonSlotsForTest()
+	t.Cleanup(func() { release(); security.ArgonWait = old })
+	anon := &client{t: t, e: e}
+	for _, email := range []string{"nobody.here@example.test", "superadmin@example.test"} {
+		if r := anon.req("POST", "/v1/auth/login", map[string]string{"email": email, "password": "some guess here"}, nil); r.Code != 503 {
+			t.Fatalf("staff login %s while busy: %d %s", email, r.Code, r.Body)
+		}
+	}
+	for _, email := range []string{"nobody.here@example.test", "n8.known@example.test"} {
+		if r := anon.req("POST", "/v1/customer/login", map[string]string{"email": email, "password": "some guess here",
+			"client": "web"}, nil); r.Code != 503 {
+			t.Fatalf("customer login %s while busy: %d %s", email, r.Code, r.Body)
+		}
+	}
+}

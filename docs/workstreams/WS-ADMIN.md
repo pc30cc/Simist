@@ -361,3 +361,11 @@ Listed as open:
 | N4 | `RehashCodes` skips rows whose old hash does not match the current SESSION_SECRET (the AES-GCM associated data already binds the plaintext, so the check can go); `n++` also counts updates of 0 rows | OPEN; live database has 0 codes |
 | N6 | A sign-up flood can delay real verification mail past the token lifetime under the 300-per-hour cap; the cap can overshoot by about 19 per run | OPEN |
 | N7 | Before running 0009 on any other existing database: `SELECT currency, count(*) FROM wallets / product_prices / reseller_packages GROUP BY 1`. Other currency columns still accept any 3 letters. Item 5 (0008 double divide) is confirmed real | OPEN; 2Tell live database already migrated without error |
+
+### 19.2 Re-check at b4070e3: N8 and notes (2026-12-07)
+
+| Id | Item | Status |
+|---|---|---|
+| N8 | The dummy-hash paths (unknown, inactive or locked staff user; unknown, deleted or locked customer) answered 401 while Argon2 was saturated, but real accounts answered 503 busy, which revealed which emails exist | Fixed: those paths return 503 busy too. `TestBusyAnswerDoesNotRevealAccounts` failed on b4070e3 (401 for an unknown email) and passes now. IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host) |
+| (a) | A row written by an old binary after the new container's start-up `RehashCodes` keeps lookup_v = 1 until the next start, and `/redeem` looks up only the version-2 hash, so that code answers "not found" until the next start | OPEN; only during a rollback or overlap of old and new containers |
+| (b) | `/v1/auth/password` no longer counts a `current_password` over 1024 bytes as a failed attempt; the per-user limit (`pw:`, 5 per minute) still caps those requests | Accepted, noted |

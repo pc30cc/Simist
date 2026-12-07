@@ -51,6 +51,18 @@ var argonSlots = make(chan struct{}, 4)
 // ArgonWait is the longest a caller waits for a free slot before getting ErrBusy.
 var ArgonWait = 2 * time.Second
 
+// HoldAllArgonSlotsForTest takes every Argon2 slot until release is called, so tests can see the busy answer.
+func HoldAllArgonSlotsForTest() (release func()) {
+	for i := 0; i < cap(argonSlots); i++ {
+		argonSlots <- struct{}{}
+	}
+	return func() {
+		for i := 0; i < cap(argonSlots); i++ {
+			<-argonSlots
+		}
+	}
+}
+
 // ErrBusy means no Argon2 slot became free in time; callers answer 503 and the client tries again.
 var ErrBusy = errors.New("password hashing busy")
 

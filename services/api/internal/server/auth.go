@@ -222,14 +222,20 @@ func (s *Server) handleLogin(c *Ctx) error {
 	err := c.Tx.QueryRow(ctx, `SELECT id, status, role, password_hash, totp_enabled, failed_logins, locked_until
 		FROM staff_users WHERE lower(email) = $1 FOR UPDATE`, email).Scan(&id, &status, &role, &hash, &totp, &failed, &locked)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (hash == nil || status != "ACTIVE")) {
-		s.verifyPassword(c, in.Password, dummyHash)
+		// Same work and the same answer as a real account, including 503 busy when Argon2 is saturated (review N8).
+		if _, _, err := s.verifyPassword(c, in.Password, dummyHash); err != nil {
+			return err
+		}
 		return invalidCredentials
 	}
 	if err != nil {
 		return err
 	}
 	if locked != nil && now.Before(*locked) {
-		s.verifyPassword(c, in.Password, dummyHash)
+		// Same work and the same answer as a real account, including 503 busy when Argon2 is saturated (review N8).
+		if _, _, err := s.verifyPassword(c, in.Password, dummyHash); err != nil {
+			return err
+		}
 		return invalidCredentials
 	}
 	ok, rehash, err := s.verifyPassword(c, in.Password, *hash)

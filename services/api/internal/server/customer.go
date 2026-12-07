@@ -572,7 +572,9 @@ func (s *Server) handleCustomerLogin(c *Ctx) error {
 		FROM customer_accounts WHERE lower(email) = $1`, email).Scan(&id, &status, &locale, &hash, &verified, &locked)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (hash == nil || status == "DELETED")) ||
 		(err == nil && locked != nil && now.Before(*locked)) {
-		s.verifyPassword(c, in.Password, dummyHash)
+		if _, _, err := s.verifyPassword(c, in.Password, dummyHash); err != nil {
+			return err // 503 busy, as for an existing account (review N8)
+		}
 		return customerInvalid
 	}
 	if err != nil {
