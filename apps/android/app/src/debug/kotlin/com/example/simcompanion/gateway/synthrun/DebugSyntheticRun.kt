@@ -2,11 +2,14 @@ package com.example.simcompanion.gateway.synthrun
 
 import android.app.ActivityManager
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Debug
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -14,15 +17,23 @@ import com.example.simcompanion.gateway.BuildConfig
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.link.SyntheticRun
 import com.example.simcompanion.gateway.link.SyntheticRunHost
+import com.example.simcompanion.synthrun.AlarmPort
 import com.example.simcompanion.synthrun.FileHistoryStore
+import com.example.simcompanion.synthrun.FileSeriesStateStore
 import com.example.simcompanion.synthrun.GatewayRunRecorder
 import com.example.simcompanion.synthrun.HistoryStore
 import com.example.simcompanion.synthrun.LinkFacts
 import com.example.simcompanion.synthrun.Plug
+import com.example.simcompanion.synthrun.PowerEvent
 import com.example.simcompanion.synthrun.PowerFacts
 import com.example.simcompanion.synthrun.PowerPort
 import com.example.simcompanion.synthrun.RunClock
 import com.example.simcompanion.synthrun.RunHistory
+import com.example.simcompanion.synthrun.SendPort
+import com.example.simcompanion.synthrun.SeriesStateStore
+import com.example.simcompanion.synthrun.SyntheticSeries
+import com.example.simcompanion.synthrun.Timer
+import com.example.simcompanion.synthrun.Wake
 import java.util.concurrent.Executors
 
 /**
@@ -42,16 +53,32 @@ import java.util.concurrent.Executors
  *   logged as one typed line with the exception's class name only (the record, or the new history's `begin`, is lost)
  *   and the history goes on.
  *
- * It sends nothing, starts or stops no session and changes no link timer, rule or key. The timed series (alarms,
- * `SCHEDULE_EXACT_ALARM`, `SeriesAlarmReceiver`, the arm extra) is not here: it waits for the owner's answer to Q1.
+ * The timed series (design section 3, owner decision D26; [SyntheticSeries], `:synthrun`):
+ * - `--es sc_synthetic_series "settle=<s>;gaps=<s>,…"` arms it (once per launch; refused and recorded without an
+ *   authenticated READY LK1 session or while exact alarms are not allowed), `--ez sc_synthetic_series_stop true` ends it.
+ *   Its state is `noBackupFilesDir/sc-synth-series-v1.json` (numbers and the plan text only).
+ * - Each planned event has one exact allow-while-idle alarm ([AndroidAlarmPort], [SeriesAlarmReceiver]; the debug
+ *   manifest alone has `SCHEDULE_EXACT_ALARM`); [onAlarm] hands the event to the running session through the controller
+ *   ([SyntheticRunHost.sendOneSyntheticEvent]) and keeps the alarm's wake only until that returned.
+ * - While a series is active, screen, plug, Doze and battery-saver changes are recorded (`power{ev}`) by a receiver
+ *   registered on the application context ([PowerObservers]; not exported).
+ * - Its own lines (`SYNTH series …`, and `SYNTH not sent seq=N: no LK1 session running` when the alarm finds no link
+ *   thread) are logged with `Log.i`, past the controller's `log()`: they are never tapped; the series writes its records.
+ * - The first record of a process checks once whether the gateway restarted under an active series (a reboot clears
+ *   every alarm): one read of the small state file, on the thread of that record.
+ *
+ * It starts or stops no session and changes no link timer, rule or key; between events it sends nothing and holds no
+ * wake. It is not a keepalive.
  */
 class DebugSyntheticRun internal constructor(
     context: Context,
     private val host: SyntheticRunHost,
     store: HistoryStore? = null,
+    seriesStates: SeriesStateStore? = null,
+    alarms: AlarmPort? = null,
     background: ((Runnable) -> Unit)?,
 ) : SyntheticRun {
-    constructor(context: Context, host: SyntheticRunHost) : this(context, host, null, null)
+    constructor(context: Context, host: SyntheticRunHost) : this(context, host, null, null, null, null)
 
     private val app: Context = context.applicationContext ?: context
 
@@ -64,9 +91,32 @@ class DebugSyntheticRun internal constructor(
         background = background ?: newBackground(),
         versionCode = BuildConfig.VERSION_CODE.toLong(),
         clock = AndroidRunClock,
-        linkFacts = { host.linkSnapshot().let { LinkFacts(it.phase.name, it.linkState, it.readySessions, it.auth.name) } },
+        linkFacts = { linkFacts() },
         log = { Log.i(LinkTestController.TAG, it) },
     )
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** The series' system observers (`power{ev}`); registered only while a series is active. */
+    internal val power = PowerObservers(app) { onPower(it) }
+
+    internal val seriesStates: SeriesStateStore = seriesStates ?: FileSeriesStateStore { app.noBackupFilesDir }
+
+    internal val series = SyntheticSeries(
+        recorder = recorder,
+        alarms = alarms ?: AndroidAlarmPort(app),
+        send = SendPort { seq, done -> host.sendOneSyntheticEvent(seq, done) },
+        states = this.seriesStates,
+        link = { linkFacts() },
+        clock = AndroidRunClock,
+        guard = Timer { delayMs, task -> main.postDelayed(task, delayMs) },
+        debugBuild = BuildConfig.DEBUG,
+        observers = { on -> if (on) power.register() else power.unregister() },
+        log = { Log.i(LinkTestController.TAG, it) },
+    )
+
+    private fun linkFacts(): LinkFacts =
+        host.linkSnapshot().let { LinkFacts(it.phase.name, it.linkState, it.readySessions, it.auth.name, it.sessionRunning) }
 
     override fun onLogLine(line: String) {
         try {
@@ -84,11 +134,45 @@ class DebugSyntheticRun internal constructor(
             // Never into MainActivity.applyLaunch: no `begin` record (and no new file if the rotation threw).
             Log.w(LinkTestController.TAG, "SYNTH history: no new history (${e.javaClass.simpleName})")
         }
+        try {
+            if (intent.getBooleanExtra(EXTRA_SERIES_STOP, false)) series.stop()
+            // A value that is not a string reads as null: refused as an invalid plan.
+            if (intent.hasExtra(EXTRA_SERIES)) series.arm(intent.getStringExtra(EXTRA_SERIES))
+        } catch (e: RuntimeException) {
+            // Never into MainActivity.applyLaunch.
+            Log.w(LinkTestController.TAG, "SYNTH series: the launch extra failed (${e.javaClass.simpleName})")
+        }
+    }
+
+    /**
+     * The series' alarm (SeriesAlarmReceiver, main thread): event [index] of series [series]. [wake] (the broadcast's
+     * `goAsync()`) is released once by the series, also when a step throws; nothing is thrown into the receiver.
+     */
+    fun onAlarm(series: Int, index: Int, wake: Wake) {
+        try {
+            this.series.onAlarm(series, index, wake)
+        } catch (e: RuntimeException) {
+            Log.w(LinkTestController.TAG, "SYNTH series: an alarm step failed (${e.javaClass.simpleName})")
+        }
+    }
+
+    private fun onPower(ev: PowerEvent) {
+        try {
+            series.onPower(ev)
+        } catch (e: RuntimeException) {
+            Log.w(LinkTestController.TAG, "SYNTH series: a power record was not written (${e.javaClass.simpleName})")
+        }
     }
 
     companion object {
         /** `--ez sc_synthetic_history_new true`: start a new history file (debug builds only; once per launch). */
         const val EXTRA_HISTORY_NEW = "sc_synthetic_history_new"
+
+        /** `--es sc_synthetic_series "settle=900;gaps=60,…"`: arm the timed series (debug builds only; once per launch). */
+        const val EXTRA_SERIES = "sc_synthetic_series"
+
+        /** `--ez sc_synthetic_series_stop true`: end the active series and cancel its alarm (once per launch). */
+        const val EXTRA_SERIES_STOP = "sc_synthetic_series_stop"
 
         private fun newBackground(): (Runnable) -> Unit {
             val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "sc-synth-history").apply { isDaemon = true } }
@@ -129,5 +213,60 @@ internal class AndroidPowerPort(private val context: Context) : PowerPort {
             bgRestricted = am?.isBackgroundRestricted ?: false,
             dbg = Debug.isDebuggerConnected(),
         )
+    }
+}
+
+/**
+ * The system changes the series records while it is active (`power{ev}`): screen on/off, plug in/out, deep and light
+ * Doze, battery saver. One receiver on the application context, registered at the arm (and again when an alarm starts a
+ * new process) and unregistered at the series' end; `RECEIVER_NOT_EXPORTED`: no other app can send to it.
+ */
+internal class PowerObservers(private val context: Context, private val onEvent: (PowerEvent) -> Unit) {
+    private var registered = false
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val pm = context.getSystemService(PowerManager::class.java)
+            val ev = when (intent.action) {
+                Intent.ACTION_SCREEN_ON -> PowerEvent.SCREEN_ON
+                Intent.ACTION_SCREEN_OFF -> PowerEvent.SCREEN_OFF
+                Intent.ACTION_POWER_CONNECTED -> PowerEvent.PLUG_ON
+                Intent.ACTION_POWER_DISCONNECTED -> PowerEvent.PLUG_OFF
+                PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED ->
+                    if (pm?.isDeviceIdleMode == true) PowerEvent.DEEP_ON else PowerEvent.DEEP_OFF
+                PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED ->
+                    if (pm?.isDeviceLightIdleMode == true) PowerEvent.LIGHT_ON else PowerEvent.LIGHT_OFF
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED ->
+                    if (pm?.isPowerSaveMode == true) PowerEvent.SAVER_ON else PowerEvent.SAVER_OFF
+                else -> null
+            }
+            if (ev != null) onEvent(ev)
+        }
+    }
+
+    @get:Synchronized
+    val isRegistered: Boolean get() = registered
+
+    @Synchronized
+    fun register() {
+        if (registered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+            addAction(PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
+        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        registered = true
+    }
+
+    @Synchronized
+    fun unregister() {
+        if (!registered) return
+        registered = false
+        context.unregisterReceiver(receiver)
     }
 }
