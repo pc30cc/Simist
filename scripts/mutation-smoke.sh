@@ -138,7 +138,8 @@ secure_suite() {
 lab_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :labhelper:test :app:testLabDebugUnitTest \
-      --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' >/dev/null 2>&1 )
+      --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' \
+      --tests 'com.example.simcompanion.gateway.shell.ShellLauncherTest' >/dev/null 2>&1 )
 }
 # The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
 # verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
@@ -1175,6 +1176,8 @@ MUTATIONS=(
   # The shell marks a permission refused for good as soon as an answer comes back denied with no rationale, so Back
   # closing Android's question hides Allow behind 'Android won't ask again' (review A3; PermissionChecklistTest).
   "UA14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/PermissionChecklist.kt|else -> once += name|else -> forGood += name|shell_suite"
+  # The shell reaches the lab flavor's manifest (review A4; ShellLauncherTest.otherFlavorsHaveNoShell, run in labDebug).
+  "UA15|apps/android/app/src/lab/AndroidManifest.xml|<!-- A separate launcher entry for the lab screen; MainActivity (src/main) stays the normal entry point. -->|<activity android:name=\"com.example.simcompanion.gateway.shell.ShellActivity\" android:exported=\"false\" />|lab_suite"
   # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
   # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
   # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number

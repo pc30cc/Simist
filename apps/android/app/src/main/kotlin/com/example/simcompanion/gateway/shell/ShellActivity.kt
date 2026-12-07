@@ -48,7 +48,9 @@ import kotlinx.coroutines.flow.StateFlow
  * The gateway shell (D17 development preview, D21; docs/design/D17-UI-PLAN.md): setup, Home status board and Settings
  * over the same process-wide link controller and pairing as the development screens. Declared only in the
  * developmentDebug manifest: not exported, no launcher entry (MainActivity stays the only one), its own task, reached
- * from MainActivity's static shortcut. Every other variant finishes it at once.
+ * from MainActivity's static shortcut. Every other variant finishes it at once: the guard below checks the flavor
+ * itself, not only the manifest (labDebug is a debug build with the link test on; review A4), and CI runs
+ * ShellLauncherTest in labDebug too, where otherFlavorsHaveNoShell checks its merged manifest.
  *
  * It takes no command from its intent: no extra is read, there is no onNewIntent, and no link, service, pairing window
  * or synthetic event starts until a button is tapped (the launch extras of MainActivity stay MainActivity's;
@@ -94,7 +96,7 @@ class ShellActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!BuildConfig.DEBUG || !BuildConfig.LINK_TEST_ENABLED) {
+        if (!BuildConfig.DEBUG || BuildConfig.FLAVOR != "development" || !BuildConfig.LINK_TEST_ENABLED) {
             finish()
             return
         }
