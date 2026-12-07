@@ -614,4 +614,74 @@ class CallMediaControllerTest {
         assertEquals(1, r.opener.last.releases)
         assertEquals(2, r.opener.channels.size)
     }
+
+    /**
+     * U5 review round 1, the call first: a call ACTIVE before the lab bridge connects gets its warm-up when the port
+     * appears, before its MEDIA offer, and nothing more once its media runs.
+     */
+    @Test
+    fun aPortThatAppearsAfterActiveWarmsUpBeforeItsOffer() {
+        val r = Rig(port = null)
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        assertEquals(emptyList<String>(), r.events)
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(listOf("warm-up", "offer"), r.events)
+        r.opener.last.bind()
+        assertTrue(r.controller.pumping)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        r.controller.onCall(call("c2", CallState.RINGING_IN))
+        r.ports.change(FakePort())
+        r.world.advance(60_000)
+        assertEquals(listOf("warm-up", "offer"), r.events)
+    }
+
+    /** U5 review round 1, the port second for a ringing call: it is warmed up when the port appears, before ACTIVE. */
+    @Test
+    fun aRingingCallIsWarmedUpWhenThePortAppears() {
+        val r = Rig(port = null)
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.RINGING_IN))
+        assertEquals(0, r.warmUps)
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(listOf("warm-up"), r.events)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        assertEquals(listOf("warm-up", "offer"), r.events)
+    }
+
+    /**
+     * U5 review round 1: the warm-up never starts while a call's media runs. Here the lab bridge connects on its own
+     * thread between the warm-up's look at the port and the offer's, so the offer goes out without one; while that
+     * media runs no snapshot or port change starts it, and once the media has ended it comes before the next offer.
+     */
+    @Test
+    fun theWarmUpNeverStartsWhileACallsMediaRuns() {
+        val world = World()
+        val opener = Opener()
+        val events = mutableListOf<String>()
+        val port = FakePort()
+        var looks = 0
+        val ports = CallAudioPortSource { if (looks++ < 2) null else port }
+        val c = CallMediaController(
+            ports, world, { task -> world.queue += task }, newPump = { p, ch -> FakePump(p, ch, true) },
+            log = { if (OFFER_MADE.matches(it)) events += "offer" }, warmUp = { events += "warm-up" },
+        )
+        c.onSessionReady(opener)
+        c.onCall(call("c1", CallState.ACTIVE))
+        assertEquals("the offer went out without a warm-up (the race)", listOf("offer"), events)
+        opener.last.bind()
+        assertTrue(c.pumping)
+        c.onCall(call("c1", CallState.ACTIVE))
+        c.onCall(call("c2", CallState.RINGING_IN))
+        c.portsChanged()
+        world.advance(60_000)
+        assertEquals("nothing while the media runs", listOf("offer"), events)
+        // The first call ends (its media with it); the ringing one comes up: the warm-up first, then its offer.
+        c.onCall(call("c1", CallState.ENDED))
+        assertFalse(c.active)
+        c.onCall(call("c2", CallState.ACTIVE))
+        assertEquals(listOf("offer", "warm-up", "offer"), events)
+    }
 }

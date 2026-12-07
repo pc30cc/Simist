@@ -30,6 +30,11 @@ class MediaWarmup(
     /**
      * Asks for the warm-up. The first request hands it to [executor] and returns true; every later one returns false
      * and does nothing. [log] gets one line of counts and milliseconds, on the executor's thread.
+     *
+     * Nothing it does can end the process or the caller's work (U5 review round 1): a failure of the warm-up, an Error
+     * included, is caught on the executor's thread and logged with its class only; an executor that refuses the task
+     * (or cannot start a thread) is logged the same way, and the request is undone (returns false), so a later request
+     * can try again.
      */
     fun request(executor: Executor, log: (String) -> Unit = {}): Boolean {
         if (!requested.compareAndSet(false, true)) return false
@@ -38,11 +43,17 @@ class MediaWarmup(
                 val r = work(frames)
                 result = r
                 log("media: codec warm-up done encoded=${r.encoded} decoded=${r.decoded} ms=${r.elapsedMs}")
-            } catch (e: Exception) {
-                log("media: codec warm-up failed (${e.javaClass.simpleName})")
+            } catch (t: Throwable) { // an Error too: the warm-up never ends the process
+                log("media: codec warm-up failed (${t.javaClass.simpleName})")
             }
         }
-        executor.execute(task)
+        try {
+            executor.execute(task)
+        } catch (t: Throwable) {
+            requested.set(false) // not started: a later request may try again
+            log("media: codec warm-up not started (${t.javaClass.simpleName})")
+            return false
+        }
         return true
     }
 

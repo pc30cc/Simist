@@ -82,6 +82,40 @@ class MediaWarmupTest {
         assertNull(warmup.result)
     }
 
+    /** U5 review round 1: an Error in the warm-up is caught on its thread too; it would otherwise end the process. */
+    @Test
+    fun anErrorInTheWarmUpIsLoggedByClassAndGoesNoFurther() {
+        val warmup = MediaWarmup(frames = 1) { throw AssertionError("synthetic detail that must not be logged") }
+        val executor = QueueExecutor()
+        val logs = mutableListOf<String>()
+        assertTrue(warmup.request(executor) { logs += it })
+        // Run here on purpose: an Error that escaped the task would fail this test.
+        executor.tasks.single().run()
+        assertEquals(listOf("media: codec warm-up failed (AssertionError)"), logs)
+        assertNull(warmup.result)
+    }
+
+    /**
+     * U5 review round 1: an executor that refuses the task (or cannot start a thread) neither throws at the caller nor
+     * uses up the request: it is logged by class, the request returns false, and a later request runs the warm-up.
+     */
+    @Test
+    fun aRefusedTaskIsLoggedAndALaterRequestMayTryAgain() {
+        val warmup = MediaWarmup(frames = 2) { n -> MediaWarmup.Result(n, n, 1) }
+        val logs = mutableListOf<String>()
+        val refusing = Executor { throw java.util.concurrent.RejectedExecutionException("synthetic detail") }
+        assertFalse(warmup.request(refusing) { logs += it })
+        assertFalse(warmup.request(Executor { throw OutOfMemoryError("synthetic detail") }) { logs += it })
+        assertEquals(
+            listOf("media: codec warm-up not started (RejectedExecutionException)", "media: codec warm-up not started (OutOfMemoryError)"),
+            logs,
+        )
+        val executor = QueueExecutor()
+        assertTrue(warmup.request(executor) { logs += it })
+        executor.runOnNewThread("warmup-test-worker")
+        assertEquals(MediaWarmup.Result(2, 2, 1), warmup.result)
+    }
+
     @Test
     fun theProcessHasOneWarmUpOfThreeHundredFrames() {
         assertSame(MediaWarmup.process, MediaWarmup.process)
