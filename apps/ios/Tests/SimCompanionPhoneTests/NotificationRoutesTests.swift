@@ -1,12 +1,16 @@
 // Host tests of NF-2's pure routes (NotificationRoutes.swift, NoticeKeyFile.swift): the thread per conversation, the
-// notice's user info and its parsing, the reply's dedupe, SIM, bounded wait and outcome classes. Fictional +1 555 0100 xx
-// numbers and invented texts only. The keyed digest is a stand-in (the app's is HMAC-SHA256 from CryptoKit, not on Linux).
+// notice's user info and its parsing, the reply's destination, dedupe, SIM, bounded wait, expiry and outcome classes.
+// Fictional +1 555 0100 xx numbers (and the same digits under the unassigned country code +999) and invented texts only.
+// The keyed digest is a stand-in (the app's is HMAC-SHA256 from CryptoKit, not on Linux).
 
 import Foundation
 import SimCompanionCommands
 import SimCompanionPhone
 import SimCompanionProtocol
 import Testing
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 
 /// A deterministic keyed stand-in digest (FNV-1a rounds, 32 bytes): only for these tests.
 private func standInMac(key: UInt8) -> (Data) -> Data {
@@ -27,10 +31,16 @@ private let simA = Data(repeating: 0xA1, count: 8)
 private let simB = Data(repeating: 0xB2, count: 12)
 private let alice = "+15550100042" // fictional
 private let bob = "+15550100077" // fictional
+/// The same last ten digits as `alice` under +999 (a country code ITU-T keeps unassigned): one conversation (the match
+/// key keeps ten digits), another person.
+private let twin = "+9995550100042"
+private let date1 = Date(timeIntervalSince1970: 1_800_000_000)
+private let date2 = Date(timeIntervalSince1970: 1_800_000_600)
 
 private func route(_ kind: SmsNoticeRoute.Kind = .message, address: String = alice, id: UInt64 = 41,
                    sim: Data = simA) -> SmsNoticeRoute {
-    SmsNoticeRoute(kind: kind, conversation: tokens.token(address: address), messageID: id, simRef: sim)!
+    SmsNoticeRoute(kind: kind, conversation: tokens.token(address: address), sender: tokens.sender(address: address),
+                   messageID: id, simRef: sim)!
 }
 
 private func sms(_ id: UInt64, from address: String, sim: Data = simA) -> SCv1_SmsMessage {
@@ -63,6 +73,11 @@ private func held(_ addresses: String...) -> [Conversation] {
     @Test func theReplyNeedsAnUnlockUntilTheOwnerAnswers() {
         // NATIVE-FEEL §9 Q1 is open: the safe default asks iOS for an unlock before a reply runs.
         #expect(NotificationRoutes.replyRequiresUnlock)
+        #expect(NotificationRoutes.replyActionOptions == [.authenticationRequired])
+        #if canImport(UserNotifications)
+        // The options iOS gets (built and checked where the framework exists: the macOS CI job).
+        #expect(NotificationRoutes.replyNotificationOptions == .authenticationRequired)
+        #endif
         #expect(NotificationRoutes.smsCategory == "sc.sms")
         #expect(NotificationRoutes.replyAction == "sc.sms.reply")
     }
@@ -94,34 +109,58 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(ConversationTokens.isToken(tokens.token(address: "ExampleBank") ?? ""))
         // A digest shorter than a token makes none.
         #expect(ConversationTokens(mac: { _ in Data(count: 15) }).token(address: alice) == nil)
+        #expect(ConversationTokens(mac: { _ in Data(count: 15) }).sender(address: alice) == nil)
         // The digest sees the conversation id (the match key), never the address as typed.
         var seen: [Data] = []
         _ = ConversationTokens(mac: { seen.append($0); return Data(count: 32) }).token(address: "+1 (555) 010-0042")
         #expect(seen == [Data("sc-nf2-conversation-v1:n:5550100042".utf8)])
     }
 
-    @Test func theUserInfoHoldsTheTokenTheMessageIdAndTheSimOnly() throws {
+    @Test func theSenderDigestTellsLookAlikeNumbersApart() throws {
+        // One conversation (the last ten digits), two senders.
+        #expect(tokens.token(address: alice) == tokens.token(address: twin))
+        let s = try #require(tokens.sender(address: alice))
+        #expect(ConversationTokens.isToken(s))
+        #expect(s != tokens.sender(address: twin))
+        #expect(s != tokens.token(address: alice), "another domain than the token")
+        // The same number with separators is the same sender; without its country code it is not.
+        #expect(tokens.sender(address: "+1 (555) 010-0042") == s)
+        #expect(tokens.sender(address: "5550100042") != s)
+        // The digest sees the full number, in its own domain.
+        var seen: [Data] = []
+        _ = ConversationTokens(mac: { seen.append($0); return Data(count: 32) }).sender(address: "+1 (555) 010-0042")
+        #expect(seen == [Data("sc-nf2-sender-v1:n:+15550100042".utf8)])
+    }
+
+    @Test func theUserInfoHoldsTokensTheMessageIdAndTheSimOnly() throws {
         let r = route(id: 41)
         let info = r.userInfo
-        #expect(Set(info.keys.compactMap { $0.base as? String }) == ["sc_conversation", "sc_message", "sc_sim"])
+        #expect(Set(info.keys.compactMap { $0.base as? String }) == ["sc_conversation", "sc_sender", "sc_message", "sc_sim"])
         #expect(info["sc_message"] as? String == "41")
         #expect(info["sc_sim"] as? String == String(repeating: "a1", count: 8))
         #expect(info["sc_conversation"] as? String == tokens.token(address: alice))
+        #expect(info["sc_sender"] as? String == tokens.sender(address: alice))
         for v in info.values {
             let s = try #require(v as? String)
             #expect(!s.contains("5550100042") && !s.contains("Invented"))
         }
-        // Without a token: two keys.
+        #expect(r.canReply)
+        // Without tokens: two keys, and no Reply.
         let bare = try #require(SmsNoticeRoute(kind: .message, conversation: nil, messageID: 9, simRef: Data()))
         #expect(Set(bare.userInfo.keys.compactMap { $0.base as? String }) == ["sc_message", "sc_sim"])
         #expect(SmsNoticeRoute.parse(identifier: "sms-9", userInfo: bare.userInfo) == bare)
+        #expect(!bare.canReply)
+        let noSender = try #require(SmsNoticeRoute(kind: .message, conversation: r.conversation, messageID: 9,
+                                                   simRef: Data()))
+        #expect(!noSender.canReply, "a reply needs the sender digest")
     }
 
     @Test func aNoticeIsParsedBackFromItsIdentifierAndUserInfo() throws {
         let r = route(id: 41)
         #expect(SmsNoticeRoute.parse(identifier: "sms-41", userInfo: r.userInfo) == r)
         let ns = r.notSent
-        #expect(ns.kind == .notSent && ns.conversation == r.conversation && ns.messageID == 41 && ns.simRef == simA)
+        #expect(ns.kind == .notSent && ns.conversation == r.conversation && ns.sender == r.sender && ns.messageID == 41
+                && ns.simRef == simA)
         let id = NotificationRoutes.notSentIdentifier(messageID: 41, nonce: 0xbeef)
         #expect(id == "sms-reply-41-0000beef")
         #expect(SmsNoticeRoute.parse(identifier: id, userInfo: ns.userInfo) == ns)
@@ -151,28 +190,43 @@ private func held(_ addresses: String...) -> [Conversation] {
             damaged("sc_sim", String(repeating: "a1", count: 17)), damaged("sc_sim", "a1a"),
             damaged("sc_conversation", 7), damaged("sc_conversation", alice),
             damaged("sc_conversation", String(repeating: "f", count: 31)),
+            damaged("sc_sender", 7), damaged("sc_sender", alice), damaged("sc_sender", String(repeating: "F", count: 32)),
         ]
         for b in bad { #expect(SmsNoticeRoute.parse(identifier: "sms-41", userInfo: b) == nil) }
         #expect(SmsNoticeRoute(kind: .message, conversation: nil, messageID: 0, simRef: Data()) == nil)
         #expect(SmsNoticeRoute(kind: .message, conversation: "5550100042", messageID: 1, simRef: Data()) == nil)
+        #expect(SmsNoticeRoute(kind: .message, conversation: nil, sender: "5550100042", messageID: 1, simRef: Data()) == nil)
         #expect(SmsNoticeRoute(kind: .message, conversation: nil, messageID: 1, simRef: Data(count: 7)) == nil)
         #expect(SmsNoticeRoute(kind: .message, conversation: nil, messageID: 1, simRef: Data(count: 17)) == nil)
     }
 
     @Test func theReplyGoesToTheConversationOfTheTokenNeverToAnotherSender() {
         let r = route(address: alice, id: 41)
-        // The text replied to is held: its sender.
-        #expect(tokens.destination(for: r, message: sms(41, from: alice), conversations: []) == alice)
-        // The Android SMS table reused id 41 for another sender's text: never that sender; the conversation instead.
-        #expect(tokens.destination(for: r, message: sms(41, from: bob), conversations: held(bob)) == nil)
-        #expect(tokens.destination(for: r, message: sms(41, from: bob),
-                                   conversations: held(bob, "555 010 0042")) == "555 010 0042")
-        // Not held any more (iOS ended the app): its conversation, found by the token.
-        #expect(tokens.destination(for: r, message: nil, conversations: held(bob, alice)) == alice)
-        #expect(tokens.destination(for: r, message: nil, conversations: held(bob)) == nil)
-        // No token in the route: no reply.
+        func dest(_ row: SCv1_SmsMessage?, gone: Bool = false, _ addresses: String...) -> ReplyDestination {
+            tokens.destination(for: r, row: row, rowGone: gone, held: addresses)
+        }
+        // The text replied to is held: exactly its sender.
+        #expect(dest(sms(41, from: alice)) == .address(alice))
+        // The Android SMS table reused id 41 for a text of the look-alike number (same last ten digits, same
+        // conversation): never that number; only an address of exactly the sender's, or nothing.
+        #expect(dest(sms(41, from: twin), twin) == .unknown)
+        #expect(dest(sms(41, from: twin), twin, alice) == .address(alice))
+        // ... or for another conversation's text: the same.
+        #expect(dest(sms(41, from: bob), bob) == .unknown)
+        #expect(dest(sms(41, from: bob), bob, alice) == .address(alice))
+        // Not held (iOS ended the app): wait for the gateway's answer to the fetch, whatever the conversation holds.
+        #expect(dest(nil, alice, twin) == .awaitingRow)
+        // The gateway said the row is gone: an exact match only; the look-alike or the same digits without the
+        // country code are not the sender.
+        #expect(dest(nil, gone: true, twin) == .unknown)
+        #expect(dest(nil, gone: true, "5550100042") == .unknown)
+        #expect(dest(nil, gone: true, twin, "+1 555 010 0042") == .address("+1 555 010 0042"))
+        #expect(dest(nil, gone: true) == .unknown)
+        // No tokens in the route: no reply.
         let bare = SmsNoticeRoute(kind: .message, conversation: nil, messageID: 41, simRef: simA)!
-        #expect(tokens.destination(for: bare, message: sms(41, from: alice), conversations: held(alice)) == nil)
+        #expect(tokens.destination(for: bare, row: sms(41, from: alice), rowGone: false, held: [alice]) == .unknown)
+        let noSender = SmsNoticeRoute(kind: .message, conversation: r.conversation, messageID: 41, simRef: simA)!
+        #expect(tokens.destination(for: noSender, row: sms(41, from: alice), rowGone: false, held: [alice]) == .unknown)
         // A tap finds the conversation by its token.
         #expect(tokens.conversation(r.conversation, in: held(bob, alice))?.address == alice)
         #expect(tokens.conversation(nil, in: held(alice)) == nil)
@@ -180,47 +234,84 @@ private func held(_ addresses: String...) -> [Conversation] {
 
     @Test func aRepeatedDeliveryOfOneResponseIsClaimedOnce() {
         var d = ReplyDedupe()
-        let s1 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", text: "On my way")
+        let r = route(id: 41)
+        let s1 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date1, route: r, text: "On my way")
         #expect(s1)
-        let s2 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", text: "On my way")
+        let s2 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date1, route: r, text: "On my way")
         #expect(!s2, "iOS delivered it twice")
-        let s3 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", text: "Another reply")
+        let s3 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date1, route: r, text: "Another reply")
         #expect(s3, "another text is not lost")
-        let s4 = d.claim(requestID: "sms-42", actionID: "sc.sms.reply", text: "On my way")
+        let s4 = d.claim(requestID: "sms-42", actionID: "sc.sms.reply", delivered: date1, route: route(id: 42),
+                         text: "On my way")
         #expect(s4)
-        let s5 = d.claim(requestID: "sms-41", actionID: "other", text: "On my way")
+        let s5 = d.claim(requestID: "sms-41", actionID: "other", delivered: date1, route: r, text: "On my way")
         #expect(s5)
         d.forgetAll()
-        let s6 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", text: "On my way")
+        let s6 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date1, route: r, text: "On my way")
         #expect(s6)
+    }
+
+    @Test func aReusedMessageIdIsNotADuplicate() {
+        // The Android SMS table gave id 41 again to a later text: the notice has the same request id ("sms-41").
+        var d = ReplyDedupe()
+        let s1 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date1, route: route(address: alice),
+                         text: "OK")
+        #expect(s1)
+        // ... from another conversation: both replies go.
+        let s2 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date2, route: route(address: bob),
+                         text: "OK")
+        #expect(s2)
+        // ... from the same person on the same SIM: the delivery date alone tells the two notices apart.
+        let s3 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date2, route: route(address: alice),
+                         text: "OK")
+        #expect(s3)
+        // ... on another SIM.
+        let s4 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date1,
+                         route: route(address: alice, sim: simB), text: "OK")
+        #expect(s4)
+        let s5 = d.claim(requestID: "sms-41", actionID: "sc.sms.reply", delivered: date2, route: route(address: bob),
+                         text: "OK")
+        #expect(!s5, "each of them still once")
     }
 
     @Test func theDedupeIsBoundedOldestFirst() {
         var d = ReplyDedupe()
         for i in 0...ReplyDedupe.capacity {
-            let claimed = d.claim(requestID: "sms-\(i + 1)", actionID: "a", text: "t")
+            let claimed = d.claim(requestID: "sms-\(i + 1)", actionID: "a", delivered: date1, route: route(id: UInt64(i + 1)),
+                                  text: "t")
             #expect(claimed)
         }
-        let s7 = d.claim(requestID: "sms-\(ReplyDedupe.capacity + 1)", actionID: "a", text: "t")
+        let n = UInt64(ReplyDedupe.capacity + 1)
+        let s7 = d.claim(requestID: "sms-\(n)", actionID: "a", delivered: date1, route: route(id: n), text: "t")
         #expect(!s7)
-        let s8 = d.claim(requestID: "sms-1", actionID: "a", text: "t")
+        let s8 = d.claim(requestID: "sms-1", actionID: "a", delivered: date1, route: route(id: 1), text: "t")
         #expect(s8, "the oldest was dropped")
     }
 
     @Test func outcomeClassesAndTheirNotices() {
-        #expect(ReplyOutcome.of(.sending) == nil)
-        for p in [OperationPhase.accepted, .submitted, .sentReported, .deliveryReported, .completed] {
-            #expect(ReplyOutcome.of(p) == .sent)
+        #expect(ReplyOutcome.settled(.sending, progressed: false) == nil)
+        // ACCEPTED and SUBMITTED are never a sent reply (MESSAGES.md §5.2).
+        #expect(ReplyOutcome.settled(.accepted, progressed: false) == nil)
+        #expect(ReplyOutcome.settled(.submitted, progressed: true) == nil)
+        for p in [OperationPhase.sentReported, .deliveryReported, .completed] {
+            #expect(ReplyOutcome.settled(p, progressed: true) == .sent)
         }
-        #expect(ReplyOutcome.of(.refused(.simUnavailable)) == .refused)
-        #expect(ReplyOutcome.of(.failed(.noService)) == .refused)
-        #expect(ReplyOutcome.of(.notSent(.notConnected)) == .noSession)
-        #expect(ReplyOutcome.of(.outcomeUnknown) == .outcomeUnknown)
-        #expect(ReplyOutcome.of(.noAnswer) == .noAnswer)
+        #expect(ReplyOutcome.settled(.refused(.simUnavailable), progressed: false) == .refused)
+        #expect(ReplyOutcome.settled(.failed(.invalidTarget), progressed: false) == .refused)
+        #expect(ReplyOutcome.settled(.failed(.gatewayStorageUnavailable), progressed: false) == .refused)
+        #expect(ReplyOutcome.settled(.failed(.invalidTarget), progressed: true) == .failedAfterSubmit)
+        #expect(ReplyOutcome.settled(.failed(.carrierRejected), progressed: false) == .failedAfterSubmit,
+                "a code that does not prove it was not submitted")
+        #expect(ReplyOutcome.settled(.failed(.noService), progressed: false) == .failedAfterSubmit)
+        #expect(ReplyOutcome.settled(.notSent(.notConnected), progressed: false) == .noSession)
+        #expect(ReplyOutcome.settled(.outcomeUnknown, progressed: true) == .outcomeUnknown)
+        #expect(ReplyOutcome.settled(.noAnswer, progressed: false) == .noAnswer)
         let expected: [ReplyOutcome: ReplyOutcome.Notice] = [
             .sent: .none, .emptyText: .none, .duplicate: .none, .forgotten: .none,
             .noSession: .notSent, .noConversation: .notSent, .simUnknown: .notSent, .simUnavailable: .notSent,
-            .refusedLocally: .notSent, .refused: .notSent, .noAnswer: .unconfirmed, .outcomeUnknown: .unconfirmed,
+            .refusedLocally: .notSent, .refused: .notSent, .expiredBeforeSend: .notSent,
+            .failedAfterSubmit: .unconfirmed, .notReported: .unconfirmed, .noAnswer: .unconfirmed,
+            .outcomeUnknown: .unconfirmed, .expiredAfterSend: .unconfirmed,
         ]
         #expect(expected.count == ReplyOutcome.allCases.count)
         for o in ReplyOutcome.allCases { #expect(o.notice == expected[o], "\(o)") }
@@ -241,31 +332,84 @@ private func held(_ addresses: String...) -> [Conversation] {
 }
 
 @Suite struct ReplyPlanTests {
-    private func facts(connected: Bool = true, status: Bool = true, to: String? = alice, sims: [Data] = [simA, simB],
-                       phase: OperationPhase? = nil) -> ReplyPlan.Facts {
-        ReplyPlan.Facts(connected: connected, statusKnown: status, destination: to, sims: sims, phase: phase)
+    private func facts(pairing: Int = 0, connected: Bool = true, status: Bool = true,
+                       to: ReplyDestination = .address(alice), sims: [Data] = [simA, simB],
+                       phase: OperationPhase? = nil, segmentsSent: UInt32 = 0) -> ReplyPlan.Facts {
+        ReplyPlan.Facts(pairing: pairing, connected: connected, statusKnown: status, destination: to, sims: sims,
+                        phase: phase, segmentsSent: segmentsSent)
+    }
+
+    /// A plan whose one send was handed to the client at 100 ms.
+    private func handed() -> ReplyPlan {
+        var p = ReplyPlan(startedMs: 0, noticeSim: simA)
+        _ = p.next(nowMs: 0, facts: facts())
+        _ = p.sent(.success(Data(count: 16)), nowMs: 100)
+        return p
     }
 
     @Test func bothBoundsStayWellUnderTheBackgroundTime() {
-        #expect(ReplyPlan.sessionWaitMs + ReplyPlan.answerWaitMs <= 20_000)
-        #expect(ReplyPlan.answerWaitMs < CommandDeadlines().firstAnswerMs)
+        #expect(ReplyPlan.sessionWaitMs + ReplyPlan.answerWaitMs <= 22_000, "iOS gives about 30 s")
+        #expect(ReplyPlan.answerWaitMs >= 10_000, "room for a real sent report after ACCEPTED and SUBMITTED")
         #expect(ReplyPlan.sessionWaitMs >= 5_000, "room for a reconnect and a handshake")
     }
 
-    @Test func connectedItSendsOnceOnTheTextsSimAndWaitsForTheAnswer() {
+    @Test func connectedItSendsOnceOnTheTextsSimAndWaitsForTheSentReport() {
         var p = ReplyPlan(startedMs: 1_000, noticeSim: simB)
         let s9 = p.next(nowMs: 1_000, facts: facts())
         #expect(s9 == .send(to: alice, simRef: simB))
         let op = Data(repeating: 9, count: 16)
         let s10 = p.sent(.success(op), nowMs: 1_200)
-        #expect(s10 == .wait(untilMs: 1_200 + ReplyPlan.answerWaitMs))
+        let until = 1_200 + ReplyPlan.answerWaitMs
+        #expect(s10 == .wait(untilMs: until))
         #expect(p.operationID == op)
         let s11 = p.next(nowMs: 1_500, facts: facts(phase: .sending))
-        #expect(s11 == .wait(untilMs: 1_200 + ReplyPlan.answerWaitMs))
+        #expect(s11 == .wait(untilMs: until))
         let s12 = p.next(nowMs: 1_600, facts: facts(phase: .accepted))
-        #expect(s12 == .finish(.sent))
-        let s13 = p.next(nowMs: 1_700, facts: facts(phase: .refused(.busy)))
-        #expect(s13 == .finish(.sent), "finished stays")
+        #expect(s12 == .wait(untilMs: until), "ACCEPTED is not sent")
+        let s13 = p.next(nowMs: 1_700, facts: facts(phase: .submitted))
+        #expect(s13 == .wait(untilMs: until), "SUBMITTED is not sent")
+        let s14 = p.next(nowMs: 4_000, facts: facts(phase: .sentReported))
+        #expect(s14 == .finish(.sent))
+        let s15 = p.next(nowMs: 4_100, facts: facts(phase: .failed(.carrierRejected)))
+        #expect(s15 == .finish(.sent), "finished stays")
+    }
+
+    @Test func acceptedOrSubmittedAtTheBoundIsNotConfirmed() {
+        var p = handed()
+        let until = 100 + ReplyPlan.answerWaitMs
+        let s1 = p.next(nowMs: until - 1, facts: facts(phase: .accepted))
+        #expect(s1 == .wait(untilMs: until))
+        let s2 = p.next(nowMs: until, facts: facts(phase: .accepted))
+        #expect(s2 == .finish(.notReported))
+        #expect(ReplyOutcome.notReported.notice == .unconfirmed)
+        var q = handed()
+        let s3 = q.next(nowMs: until, facts: facts(phase: .submitted))
+        #expect(s3 == .finish(.notReported))
+        var r = handed()
+        let s4 = r.next(nowMs: until, facts: facts(phase: .sending))
+        #expect(s4 == .finish(.noAnswer))
+    }
+
+    @Test func aFailureAfterTheSubmissionIsNotConfirmed() {
+        // FAILED after SUBMITTED (no signal, the carrier refused it): it may have gone out.
+        var p = handed()
+        let s1 = p.next(nowMs: 200, facts: facts(phase: .submitted))
+        #expect(s1 == .wait(untilMs: 100 + ReplyPlan.answerWaitMs))
+        let s2 = p.next(nowMs: 300, facts: facts(phase: .failed(.invalidTarget)))
+        #expect(s2 == .finish(.failedAfterSubmit))
+        // SUBMITTED not seen (two updates between two looks), but a segment counted sent.
+        var q = handed()
+        let s3 = q.next(nowMs: 300, facts: facts(phase: .failed(.invalidTarget), segmentsSent: 1))
+        #expect(s3 == .finish(.failedAfterSubmit))
+        // Neither seen, and a code that does not prove it came before the submission.
+        var r = handed()
+        let s4 = r.next(nowMs: 300, facts: facts(phase: .failed(.carrierRejected)))
+        #expect(s4 == .finish(.failedAfterSubmit))
+        // Only a failure provably before the submission is "Not sent".
+        var t = handed()
+        let s5 = t.next(nowMs: 300, facts: facts(phase: .failed(.invalidTarget)))
+        #expect(s5 == .finish(.refused))
+        #expect(ReplyOutcome.failedAfterSubmit.notice == .unconfirmed && ReplyOutcome.refused.notice == .notSent)
     }
 
     @Test func itNeverAsksForASecondSend() {
@@ -279,11 +423,9 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(s16 == .finish(.outcomeUnknown))
         let s17 = p.sent(.success(Data(count: 16)), nowMs: 30)
         #expect(s17 == .finish(.outcomeUnknown))
-        var q = ReplyPlan(startedMs: 0, noticeSim: simA)
-        _ = q.next(nowMs: 0, facts: facts())
-        _ = q.sent(.success(Data(count: 16)), nowMs: 1)
-        for t in stride(from: UInt64(2), to: 40_000, by: 997) {
-            if case .send = q.next(nowMs: t, facts: facts(phase: .sending)) { Issue.record("a second send at \(t)") }
+        var q = handed()
+        for t in stride(from: UInt64(200), to: 40_000, by: 997) {
+            if case .send = q.next(nowMs: t, facts: facts(phase: .accepted)) { Issue.record("a second send at \(t)") }
         }
     }
 
@@ -306,6 +448,55 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(s23 == .send(to: alice, simRef: simA))
     }
 
+    @Test func aWakeAfterTheBoundNeverSends() {
+        // iOS stopped the app while it waited (the clock counts sleep): hours later the session is back, the row is
+        // held, the SIM is listed, and still nothing is sent.
+        var p = ReplyPlan(startedMs: 0, noticeSim: simA)
+        let s1 = p.next(nowMs: 0, facts: facts(connected: false))
+        #expect(s1 == .wait(untilMs: ReplyPlan.sessionWaitMs))
+        let s2 = p.next(nowMs: 3 * 3_600_000, facts: facts())
+        #expect(s2 == .finish(.expiredBeforeSend))
+        #expect(ReplyOutcome.expiredBeforeSend.notice == .notSent)
+        var q = ReplyPlan(startedMs: 0, noticeSim: simA)
+        let s3 = q.next(nowMs: 3 * 3_600_000, facts: facts(to: .awaitingRow))
+        #expect(s3 == .finish(.noConversation))
+    }
+
+    @Test func expiryEndsTheReplyAndNothingIsSentAfterIt() {
+        // Before the hand-over: "Not sent", and no send afterwards whatever comes.
+        var p = ReplyPlan(startedMs: 0, noticeSim: simA)
+        let s1 = p.next(nowMs: 0, facts: facts(connected: false))
+        #expect(s1 == .wait(untilMs: ReplyPlan.sessionWaitMs))
+        let e1 = p.expire(phase: nil, segmentsSent: 0)
+        #expect(e1 == .expiredBeforeSend)
+        #expect(p.isFinished)
+        let s2 = p.next(nowMs: 1, facts: facts())
+        #expect(s2 == .finish(.expiredBeforeSend), "nothing is sent after the expiry")
+        let e2 = p.expire(phase: nil, segmentsSent: 0)
+        #expect(e2 == nil, "reported once")
+        // After the hand-over, still ACCEPTED: "Not confirmed".
+        var q = handed()
+        let e3 = q.expire(phase: .accepted, segmentsSent: 0)
+        #expect(e3 == .expiredAfterSend)
+        #expect(ReplyOutcome.expiredAfterSend.notice == .unconfirmed)
+        // Reported sent already, or failed after the submission: that outcome.
+        var r = handed()
+        let e4 = r.expire(phase: .sentReported, segmentsSent: 1)
+        #expect(e4 == .sent)
+        var t = handed()
+        let e5 = t.expire(phase: .failed(.carrierRejected), segmentsSent: 0)
+        #expect(e5 == .failedAfterSubmit)
+        // The client no longer holds the operation (Unpair): no notice.
+        var u = handed()
+        let e6 = u.expire(phase: nil, segmentsSent: 0)
+        #expect(e6 == .forgotten)
+        // A plan that had finished: its outcome was reported then.
+        var v = handed()
+        _ = v.next(nowMs: 300, facts: facts(phase: .sentReported))
+        let e7 = v.expire(phase: .sentReported, segmentsSent: 1)
+        #expect(e7 == nil)
+    }
+
     @Test func aSessionThatComesInTimeSends() {
         var p = ReplyPlan(startedMs: 0, noticeSim: simA)
         let s24 = p.next(nowMs: 0, facts: facts(connected: false))
@@ -316,49 +507,57 @@ private func held(_ addresses: String...) -> [Conversation] {
 
     @Test func aTextNoLongerHeldIsAskedForOnceThenTheBoundEndsIt() {
         var p = ReplyPlan(startedMs: 0, noticeSim: simA)
-        let s26 = p.next(nowMs: 0, facts: facts(to: nil))
+        let s26 = p.next(nowMs: 0, facts: facts(to: .awaitingRow))
         #expect(s26 == .fetchMessage)
-        let s27 = p.next(nowMs: 1, facts: facts(to: nil))
+        let s27 = p.next(nowMs: 1, facts: facts(to: .awaitingRow))
         #expect(s27 == .wait(untilMs: ReplyPlan.sessionWaitMs))
-        let s28 = p.next(nowMs: 500, facts: facts(to: nil))
+        let s28 = p.next(nowMs: 500, facts: facts(to: .awaitingRow))
         #expect(s28 == .wait(untilMs: ReplyPlan.sessionWaitMs), "asked once")
-        let s29 = p.next(nowMs: ReplyPlan.sessionWaitMs, facts: facts(to: nil))
+        let s29 = p.next(nowMs: ReplyPlan.sessionWaitMs, facts: facts(to: .awaitingRow))
         #expect(s29 == .finish(.noConversation))
+        // Its row came.
         var q = ReplyPlan(startedMs: 0, noticeSim: simA)
-        let s30 = q.next(nowMs: 0, facts: facts(to: nil))
+        let s30 = q.next(nowMs: 0, facts: facts(to: .awaitingRow))
         #expect(s30 == .fetchMessage)
         let s31 = q.next(nowMs: 800, facts: facts())
-        #expect(s31 == .send(to: alice, simRef: simA), "its row came")
+        #expect(s31 == .send(to: alice, simRef: simA))
+        // Gone, and no exact match among the held addresses: it waits (a sync may bring one), then "Not sent".
+        var r = ReplyPlan(startedMs: 0, noticeSim: simA)
+        let s32 = r.next(nowMs: 0, facts: facts(to: .unknown))
+        #expect(s32 == .wait(untilMs: ReplyPlan.sessionWaitMs))
+        let s33 = r.next(nowMs: ReplyPlan.sessionWaitMs, facts: facts(to: .unknown))
+        #expect(s33 == .finish(.noConversation))
+        #expect(ReplyOutcome.noConversation.notice == .notSent)
     }
 
     @Test func refusalsAndSilenceAreClassified() {
-        func handed(_ r: Result<Data, CommandIssue>) -> (ReplyPlan, ReplyPlan.Step) {
+        func handedWith(_ r: Result<Data, CommandIssue>) -> (ReplyPlan, ReplyPlan.Step) {
             var p = ReplyPlan(startedMs: 0, noticeSim: simA)
             _ = p.next(nowMs: 0, facts: facts())
             let s = p.sent(r, nowMs: 100)
             return (p, s)
         }
-        #expect(handed(.failure(.notConnected)).1 == .finish(.noSession))
-        #expect(handed(.failure(.protocolTooOld)).1 == .finish(.noSession))
-        #expect(handed(.failure(.featureNotServed)).1 == .finish(.refusedLocally))
-        #expect(handed(.failure(.invalidTarget)).1 == .finish(.refusedLocally))
-        var (p, _) = handed(.success(Data(count: 16)))
+        #expect(handedWith(.failure(.notConnected)).1 == .finish(.noSession))
+        #expect(handedWith(.failure(.protocolTooOld)).1 == .finish(.noSession))
+        #expect(handedWith(.failure(.featureNotServed)).1 == .finish(.refusedLocally))
+        #expect(handedWith(.failure(.invalidTarget)).1 == .finish(.refusedLocally))
+        var p = handed()
         let s32 = p.next(nowMs: 100 + ReplyPlan.answerWaitMs, facts: facts(phase: .sending))
         #expect(s32 == .finish(.noAnswer))
-        (p, _) = handed(.success(Data(count: 16)))
+        p = handed()
         let s33 = p.next(nowMs: 200, facts: facts(phase: .refused(.simUnavailable)))
         #expect(s33 == .finish(.refused))
-        (p, _) = handed(.success(Data(count: 16)))
+        p = handed()
         let s34 = p.next(nowMs: 200, facts: facts(phase: .notSent(.notConnected)))
         #expect(s34 == .finish(.noSession))
-        (p, _) = handed(.success(Data(count: 16)))
+        p = handed()
         let s35 = p.next(nowMs: 200, facts: facts(phase: .outcomeUnknown))
         #expect(s35 == .finish(.outcomeUnknown))
-        (p, _) = handed(.success(Data(count: 16)))
+        p = handed()
         // The session dropped after the hand-over: it waits for the answer bound, then says it is not confirmed.
         let s36 = p.next(nowMs: 200, facts: facts(connected: false, phase: .sending))
         #expect(s36 == .wait(untilMs: 100 + ReplyPlan.answerWaitMs))
-        (p, _) = handed(.success(Data(count: 16)))
+        p = handed()
         // The client no longer holds the operation: Unpair or a new pairing.
         let s37 = p.next(nowMs: 200, facts: facts(phase: nil))
         #expect(s37 == .finish(.forgotten))
@@ -376,6 +575,23 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(s40 == .finish(.simUnavailable))
     }
 
+    @Test func thePairingIsCheckedBeforeTheSend() {
+        // Unpair or a new pairing while it waited: nothing of the earlier pairing is sent, and no notice.
+        var p = ReplyPlan(startedMs: 0, noticeSim: simA, pairing: 3)
+        let s1 = p.next(nowMs: 0, facts: facts(pairing: 3, connected: false))
+        #expect(s1 == .wait(untilMs: ReplyPlan.sessionWaitMs))
+        let s2 = p.next(nowMs: 10, facts: facts(pairing: 4))
+        #expect(s2 == .finish(.forgotten))
+        let s3 = p.next(nowMs: 20, facts: facts(pairing: 3))
+        #expect(s3 == .finish(.forgotten), "nothing sent after it")
+        // After the hand-over: no notice either.
+        var q = ReplyPlan(startedMs: 0, noticeSim: simA, pairing: 3)
+        _ = q.next(nowMs: 0, facts: facts(pairing: 3))
+        _ = q.sent(.success(Data(count: 16)), nowMs: 100)
+        let s4 = q.next(nowMs: 200, facts: facts(pairing: 4, phase: .accepted))
+        #expect(s4 == .finish(.forgotten))
+    }
+
     @Test func unpairEndsItWithoutANotice() {
         var p = ReplyPlan(startedMs: 0, noticeSim: simA)
         let s41 = p.next(nowMs: 0, facts: facts(connected: false))
@@ -387,6 +603,7 @@ private func held(_ addresses: String...) -> [Conversation] {
         #expect(ReplyOutcome.forgotten.notice == .none)
     }
 }
+
 
 @Suite struct NoticeKeyFileTests {
     private func directory() -> URL {

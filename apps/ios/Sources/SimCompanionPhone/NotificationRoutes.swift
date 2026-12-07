@@ -4,12 +4,15 @@
 // `PhoneCenter`, the notification delegate) only applies what these say.
 //
 // Nothing here puts a number, a text or a name in a notification's identifier, thread or user info: they carry an
-// opaque conversation token (a keyed digest of the conversation id, `ConversationTokens`), the gateway message id and
-// the SIM reference (`sim_ref`, the gateway's opaque SIM id). Log words (`ReplyOutcome.rawValue`) are classes only.
+// opaque conversation token and an opaque sender digest (keyed digests, `ConversationTokens`), the gateway message id
+// and the SIM reference (`sim_ref`, the gateway's opaque SIM id). Log words (`ReplyOutcome.rawValue`) are classes only.
 
 import Foundation
 import SimCompanionCommands
 import SimCompanionProtocol
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 
 /// The identifiers of the SMS notification category, its Reply action, and the notices' threads and identifiers.
 public enum NotificationRoutes {
@@ -25,6 +28,25 @@ public enum NotificationRoutes {
     /// maps true to `UNNotificationActionOptions.authenticationRequired`). False would let a locked iPhone send an SMS on
     /// the Android phone's SIM. This one constant is the whole switch.
     public static let replyRequiresUnlock = true
+
+    /// The Reply action's options, from `replyRequiresUnlock` (one place for the mapping; the app passes them to
+    /// `UNTextInputNotificationAction` through `replyNotificationOptions`).
+    public static var replyActionOptions: Set<ReplyActionOption> {
+        replyRequiresUnlock ? [.authenticationRequired] : []
+    }
+
+    #if canImport(UserNotifications)
+    /// `replyActionOptions` as iOS takes them (also built and tested on macOS, where the framework exists).
+    public static var replyNotificationOptions: UNNotificationActionOptions {
+        var o: UNNotificationActionOptions = []
+        for option in replyActionOptions {
+            switch option {
+            case .authenticationRequired: o.insert(.authenticationRequired)
+            }
+        }
+        return o
+    }
+    #endif
 
     /// The thread of notices without a conversation token (the summary of recovered messages; a key that cannot be read).
     public static let sharedThread = "messages"
@@ -86,14 +108,25 @@ public enum NotificationRoutes {
     }
 }
 
+/// The Reply action's options as this package names them (`NotificationRoutes.replyActionOptions`).
+public enum ReplyActionOption: Hashable, Sendable {
+    /// iOS asks for an unlock before the reply runs (`UNNotificationActionOptions.authenticationRequired`).
+    case authenticationRequired
+}
+
 /// The opaque token of a conversation: the first 16 bytes of a keyed digest of its id (`Conversation.id`, i.e.
 /// `PhoneFormat.matchKey` of the address), in lower-case hex. Without the key it cannot be turned back into the number,
 /// even by trying every number (the app's key: `NoticeKeyFile`, its digest HMAC-SHA256). Notices of one conversation
 /// share it whatever the address's format, so they stack together and a tap or a reply finds the conversation again.
+///
+/// The match key keeps only the last ten digits, so two numbers of different countries can share one conversation. A
+/// reply therefore also carries the **sender digest**: the same keyed digest (another domain) of the sender's full
+/// normalized address, so the reply goes to exactly the number the text came from, never to its look-alike.
 public struct ConversationTokens {
     public static let tokenBytes = 16
     /// Domain separation: these digests are used for nothing else.
     static let domain = "sc-nf2-conversation-v1:"
+    static let senderDomain = "sc-nf2-sender-v1:"
 
     private let mac: (Data) -> Data
 
@@ -112,19 +145,53 @@ public struct ConversationTokens {
     /// The token of the conversation [address] belongs to.
     public func token(address: String) -> String? { token(conversationID: PhoneFormat.matchKey(address)) }
 
+    /// The sender digest of [address]: of its full normalized form (`exactKey`), never only its last ten digits.
+    public func sender(address: String) -> String? {
+        let d = mac(Data((Self.senderDomain + Self.exactKey(address)).utf8))
+        guard d.count >= Self.tokenBytes else { return nil }
+        return NotificationRoutes.hex(d.prefix(Self.tokenBytes))
+    }
+
+    /// A number as dialled (`PhoneFormat.dialString`: separators dropped, every digit and a leading + kept); any other
+    /// address lower-cased. `+1 555…` and `+44 555…` differ here even when their last ten digits are the same.
+    static func exactKey(_ address: String) -> String {
+        let n = PhoneFormat.dialString(address)
+        if n.range(of: #"^\+?[0-9]+$"#, options: .regularExpression) != nil { return "n:" + n }
+        return "a:" + address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     /// 32 lower-case hex characters.
     public static func isToken(_ s: String) -> Bool {
         s.utf8.count == tokenBytes * 2 && s.utf8.allSatisfy(NotificationRoutes.isLowerHex)
     }
 
-    /// The address a reply to [route] goes to, from what this iPhone holds now; nil when it holds neither the message
-    /// nor its conversation. The message replied to counts only while its conversation still has the route's token
-    /// (the Android SMS table can reuse the id of a deleted newest row for another sender's text); else the held
-    /// conversation with that token (newest first). Without a token in the route: nil (no reply without it).
-    public func destination(for route: SmsNoticeRoute, message: SCv1_SmsMessage?, conversations: [Conversation]) -> String? {
-        guard let want = route.conversation else { return nil }
-        if let m = message, m.id == route.messageID, token(address: m.address) == want { return m.address }
-        return conversations.first { token(conversationID: $0.id) == want }?.address
+    /// Where a reply to [route] goes, from what this iPhone knows now.
+    /// - [row]: the text replied to as held now (the store, or the answer to the one-row fetch); nil when not held.
+    /// - [rowGone]: the gateway answered that fetch without the row (deleted, or its id now another text's).
+    /// - [held]: the addresses this iPhone holds (its texts); read only once the row is gone.
+    ///
+    /// The row counts only while both its token and its sender digest are the route's (the Android SMS table can reuse
+    /// the id of a deleted newest row for another text). A row not held is waited for (`awaitingRow`): the conversation
+    /// is used only once the gateway said the row is gone, and then only an address whose sender digest is the route's
+    /// (exactly the number the text came from; never a look-alike with the same last ten digits). Otherwise `unknown`:
+    /// nothing is sent. Without a token or a sender digest in the route: `unknown`.
+    public func destination(for route: SmsNoticeRoute, row: SCv1_SmsMessage?, rowGone: Bool,
+                            held: @autoclosure () -> [String]) -> ReplyDestination {
+        guard let want = route.conversation, let from = route.sender else { return .unknown }
+        if let m = row, m.id == route.messageID {
+            if token(address: m.address) == want, sender(address: m.address) == from { return .address(m.address) }
+            // The id now names another text: the one replied to is gone.
+        } else if !rowGone {
+            return .awaitingRow
+        }
+        var tokenOfKey: [String: String?] = [:]
+        for a in Set(held()).sorted() {
+            let key = PhoneFormat.matchKey(a)
+            if tokenOfKey[key] == nil { tokenOfKey[key] = .some(token(conversationID: key)) }
+            guard tokenOfKey[key] == .some(want) else { continue }
+            if sender(address: a) == from { return .address(a) } // exactly the sender, not the conversation's newest
+        }
+        return .unknown
     }
 
     /// The held conversation with [token] (a tap on a notice opens it).
@@ -134,9 +201,19 @@ public struct ConversationTokens {
     }
 }
 
-/// Where a tap or a reply on an SMS notice, or a tap on a "Not sent" notice, goes. Its user info holds exactly three
-/// values: the conversation token (absent when none could be made), the gateway message id and the SIM the text came in
-/// on (`sim_ref` hex; empty when the gateway did not say). The kind comes from the notice's identifier.
+/// Where a reply to an SMS notice goes (`ConversationTokens.destination`).
+public enum ReplyDestination: Equatable, Sendable {
+    /// Exactly the address the text came from.
+    case address(String)
+    /// The text replied to is not held and the gateway has not answered for it yet: ask for its row, then wait.
+    case awaitingRow
+    /// No address is certainly the sender's: nothing is sent.
+    case unknown
+}
+
+/// Where a tap or a reply on an SMS notice, or a tap on a "Not sent" notice, goes. Its user info holds ids only: the
+/// conversation token and the sender digest (absent when none could be made), the gateway message id and the SIM the
+/// text came in on (`sim_ref` hex; empty when the gateway did not say). The kind comes from the notice's identifier.
 public struct SmsNoticeRoute: Equatable, Sendable {
     public enum Kind: String, Equatable, Sendable {
         /// A received SMS (`sms-<gateway id>`).
@@ -148,35 +225,45 @@ public struct SmsNoticeRoute: Equatable, Sendable {
     public let kind: Kind
     /// The conversation's token (`ConversationTokens`), nil when none could be made.
     public let conversation: String?
+    /// The sender digest (`ConversationTokens.sender`), nil when none could be made: a reply needs it.
+    public let sender: String?
     /// The gateway id of the received text (for a "Not sent" notice: of the text replied to).
     public let messageID: UInt64
     /// The SIM the text came in on, empty when unknown.
     public let simRef: Data
 
     static let conversationKey = "sc_conversation"
+    static let senderKey = "sc_sender"
     static let messageKey = "sc_message"
     static let simKey = "sc_sim"
 
-    /// Nil unless [conversation] is a token or nil, [messageID] is at least 1 and [simRef] is empty or 8 to 16 bytes.
-    public init?(kind: Kind, conversation: String?, messageID: UInt64, simRef: Data) {
+    /// Nil unless [conversation] and [sender] are tokens or nil, [messageID] is at least 1 and [simRef] is empty or 8 to
+    /// 16 bytes.
+    public init?(kind: Kind, conversation: String?, sender: String? = nil, messageID: UInt64, simRef: Data) {
         if let conversation, !ConversationTokens.isToken(conversation) { return nil }
+        if let sender, !ConversationTokens.isToken(sender) { return nil }
         guard messageID >= 1, simRef.isEmpty
                 || (CatalogueLimits.minRefBytes...CatalogueLimits.maxRefBytes).contains(simRef.count) else { return nil }
         self.kind = kind
         self.conversation = conversation
+        self.sender = sender
         self.messageID = messageID
         self.simRef = simRef
     }
 
+    /// A reply can find exactly its sender: the notice offers Reply only then.
+    public var canReply: Bool { conversation != nil && sender != nil }
+
     /// The same route for the "Not sent" notice of a reply to it.
     public var notSent: SmsNoticeRoute {
-        SmsNoticeRoute(kind: .notSent, conversation: conversation, messageID: messageID, simRef: simRef)!
+        SmsNoticeRoute(kind: .notSent, conversation: conversation, sender: sender, messageID: messageID, simRef: simRef)!
     }
 
     /// The notice's `userInfo`: ids only, never a number, a text or a name.
     public var userInfo: [AnyHashable: Any] {
         var info: [AnyHashable: Any] = [Self.messageKey: String(messageID), Self.simKey: NotificationRoutes.hex(simRef)]
         if let conversation { info[Self.conversationKey] = conversation }
+        if let sender { info[Self.senderKey] = sender }
         return info
     }
 
@@ -191,20 +278,30 @@ public struct SmsNoticeRoute: Equatable, Sendable {
             guard let c = c as? String else { return nil }
             conversation = c
         }
-        return SmsNoticeRoute(kind: kind, conversation: conversation, messageID: id, simRef: sim)
+        var sender: String?
+        if let f = userInfo[senderKey] {
+            guard let f = f as? String else { return nil }
+            sender = f
+        }
+        return SmsNoticeRoute(kind: kind, conversation: conversation, sender: sender, messageID: id, simRef: sim)
     }
 }
 
 /// One reply per notification response: iOS may deliver one action twice (a relaunch while the first was handled). A
-/// response is claimed by its notification request id, its action id and a fingerprint of its text (this process's
-/// seeded hash: the text itself is not kept), so a repeated delivery sends nothing more, and every claim lives for the
-/// process (at most `capacity`, oldest dropped first).
+/// response is claimed by its notification request id, its action id, the notification's delivery date, the route's
+/// conversation token and SIM, and a fingerprint of its text (this process's seeded hash: the text itself is not kept).
+/// A repeated delivery of one response has all of them the same and sends nothing more; a later text that got a reused
+/// gateway id (the same request id `sms-<id>`) was delivered at another date, so its reply is not lost. Every claim
+/// lives for the process (at most `capacity`, oldest dropped first).
 public struct ReplyDedupe: Sendable {
     public static let capacity = 64
 
     private struct Key: Equatable, Sendable {
         let request: String
         let action: String
+        let delivered: Double
+        let conversation: String?
+        let sim: Data
         let text: Int
     }
 
@@ -212,11 +309,15 @@ public struct ReplyDedupe: Sendable {
 
     public init() {}
 
-    /// True the first time this response is seen; false when it was claimed before.
-    public mutating func claim(requestID: String, actionID: String, text: String) -> Bool {
+    /// True the first time this response is seen; false when it was claimed before. [delivered]: the notification's
+    /// delivery date (`UNNotification.date`), the same for every delivery of one response.
+    public mutating func claim(requestID: String, actionID: String, delivered: Date, route: SmsNoticeRoute,
+                               text: String) -> Bool {
         var h = Hasher()
         h.combine(text)
-        let key = Key(request: requestID, action: actionID, text: h.finalize())
+        let key = Key(request: requestID, action: actionID,
+                      delivered: delivered.timeIntervalSince1970,
+                      conversation: route.conversation, sim: route.simRef, text: h.finalize())
         guard !claimed.contains(key) else { return false }
         claimed.append(key)
         if claimed.count > Self.capacity { claimed.removeFirst(claimed.count - Self.capacity) }
@@ -228,8 +329,9 @@ public struct ReplyDedupe: Sendable {
 }
 
 /// How a reply from a notification ended; the raw value is the log's outcome class (no text, number or id).
+/// ACCEPTED and SUBMITTED are never a sent reply (MESSAGES.md §5.2): only SENT_REPORTED or a later report is.
 public enum ReplyOutcome: String, Equatable, Sendable, CaseIterable {
-    /// The Android phone accepted the `sms_send` (ACCEPTED or a later state).
+    /// The Android phone reported it sent (SENT_REPORTED, DELIVERY_REPORTED or COMPLETED).
     case sent
     /// Nothing but white space was typed: nothing to send and nothing lost.
     case emptyText = "empty_text"
@@ -240,7 +342,8 @@ public enum ReplyOutcome: String, Equatable, Sendable, CaseIterable {
     /// No authenticated session with the Android phone's status within `ReplyPlan.sessionWaitMs`, or the link was
     /// down when the command was handed over: nothing was sent.
     case noSession = "no_session"
-    /// Neither the text replied to nor its conversation could be found within the wait: nothing was sent.
+    /// No address that is certainly the sender's within the wait (the text's row not answered, or gone with no exact
+    /// match among the held addresses): nothing was sent.
     case noConversation = "no_conversation"
     /// The gateway did not say which SIM the text came in on and the Android phone has several: nothing was sent (the
     /// person picks one in the composer).
@@ -249,12 +352,20 @@ public enum ReplyOutcome: String, Equatable, Sendable, CaseIterable {
     case simUnavailable = "sim_unavailable"
     /// This iPhone refused the command (text too long, feature not served, …): nothing was sent.
     case refusedLocally = "refused_locally"
-    /// The Android phone refused or failed it.
+    /// The Android phone refused it (REFUSED), or it failed before it was submitted: nothing was sent.
     case refused
+    /// It failed after it was submitted, or with a code that does not prove it was not: it may have gone out.
+    case failedAfterSubmit = "failed_after_submit"
+    /// ACCEPTED or SUBMITTED, but no sent report within `ReplyPlan.answerWaitMs`: it may or may not go out.
+    case notReported = "not_reported"
     /// Handed to the link, no answer within `ReplyPlan.answerWaitMs`: it may or may not have been sent.
     case noAnswer = "no_answer"
-    /// The gateway reported OUTCOME_UNKNOWN, or the client's own deadline passed: it may or may not have been sent.
+    /// The gateway reported OUTCOME_UNKNOWN: it may or may not have been sent.
     case outcomeUnknown = "outcome_unknown"
+    /// iOS ended the background time (or the bound passed while the app was stopped) before the send: nothing was sent.
+    case expiredBeforeSend = "expired_before_send"
+    /// iOS ended the background time after the hand-over, before a sent report: it may or may not go out.
+    case expiredAfterSend = "expired_after_send"
 
     public enum Notice: Equatable, Sendable {
         /// No notice: sent, or nothing typed, a duplicate, or the pairing's data is gone.
@@ -265,26 +376,35 @@ public enum ReplyOutcome: String, Equatable, Sendable, CaseIterable {
         case unconfirmed
     }
 
-    /// Which notice the person gets: never a silent loss, never a resend without their tap.
+    /// Which notice the person gets: never a silent loss, never a resend without their tap, and "Not sent" only when
+    /// nothing can have gone out.
     public var notice: Notice {
         switch self {
         case .sent, .emptyText, .duplicate, .forgotten: return .none
-        case .noSession, .noConversation, .simUnknown, .simUnavailable, .refusedLocally, .refused: return .notSent
-        case .noAnswer, .outcomeUnknown: return .unconfirmed
+        case .noSession, .noConversation, .simUnknown, .simUnavailable, .refusedLocally, .refused, .expiredBeforeSend:
+            return .notSent
+        case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .unconfirmed
         }
     }
 
-    /// The outcome an operation's phase settles; nil while it still waits for the Android phone's first answer.
-    public static func of(_ phase: OperationPhase) -> ReplyOutcome? {
+    /// The outcome an operation's phase settles; nil while it may still be reported sent (no answer yet, ACCEPTED,
+    /// SUBMITTED). [progressed]: it was seen SUBMITTED (or later) or the gateway counted a segment sent.
+    public static func settled(_ phase: OperationPhase, progressed: Bool) -> ReplyOutcome? {
         switch phase {
-        case .sending: return nil
-        case .accepted, .submitted, .sentReported, .deliveryReported, .completed: return .sent
-        case .failed, .refused: return .refused
+        case .sentReported, .deliveryReported, .completed: return .sent
+        case .sending, .accepted, .submitted: return nil
+        case .refused: return .refused
+        case .failed(let issue):
+            // FAILED is "not sent" only when it provably came before the submission (the gateway's codes for that:
+            // WireMapping.errorFor NOT_SUBMITTED and INTERRUPTED_BEFORE_SUBMIT) and nothing was seen submitted.
+            return !progressed && Self.failedBeforeSubmission.contains(issue) ? .refused : .failedAfterSubmit
         case .notSent: return .noSession
         case .outcomeUnknown: return .outcomeUnknown
         case .noAnswer: return .noAnswer
         }
     }
+
+    static let failedBeforeSubmission: Set<CommandIssue> = [.invalidTarget, .gatewayStorageUnavailable]
 }
 
 /// The SIM a reply goes out on: the one the text came in on, never the default SMS SIM.
@@ -304,36 +424,45 @@ public enum ReplySim: Equatable, Sendable {
 }
 
 /// The reply handler's bounded wait (NF-2): run under a background task, it waits at most `sessionWaitMs` for an
-/// authenticated session with the Android phone's status and the conversation's address (asking the gateway once for
+/// authenticated session with the Android phone's status and the sender's exact address (asking the gateway once for
 /// the text's row when this iPhone no longer holds it), sends exactly one `sms_send` on the text's SIM, then waits at
-/// most `answerWaitMs` for the gateway's first answer. Both bounds together stay well under the time iOS gives a
-/// background task (about 30 s); nothing keeps the app awake beyond them. The plan never asks for a second send.
+/// most `answerWaitMs` for a sent report. Both bounds together stay well under the time iOS gives a background task
+/// (about 30 s); nothing keeps the app awake beyond them. The plan never asks for a second send, never sends at or after
+/// its bound (times come from a clock that counts sleep: a wake hours later finds the bound passed), never after
+/// `expire` (iOS ended the background time) and never for another pairing than the one it began in.
 public struct ReplyPlan: Sendable {
-    /// For the session (reconnect and handshake), the Android phone's status and the conversation's row.
+    /// For the session (reconnect and handshake), the Android phone's status and the sender's address.
     public static let sessionWaitMs: UInt64 = 10_000
-    /// For the gateway's first answer to the `sms_send` (shorter than the client's own first-answer deadline).
-    public static let answerWaitMs: UInt64 = 6_000
+    /// For the sent report after the hand-over (ACCEPTED and SUBMITTED come first, then SENT_REPORTED).
+    public static let answerWaitMs: UInt64 = 12_000
 
     /// What the app holds now.
     public struct Facts: Equatable, Sendable {
+        /// The pairing the app holds now (counts Unpair and new pairings).
+        public var pairing: Int
         /// The stored pairing's authenticated session is up (`CommandClient.connected`).
         public var connected: Bool
         /// Its `device_status` arrived (which features it serves, its SIMs).
         public var statusKnown: Bool
-        /// The address the reply goes to (`ConversationTokens.destination`), nil while unknown.
-        public var destination: String?
+        /// Where the reply goes (`ConversationTokens.destination`).
+        public var destination: ReplyDestination
         /// The SIMs of the latest `device_status`.
         public var sims: [Data]
         /// The phase of the plan's operation (`operationID`) as the client holds it; nil before the send, or when the
         /// client no longer holds it (Unpair or a new pairing).
         public var phase: OperationPhase?
+        /// The operation's segments the gateway counted sent.
+        public var segmentsSent: UInt32
 
-        public init(connected: Bool, statusKnown: Bool, destination: String?, sims: [Data], phase: OperationPhase? = nil) {
+        public init(pairing: Int = 0, connected: Bool, statusKnown: Bool, destination: ReplyDestination, sims: [Data],
+                    phase: OperationPhase? = nil, segmentsSent: UInt32 = 0) {
+            self.pairing = pairing
             self.connected = connected
             self.statusKnown = statusKnown
             self.destination = destination
             self.sims = sims
             self.phase = phase
+            self.segmentsSent = segmentsSent
         }
     }
 
@@ -342,7 +471,7 @@ public struct ReplyPlan: Sendable {
         case wait(untilMs: UInt64)
         /// Ask the gateway once for the text's row (`requestFetch`), then ask `next` again.
         case fetchMessage
-        /// Send exactly one `sms_send` and report it with `sent`.
+        /// Send exactly one `sms_send` in this same step (no wait in between) and report it with `sent`.
         case send(to: String, simRef: Data)
         case finish(ReplyOutcome)
     }
@@ -357,19 +486,32 @@ public struct ReplyPlan: Sendable {
     public let startedMs: UInt64
     /// The SIM the text came in on (the route's), empty when unknown.
     public let noticeSim: Data
+    /// The pairing the reply began in.
+    public let pairing: Int
     /// The operation of the one `sms_send`, once handed to the client.
     public private(set) var operationID: Data?
     private var state = State.waiting(fetchAsked: false)
+    /// The operation was seen SUBMITTED or later.
+    private var submittedSeen = false
 
-    /// [startedMs]: monotonic time when the action arrived.
-    public init(startedMs: UInt64, noticeSim: Data) {
+    /// [startedMs]: when the action arrived, on a clock that counts sleep; [pairing]: the app's pairing then.
+    public init(startedMs: UInt64, noticeSim: Data, pairing: Int = 0) {
         self.startedMs = startedMs
         self.noticeSim = noticeSim
+        self.pairing = pairing
     }
 
     public var sessionDeadlineMs: UInt64 { startedMs + Self.sessionWaitMs }
 
+    public var isFinished: Bool {
+        if case .finished = state { return true }
+        return false
+    }
+
     public mutating func next(nowMs: UInt64, facts: Facts) -> Step {
+        if case .finished(let o) = state { return .finish(o) }
+        // Unpair or a new pairing since the reply began: nothing of the earlier pairing is sent.
+        if facts.pairing != pairing { return finish(.forgotten) }
         switch state {
         case .finished(let o):
             return .finish(o)
@@ -378,16 +520,26 @@ public struct ReplyPlan: Sendable {
             return finish(.outcomeUnknown)
         case .waiting(let fetchAsked):
             let deadline = sessionDeadlineMs
-            guard facts.connected, facts.statusKnown else {
-                return nowMs >= deadline ? finish(.noSession) : .wait(untilMs: deadline)
+            let ready = facts.connected && facts.statusKnown
+            if nowMs >= deadline {
+                // Never a send at or after the bound, whatever the app holds now (it may have been stopped meanwhile).
+                if !ready { return finish(.noSession) }
+                if case .address = facts.destination { return finish(.expiredBeforeSend) }
+                return finish(.noConversation)
             }
-            guard let to = facts.destination else {
-                if nowMs >= deadline { return finish(.noConversation) }
+            guard ready else { return .wait(untilMs: deadline) }
+            let to: String
+            switch facts.destination {
+            case .address(let a):
+                to = a
+            case .awaitingRow:
                 if !fetchAsked {
                     state = .waiting(fetchAsked: true)
                     return .fetchMessage
                 }
                 return .wait(untilMs: deadline)
+            case .unknown:
+                return .wait(untilMs: deadline) // a sync may still bring the sender's texts
             }
             switch ReplySim.choose(notice: noticeSim, listed: facts.sims) {
             case .use(let sim):
@@ -398,8 +550,12 @@ public struct ReplyPlan: Sendable {
             }
         case .handed(let until):
             guard let phase = facts.phase else { return finish(.forgotten) }
-            if let o = ReplyOutcome.of(phase) { return finish(o) }
-            return nowMs >= until ? finish(.noAnswer) : .wait(untilMs: until)
+            if Self.isSubmittedOrLater(phase) { submittedSeen = true }
+            if let o = ReplyOutcome.settled(phase, progressed: submittedSeen || facts.segmentsSent > 0) {
+                return finish(o)
+            }
+            guard nowMs >= until else { return .wait(untilMs: until) }
+            return finish(phase == .sending ? .noAnswer : .notReported)
         }
     }
 
@@ -420,6 +576,30 @@ public struct ReplyPlan: Sendable {
         }
     }
 
+    /// iOS ends the reply's background time: the reply ends now. Before the hand-over nothing was sent ("Not sent");
+    /// after it, a settled phase decides, else it is not confirmed. Nil when the plan had already finished (its outcome
+    /// was reported then). Afterwards `next` only finishes: nothing is sent after the expiry.
+    public mutating func expire(phase: OperationPhase?, segmentsSent: UInt32) -> ReplyOutcome? {
+        let o: ReplyOutcome
+        switch state {
+        case .finished:
+            return nil
+        case .waiting:
+            o = .expiredBeforeSend
+        case .sending:
+            o = .expiredAfterSend
+        case .handed:
+            if let phase {
+                if Self.isSubmittedOrLater(phase) { submittedSeen = true }
+                o = ReplyOutcome.settled(phase, progressed: submittedSeen || segmentsSent > 0) ?? .expiredAfterSend
+            } else {
+                o = .forgotten
+            }
+        }
+        state = .finished(o) // no send after the expiry
+        return o
+    }
+
     /// Unpair or a new pairing during the reply: it ends without a notice.
     public mutating func forget() -> Step { finish(.forgotten) }
 
@@ -427,5 +607,12 @@ public struct ReplyPlan: Sendable {
         if case .finished(let done) = state { return .finish(done) }
         state = .finished(o)
         return .finish(o)
+    }
+
+    private static func isSubmittedOrLater(_ phase: OperationPhase) -> Bool {
+        switch phase {
+        case .submitted, .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true
+        default: return false
+        }
     }
 }
