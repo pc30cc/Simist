@@ -297,7 +297,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      then a longer run on battery without a debugger (BAT-1: design in `docs/lab/BAT-1-design.md`; its debug-only
      histories, report and read-back are merged into main (0d0122d, TR #219, host only, not on a phone); the owner
      answered Q1 on 2026-12-07 (D26: «اگر لازم هست انجام بده»; needed, so yes): the timed series with one exact
-     alarm per event (debug only) is being built, not merged; on the day of the run the owner turns on "Alarms &
+     alarm per event (debug only) is merged (ab95c79, TR #223, host only, not on a phone; a Mac build is next); on
+     the day of the run the owner turns on "Alarms &
      reminders" for SIM Companion (dev) on the gateway).
    - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
      eight decisions (row 15); D20 (refusals, R23); ADR-0013 (sign-in in the gateway's debug build: may it be merged with
@@ -310,8 +311,9 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      257be67 (the F12 fixes and U5; build only) passed (TR #215); the B9 ×3 + B13 run with the owner on it is recorded
      (TR #217–#218, EV-B04-BG-5: B9 verdict not reached, B9#3 null; F17 and F18 open); the full mutation smoke on
      a7e240f passed 796 of 796 (TR #216). BAT-1 histories merged (0d0122d, TR #219); owner Q1 answered yes (D26). F17/F18 diagnostics merged (cae4fc2, TR #220,
-     host only). Next: the BAT-1 timed series (being built, D26), then one full mutation smoke on the merged tree and a
-     Mac build for the B9 repeat; the sign-in branch is reviewed and ready
+     host only); the Mac build of 16a7a30 for the B9 repeat passed (TR #221). The BAT-1 timed series merged (ab95c79,
+     TR #223, host only); mutation PC5 and serde_json (RUSTSEC-2026-0649/-0650, dev-dependency) fixed (TR #222). Next:
+     the full mutation smoke from a clean clone of ab95c79 (running), then a Mac build of it for the battery run; the sign-in branch is reviewed and ready
      (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
      the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
