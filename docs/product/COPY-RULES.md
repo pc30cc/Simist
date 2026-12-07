@@ -167,7 +167,10 @@ used word for word, in English or translated directly, and they go on the `check
 ## 10. Checks
 - `scripts/check-l10n.py` (U4, U5): a deny-list over the English source (full calling, HD, unlimited, other product
   names except iPhone and Android, the section 9 phrases), placeholder parity, plural categories, draft headers, and
-  no `NSMicrophoneUsageDescription` or `CFBundleDisplayName` in any `InfoPlist.strings` (section 5).
+  no `NSMicrophoneUsageDescription` or `CFBundleDisplayName` in any `InfoPlist.strings` (section 5). Two entries also
+  look at the translations (review round 3): the setup chip (`shell_setup_step`, `setup.chip`) carries no 'step' word
+  in any language (步, adım, خطوة, مرحله/گام, مرحلہ/قدم, langkah/tahap), and the Chinese drafts never say a call is
+  answered 在 iPhone 上 ("on the iPhone"; section 2). The rest of a translation's wording is the native reviewer's.
 - `scripts/check-shell-ui.sh` (U6 Compose, U7 SwiftUI): no literal `Text("…")` in shell views (every text comes from
   the table) and the RTL token patterns of `D17-UI-PLAN.md` section 5.
 - A person's review of the English copy and a native review per language before anything leaves the debug preview.

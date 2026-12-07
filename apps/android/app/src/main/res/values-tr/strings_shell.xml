@@ -16,7 +16,7 @@
     <string name="shell_allow">İzin ver</string>
     <string name="shell_allowed">İzin verildi</string>
     <string name="shell_open_app_settings">Uygulama ayarlarını aç</string>
-    <string name="shell_setup_step">Kurulum adımı %1$d / %2$d</string>
+    <string name="shell_setup_step">Kurulum %1$d/%2$d</string>
     <string name="shell_pill_works">Çalışıyor</string>
     <string name="shell_pill_in_testing">Test aşamasında</string>
     <string name="shell_pill_not_yet">Henüz yok</string>

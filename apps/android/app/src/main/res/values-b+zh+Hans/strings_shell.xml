@@ -16,7 +16,7 @@
     <string name="shell_allow">允许</string>
     <string name="shell_allowed">已允许</string>
     <string name="shell_open_app_settings">打开应用设置</string>
-    <string name="shell_setup_step">设置第 %1$d 步，共 %2$d 步</string>
+    <string name="shell_setup_step">设置 %1$d/%2$d</string>
     <string name="shell_pill_works">可用</string>
     <string name="shell_pill_in_testing">测试中</string>
     <string name="shell_pill_not_yet">暂不可用</string>
@@ -60,7 +60,7 @@
     <string name="shell_access_contacts_body">你的 iPhone 可以显示此手机的联系人。</string>
     <string name="shell_access_place_calls_body">你的 iPhone 可以用此 SIM 卡拨打电话。目前通话时需使用此手机。</string>
     <string name="shell_access_dialer_title">默认电话应用</string>
-    <string name="shell_access_dialer_body">要在 iPhone 上接听和挂断电话，需要将此应用设为默认电话应用。目前请在开发用拨号盘中设置。</string>
+    <string name="shell_access_dialer_body">要从你的 iPhone 接听和挂断电话，需要将此应用设为默认电话应用。目前请在开发用拨号盘中设置。</string>
     <string name="shell_access_dialer_held">此应用是默认电话应用。</string>
     <string name="shell_access_dialer_not_held">此应用不是默认电话应用。</string>
     <string name="shell_access_open_dial_pad">打开开发用拨号盘</string>

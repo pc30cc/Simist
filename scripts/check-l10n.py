@@ -164,6 +164,39 @@ DENY = [
     (re.compile(r"\b(WhatsApp|Telegram|Google|Samsung|Xiaomi|Huawei|Apple|Phone Link|Unison|2tell)\b", re.I),
      "another product's name"),
 ]
+# The deny-list in translation (review round 3, R3-COPY-1 / L10N-R3-1 / L10N-R3-2): the English list cannot see a
+# phrase translated directly. COPY-RULES section 9 maps the reference app's "Step 1 of 2" to "Setup 1 of 2", with no
+# 'step' word in any language, so the setup chip (Android shell_setup_step, iPhone setup.chip) carries none of these.
+SETUP_CHIP_KEYS = {"shell_setup_step", "setup.chip"}
+STEP_WORDS = {
+    "ar": re.compile(r"خطو"),                          # خطوة، خطوات
+    "fa": re.compile(r"مرحله|گام"),
+    "ur": re.compile(r"مرحل|قدم"),
+    "id": re.compile(r"\b(langkah|tahap)\w*", re.I),
+    "tr": re.compile(r"ad[ıi]m", re.I),
+    "zh-Hans": re.compile(r"步"),
+}
+# COPY-RULES section 2 in translation: answering or talking "on" the iPhone suggests call audio there (G2-MEDIA open);
+# the English source says "from your iPhone". In Chinese 在 iPhone 上接听 reads as taking the call on the iPhone.
+TRANSLATED_DENY = {
+    "zh-Hans": [(re.compile(r"在\s*(你的\s*)?iPhone\s*上[^。！？]*?(接听|接打|通话|打电话|讲话|说话)"),
+                 "says the call is taken on the iPhone (G2-MEDIA: say 从你的 iPhone, 'from')")],
+}
+
+
+def check_translated_deny(lang, key, label, value, where, fail):
+    """The deny-list entries that apply to a translation (lang ≠ en); `key` is the string's key without a form."""
+    if key in SETUP_CHIP_KEYS and lang in STEP_WORDS:
+        m = STEP_WORDS[lang].search(value)
+        if m:
+            fail("denylist", where, f"{label}: {m.group(0)!r}: the setup chip has no 'step' word in any language "
+                                    "(COPY-RULES section 9: 'Setup n of m')")
+    for pattern, why in TRANSLATED_DENY.get(lang, []):
+        m = pattern.search(value)
+        if m:
+            fail("denylist", where, f"{label}: {m.group(0)!r}: {why}")
+
+
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$([sd])|%)")
 ESCAPES = set("'\"\\nt@?u")
 
@@ -452,6 +485,8 @@ def check_tables(root, tables, ledger, fail):
             continue
         for label, value in values(t):
             check_value(root, t, label, value, fail)
+            if lang != "en":
+                check_translated_deny(lang, label.split(" [")[0], label, value, name, fail)
         # keys
         if lang != "en":
             for k in sorted(en_keys - set(t.strings)):
@@ -608,6 +643,13 @@ def _breakers(res, review):
         ("denylist", "call audio said to be in testing",
          lambda: _edit(p("en"), r"(<string name=\"shell_call_audio_why\">)[^<]*",
                        r"\1Moving call audio between the phones is still being tested.")),
+        ("denylist", "a 'step' word in the zh-Hans setup chip",
+         lambda: _edit(p("zh-Hans"), r"(<string name=\"shell_setup_step\">)[^<]*", r"\1设置第 %1$d 步，共 %2$d 步")),
+        ("denylist", "a 'step' word in the tr setup chip",
+         lambda: _edit(p("tr"), r"(<string name=\"shell_setup_step\">)[^<]*", r"\1Kurulum adımı %1$d / %2$d")),
+        ("denylist", "a zh-Hans call answered on the iPhone",
+         lambda: _edit(p("zh-Hans"), r"(<string name=\"shell_access_dialer_body\">)要从你的 iPhone",
+                       r"\1要在 iPhone 上")),
         ("direction", "the right-to-left mark removed from a fa value that starts with iPhone",
          lambda: _edit(p("fa"), r"(<string name=\"shell_access_messages_body\">)&#x200F;", r"\1")),
         ("direction", "the version name not isolated in ur",
@@ -1170,6 +1212,8 @@ def check_ios_tables(root, tables, ledger, registry, project, fail):
         forbidden = FORBIDDEN_LETTERS.get(lang, {})
         for label, value in ios_values(t):
             where = iname if label.startswith(IOS_INFOPLIST) else (pname if " [" in label else name)
+            if lang != "en":
+                check_translated_deny(lang, label.split(" [")[0], label, value, where, fail)
             for ch, what in forbidden.items():
                 if ch in value:
                     fail("letters", where, f"{label}: {what} (U+{ord(ch):04X}) is not {lang} spelling")
@@ -1319,6 +1363,10 @@ def _ios_breakers(base):
          lambda: _edit(p("en"), r'^("whatworks\.call_audio\.note" = ")[^"]*', r"\1Call audio is being tested.")),
         ("denylist", "talking on this iPhone",
          lambda: _edit(p("en"), r'^("reason\.call_audio" = ")[^"]*', r"\1You talk on this iPhone.")),
+        ("denylist", "a 'step' word in the zh-Hans setup chip",
+         lambda: _edit(p("zh-Hans"), r'^("setup\.chip" = ")[^"]*', r"\1设置第 %1$lld 步，共 %2$lld 步")),
+        ("denylist", "a 'step' word in the ar setup chip",
+         lambda: _edit(p("ar"), r'^("setup\.chip" = ")[^"]*', r"\1الخطوة %1$lld من %2$lld")),
         ("direction", "the right-to-left mark removed from a fa value that starts with Bluetooth",
          lambda: _edit(p("fa"), r'^("recovery\.tip\.bluetooth" = ")\\U200F', r"\1")),
         ("direction", "\"SIM n\" not isolated in ar",
