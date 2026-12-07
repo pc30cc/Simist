@@ -56,12 +56,18 @@ enum class GatewayStatus(
     LINK_OFF(R.string.shell_status_link_off_title, R.string.shell_status_link_off_detail, Action.TURN_ON_LINK),
 
     /**
-     * Paired, and the last start failed (phase FAILED: the GATT server or advertising could not start). The controller
-     * still holds that start's link thread, so a plain start does nothing ([Action.RESTART_LINK]).
+     * Paired, and the last start failed (phase FAILED: the GATT server or advertising could not start), or the running
+     * session's transport lost its GATT service for good (`State.transportDown`: the adapter-on tries ran out after
+     * Bluetooth came back, or a service registered again was refused; the transport's own error names Stop/Start as the
+     * recovery; review AND-R3-1). The controller still holds the link thread either way, so a plain start does nothing
+     * ([Action.RESTART_LINK]).
      */
     LINK_FAILED(R.string.shell_status_link_failed_title, R.string.shell_status_link_failed_detail, Action.RESTART_LINK),
 
-    /** The paired session runs and is not READY yet (advertising, the iPhone connecting or reconnecting). */
+    /**
+     * The paired session runs, its transport serves, and it is not READY yet (advertising, the iPhone connecting or
+     * reconnecting).
+     */
     WAITING(R.string.shell_status_waiting_title, R.string.shell_status_waiting_detail, null),
 
     /** READY on the stored pairing's keys. */
@@ -82,9 +88,10 @@ enum class GatewayStatus(
         TURN_ON_LINK(R.string.shell_status_turn_on_link),
 
         /**
-         * `LinkTestController.restart(Mode.SESSION)`: stop, then start. Offered only by [LINK_FAILED]. A failed start keeps
-         * its link thread (and the foreground service that ran it), and `LinkTestController.start` returns early while a
-         * thread is held, so [TURN_ON_LINK]'s `LinkTestService.start` would change nothing (LinkFailedRestartTest).
+         * `LinkTestController.restart(Mode.SESSION)`: stop, then start (the transport's "Stop/Start"). Offered only by
+         * [LINK_FAILED]. A failed start, like a session whose transport is down, keeps its link thread (and the foreground
+         * service that ran it), and `LinkTestController.start` returns early while a thread is held, so [TURN_ON_LINK]'s
+         * `LinkTestService.start` would change nothing (LinkFailedRestartTest).
          */
         RESTART_LINK(R.string.shell_status_try_again),
     }
@@ -126,6 +133,8 @@ enum class GatewayStatus(
                 i.pairing != PairingState.PAIRED -> NOT_PAIRED
                 running && !pairedSession -> DEVELOPMENT_TEST
                 link.phase == LinkTestController.Phase.FAILED -> LINK_FAILED
+                // A running paired session whose transport cannot serve any more is not "waiting" (review AND-R3-1).
+                running && link.transportDown -> LINK_FAILED
                 !running -> LINK_OFF
                 // linkState keeps its last value after a stop; only a running session's READY counts (checked above).
                 link.linkState == LinkState.READY.name -> LINKED

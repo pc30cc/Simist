@@ -208,6 +208,18 @@ class GattServerTransport(
      */
     private var startAfterAlreadyStarted = false
 
+    /**
+     * This open transport has no GATT service and nothing will register one by itself: the adapter-on tries ran out
+     * ([adapterOnTryRefused]), or a service registered again by [resetService] was refused (addService, or onServiceAdded
+     * with an error status). Nothing advertises or connects until Stop/Start, or until a later adapter ON registers a new
+     * server's service. Set before that error is reported, so the listener's onTransportError can read it (the D17
+     * preview shell offers the restart: LinkTestController.State.transportDown, review AND-R3-1); cleared at adapter ON
+     * (new tries begin) and when a service is registered. A failed notification leaves the service registered: not set.
+     * Read on [handler].
+     */
+    var serviceLost = false
+        private set
+
     override val maxUnitBytes: Int get() = minOf(mtu - 3, MAX_ATTRIBUTE_VALUE_BYTES)
 
     val queuedUnits: Int get() = queue.size
@@ -308,6 +320,7 @@ class GattServerTransport(
     /** The adapter is on again: a new GATT server; onServiceAdded advertises if wanted (else the driver's next request). */
     private fun adapterOn() {
         bluetoothOn = true
+        serviceLost = false // new tries begin
         openAfterAdapterOn(1)
     }
 
@@ -336,6 +349,7 @@ class GattServerTransport(
         val attempts = ADAPTER_ON_RETRY_MS.size + 1
         dropServer() // a half-open server (addService or its service refused) is closed before the next try
         if (attempt >= attempts) {
+            serviceLost = true // the last try: dark until Stop/Start
             listener.onTransportError("adapter on: GATT server not opened ($reason; attempt $attempt of $attempts): Stop/Start is the manual recovery")
             return
         }
@@ -487,7 +501,7 @@ class GattServerTransport(
         serviceReady = false
         s.removeService(old)
         if (s.addService(buildService())) listener.onNote("GATT service registered again so the central sees the change")
-        else listener.onTransportError("addService refused")
+        else { serviceLost = true; listener.onTransportError("addService refused") }
     }
 
     override fun close() {
@@ -674,10 +688,12 @@ class GattServerTransport(
                 adapterOnTryAwaitingService = 0
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     serviceReady = true
+                    serviceLost = false
                     if (advertisingWanted && central == null) startAdvertising()
                 } else if (adapterOnTry > 0) {
                     adapterOnTryRefused(adapterOnTry, "onServiceAdded status $status")
                 } else {
+                    serviceLost = true
                     listener.onTransportError("onServiceAdded status $status")
                 }
             }

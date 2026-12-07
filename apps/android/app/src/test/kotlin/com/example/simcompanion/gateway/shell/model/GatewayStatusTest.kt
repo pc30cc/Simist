@@ -34,15 +34,17 @@ class GatewayStatusTest {
         auth: Auth = Auth.NOISE_PAIRED_KEYS,
         phase: Phase = Phase.SUBSCRIBED,
         linkState: String? = LinkState.READY.name,
+        transportDown: Boolean = false,
     ) = GatewayStatus.Inputs(permissions, bluetoothOn, pairing, verifying,
-        LinkTestController.State(mode = mode, auth = auth, phase = phase, linkState = linkState))
+        LinkTestController.State(mode = mode, auth = auth, phase = phase, linkState = linkState, transportDown = transportDown))
 
     /** Every input combination, with the status the shell computes for it. */
     private fun everyCombination(): Sequence<Pair<GatewayStatus.Inputs, GatewayStatus>> = sequence {
         for (permissions in listOf(true, false)) for (bt in listOf(true, false)) for (pairing in pairings)
             for (verifying in listOf(false, true))
-            for (mode in Mode.entries) for (auth in Auth.entries) for (phase in Phase.entries) for (ls in linkStates) {
-                val i = inputs(permissions, bt, pairing, verifying, mode, auth, phase, ls)
+            for (mode in Mode.entries) for (auth in Auth.entries) for (phase in Phase.entries) for (ls in linkStates)
+            for (down in listOf(false, true)) {
+                val i = inputs(permissions, bt, pairing, verifying, mode, auth, phase, ls, down)
                 yield(i to GatewayStatus.of(i))
             }
     }
@@ -54,11 +56,11 @@ class GatewayStatusTest {
             count++
             val expected = i.bluetoothPermissions && i.bluetoothOn && i.pairing == PairingState.PAIRED &&
                 i.link.mode == Mode.SESSION && i.link.auth == Auth.NOISE_PAIRED_KEYS &&
-                i.link.phase in running && i.link.linkState == LinkState.READY.name
+                i.link.phase in running && i.link.linkState == LinkState.READY.name && !i.link.transportDown
             assertEquals("$i", expected, status == GatewayStatus.LINKED)
             if (expected) linked++
         }
-        assertEquals(2 * 2 * 7 * 2 * 2 * 3 * 7 * 10, count)
+        assertEquals(2 * 2 * 7 * 2 * 2 * 3 * 7 * 10 * 2, count)
         assertEquals("one per running phase (verifying or not: it only matters while a code is pending)", 2 * running.size, linked)
     }
 
@@ -74,6 +76,7 @@ class GatewayStatusTest {
                 i.link.phase == Phase.FAILED -> GatewayStatus.LINK_FAILED
                 i.link.phase !in running -> GatewayStatus.LINK_OFF
                 i.link.mode != Mode.SESSION || i.link.auth != Auth.NOISE_PAIRED_KEYS -> GatewayStatus.DEVELOPMENT_TEST
+                i.link.transportDown -> GatewayStatus.LINK_FAILED
                 i.link.linkState == LinkState.READY.name -> GatewayStatus.LINKED
                 else -> GatewayStatus.WAITING
             }
@@ -115,6 +118,26 @@ class GatewayStatusTest {
         assertEquals(R.string.shell_status_try_again, GatewayStatus.Action.RESTART_LINK.label)
         assertEquals(listOf(GatewayStatus.LINK_FAILED), GatewayStatus.entries.filter { it.action == GatewayStatus.Action.RESTART_LINK })
         assertEquals(listOf(GatewayStatus.LINK_OFF), GatewayStatus.entries.filter { it.action == GatewayStatus.Action.TURN_ON_LINK })
+    }
+
+    /**
+     * Review AND-R3-1: a running paired session whose transport lost its GATT service for good (the adapter-on tries ran
+     * out after Bluetooth came back; the phase stays ADVERTISING) is not "Waiting for your iPhone / The link is on": it
+     * offers the restart its error names (Stop/Start). The live wiring is LinkFailedRestartTest.
+     */
+    @Test fun aRunningSessionWhoseTransportIsDownOffersARestartNotWaiting() {
+        for (phase in running) for (ls in linkStates) {
+            val s = GatewayStatus.of(inputs(phase = phase, linkState = ls, transportDown = true))
+            assertEquals("$phase $ls", GatewayStatus.LINK_FAILED, s)
+            assertEquals(GatewayStatus.Action.RESTART_LINK, s.action)
+            assertNotEquals(R.string.shell_status_waiting_detail, s.detail)
+        }
+        // Stopped, the link is simply off (a new start begins without the flag); a development test stays one.
+        assertEquals(GatewayStatus.LINK_OFF, GatewayStatus.of(inputs(phase = Phase.STOPPED, transportDown = true)))
+        assertEquals(GatewayStatus.DEVELOPMENT_TEST,
+            GatewayStatus.of(inputs(auth = Auth.NOISE_FIXTURE_KEYS, phase = Phase.ADVERTISING, transportDown = true)))
+        // Without the flag, the same session waits.
+        assertEquals(GatewayStatus.WAITING, GatewayStatus.of(inputs(phase = Phase.ADVERTISING, linkState = null)))
     }
 
     @Test fun whileTheIPhoneChecksTheCodeNoCodeIsOffered() {

@@ -538,6 +538,7 @@ class GattServerTransportAdapterPowerTest {
             ),
             rec.lines,
         )
+        assertTrue("the service is lost for good (D17 review AND-R3-1)", tr.serviceLost)
         idleFor(600_000)
         assertEquals(4, opens)
         // The next off/on cycle tries again from the start.
@@ -545,6 +546,7 @@ class GattServerTransportAdapterPowerTest {
         adapterState(BluetoothAdapter.STATE_OFF)
         adapterState(BluetoothAdapter.STATE_ON)
         assertEquals("adapter on: GATT server opened again", rec.lines.last())
+        assertFalse("new tries began", tr.serviceLost)
         tr.close()
     }
 
@@ -938,6 +940,7 @@ class GattServerTransportAdapterPowerTest {
             rec.lines,
         )
         assertNull(tr.server())
+        assertTrue("the service is lost for good (D17 review AND-R3-1)", tr.serviceLost)
         idleFor(600_000)
         assertEquals("no try after the last", 8, rec.lines.size)
         assertNull(tr.server())
@@ -946,6 +949,7 @@ class GattServerTransportAdapterPowerTest {
         adapterState(BluetoothAdapter.STATE_ON)
         serviceAdded(tr.server()!!)
         assertTrue(tr.advertisingAsked())
+        assertFalse(tr.serviceLost)
         assertEquals(listOf(offLine, onLine), rec.lines.takeLast(2))
         tr.close()
     }
@@ -1304,6 +1308,7 @@ class GattServerTransportAdapterPowerTest {
             listOf("error: notifyCharacteristicChanged returned ${BluetoothStatusCodes.ERROR_UNKNOWN}", "disconnecting the central", serviceChanged),
             rec.lines.drop(before),
         )
+        assertFalse("a failed notification leaves the service registered (D17 review AND-R3-1)", tr.serviceLost)
         idleFor(1_000)
         assertEquals(listOf("notify") + dropCalls, ScriptedServer.calls)
 
