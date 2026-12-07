@@ -334,8 +334,17 @@ func (s *Server) handleCreateResellerStaff(c *Ctx) error {
 	if err := reasonOK(in.Reason); err != nil {
 		return err
 	}
-	if in.Role != "reseller_owner" && in.Role != "reseller_staff" {
-		return badRequest("role", "reseller_owner or reseller_staff")
+	// One panel user per reseller (prepaid model): a new owner only when the previous one is disabled.
+	if in.Role != "reseller_owner" {
+		return badRequest("role", "reseller_owner")
+	}
+	var users int
+	if err := c.Tx.QueryRow(c.Context(), `SELECT count(*) FROM staff_users WHERE reseller_id = $1 AND status <> 'DISABLED'`,
+		id).Scan(&users); err != nil {
+		return err
+	}
+	if users > 0 {
+		return conflict("this reseller already has its panel user; disable it first to invite another")
 	}
 	r, err := s.getReseller(c.Context(), c.Tx, id)
 	if err != nil {

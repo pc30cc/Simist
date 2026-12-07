@@ -117,9 +117,7 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 			return fmt.Errorf("sign in %s: %w", c.login.Email, err)
 		}
 	}
-	// Synthetic commission terms so the ledger has rows; clearly labelled, not an owner decision.
-	if _, err := sa.do("PATCH", "/v1/admin/settings", map[string]any{"commission_rate_bps": 1000,
-		"commission_base": "SYNTHETIC SEED VALUE - not an owner decision", "commission_hold_days": 0,
+	if _, err := sa.do("PATCH", "/v1/admin/settings", map[string]any{
 		"support_email": "support@example.test", "reason": "synthetic seed data"}, nil); err != nil {
 		return err
 	}
@@ -145,8 +143,8 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 		}
 	}
 	shops := []struct{ legal, name, city, owner, staff string }{
-		{"فروشگاه نمونه الف (داده ساختگی)", "موبایل نمونه الف", "شهر نمونه", "owner.alef@example.test", "staff.alef@example.test"},
-		{"فروشگاه نمونه ب (داده ساختگی)", "موبایل نمونه ب", "شهر نمونه", "owner.be@example.test", "staff.be@example.test"},
+		{"فروشگاه نمونه الف (داده ساختگی)", "موبایل نمونه الف", "شهر نمونه", "owner.alef@example.test", ""},
+		{"فروشگاه نمونه ب (داده ساختگی)", "موبایل نمونه ب", "شهر نمونه", "owner.be@example.test", ""},
 		{"Sample Shop C (synthetic)", "Sample Mobile C", "Sample City", "owner.c@example.test", ""},
 	}
 	resellerIDs := []string{}
@@ -160,20 +158,11 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 		body := map[string]any{"legal_name": sh.legal, "display_name": sh.name, "city": sh.city,
 			"contact_email": fmt.Sprintf("shop%d@example.test", i+1), "notes": "synthetic seed data",
 			"owner": map[string]string{"email": sh.owner, "display_name": "مالک " + sh.name}, "reason": "synthetic seed data"}
-		if i == 2 {
-			body["commission_rate_bps"] = 1500
-		}
 		if _, err := sa.do("POST", "/v1/admin/resellers", body, &r); err != nil {
 			return err
 		}
 		rid := r.Reseller.ID
 		resellerIDs = append(resellerIDs, rid)
-		if sh.staff != "" {
-			if _, err := sa.do("POST", "/v1/admin/resellers/"+rid+"/staff", map[string]any{"email": sh.staff,
-				"display_name": "فروشنده " + sh.name, "role": "reseller_staff", "reason": "synthetic seed data"}, nil); err != nil {
-				return err
-			}
-		}
 		// Give the invited shop users a password (and the owner a TOTP secret) directly, for local testing.
 		for _, em := range []string{sh.owner, sh.staff} {
 			if em == "" {
@@ -199,7 +188,7 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 			logins = append(logins, l)
 		}
 	}
-	// Customers: some registered at shops (with consent), some created by support, some by referral code.
+	// Customers: created by support (some with a shop's referral code, as before the prepaid model).
 	owners := map[int]*client{}
 	for i, sh := range shops {
 		var l Login
@@ -217,11 +206,7 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 	for i := 1; i <= 24; i++ {
 		email := fmt.Sprintf("customer%02d@example.test", i)
 		shop := i % 4 // 0 = no reseller
-		if shop > 0 && i%2 == 0 {
-			if _, err := owners[shop-1].do("POST", "/v1/portal/customers", map[string]any{"email": email, "consent_shown": true}, nil); err != nil {
-				return err
-			}
-		} else {
+		{
 			body := map[string]any{"email": email, "reason": "synthetic seed data"}
 			if shop > 0 {
 				var code string
@@ -320,42 +305,55 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 			return err
 		}
 	}
-	// Hold periods (0 days while seeding) end; finance approves; shop A requests a payout; finance approves and marks paid.
-	if _, err := srv.PromoteEligible(ctx); err != nil {
-		return err
-	}
-	var eligible []string
-	rows, err := pool.Query(ctx, `SELECT id FROM commission_entries WHERE state = 'ELIGIBLE' AND reseller_id = ANY($1)`,
-		[]string{resellerIDs[0], resellerIDs[2]})
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var id string
-		rows.Scan(&id) //nolint:errcheck
-		eligible = append(eligible, id)
-	}
-	rows.Close()
-	if len(eligible) > 0 {
-		if _, err := fin.do("POST", "/v1/admin/commissions/approve", map[string]any{"entry_ids": eligible,
-			"reason": "synthetic seed approval"}, nil); err != nil {
+	// Prepaid model: approved prices, packages, reseller wallets (one with credit), codes, a customer wallet, gifts.
+	for _, sku := range []string{"pass.month", "sub.year"} {
+		if _, err := sa.do("POST", "/v1/admin/products/"+products[sku]+"/prices/approve", map[string]any{"region": "IR",
+			"currency": "IRR", "reason": "synthetic seed approval"}, nil); err != nil {
 			return err
 		}
-		var p struct {
+	}
+	pkgs := map[string]string{}
+	for _, p := range []map[string]any{
+		{"name_fa": "۱۰ اشتراک سالانه", "name_en": "10 yearly subscriptions", "product_id": products["sub.year"], "code_count": 10, "price_minor": 90_000_000},
+		{"name_fa": "۵ اشتراک یک‌ماهه", "name_en": "5 one-month passes", "product_id": products["pass.month"], "code_count": 5, "price_minor": 6_000_000},
+	} {
+		p["currency"], p["reason"] = "IRR", "synthetic seed data"
+		var r struct {
 			ID string `json:"id"`
 		}
-		if _, err := owners[0].do("POST", "/v1/portal/payouts", map[string]any{"currency": "IRR"}, &p); err == nil && p.ID != "" {
-			if _, err := fin.do("POST", "/v1/admin/payouts/"+p.ID+"/approve", map[string]any{"reason": "synthetic seed"}, nil); err != nil {
-				return err
-			}
-			if _, err := fin.do("POST", "/v1/admin/payouts/"+p.ID+"/mark-paid", map[string]any{"reason": "synthetic seed",
-				"paid_reference": "SYN-TRANSFER-1"}, nil); err != nil {
-				return err
-			}
+		if _, err := fin.do("POST", "/v1/admin/packages", p, &r); err != nil {
+			return err
 		}
+		pkgs[p["name_en"].(string)] = r.ID
 	}
-	// Back to the default hold, keep the synthetic rate; let real-time codes work again after the fast clock.
-	if _, err := sa.do("PATCH", "/v1/admin/settings", map[string]any{"commission_hold_days": 14, "reason": "synthetic seed done"}, nil); err != nil {
+	if _, err := fin.do("POST", "/v1/admin/wallets/adjust", map[string]any{"reseller_id": resellerIDs[0], "amount_minor": 120_000_000,
+		"currency": "IRR", "reference": "SYN-CARD-1", "reason": "synthetic top-up"}, nil); err != nil {
+		return err
+	}
+	if _, err := owners[0].do("POST", "/v1/portal/packages/"+pkgs["10 yearly subscriptions"]+"/buy", map[string]any{}, nil); err != nil {
+		return err
+	}
+	if _, err := sa.do("POST", "/v1/admin/resellers/"+resellerIDs[1]+"/credit-limit", map[string]any{"currency": "IRR",
+		"credit_limit_minor": 50_000_000, "reason": "synthetic credit"}, nil); err != nil {
+		return err
+	}
+	if _, err := owners[1].do("POST", "/v1/portal/packages/"+pkgs["5 one-month passes"]+"/buy", map[string]any{}, nil); err != nil {
+		return err
+	}
+	if _, err := owners[1].do("POST", "/v1/portal/topups", map[string]any{"amount_minor": 6_000_000, "reference": "SYN-TRACK-77",
+		"note": "کارت به کارت (نمونه)"}, nil); err != nil {
+		return err
+	}
+	if _, err := fin.do("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": accounts[0], "amount_minor": 20_000_000,
+		"currency": "IRR", "reason": "synthetic customer top-up"}, nil); err != nil {
+		return err
+	}
+	if _, err := sa.do("POST", "/v1/admin/gifts", map[string]any{"target": "all_resellers", "kind": "codes",
+		"product_id": products["pass.month"], "code_count": 2, "reason": "synthetic opening gift"}, nil); err != nil {
+		return err
+	}
+	if _, err := sa.do("POST", "/v1/admin/gifts", map[string]any{"target": "customer", "target_id": accounts[5], "kind": "plan",
+		"product_id": products["pass.month"], "days": 7, "reason": "synthetic goodwill gift"}, nil); err != nil {
 		return err
 	}
 	if _, err := pool.Exec(ctx, `UPDATE staff_users SET totp_last_step = 0`); err != nil {

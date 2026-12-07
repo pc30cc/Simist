@@ -59,11 +59,12 @@ const (
 	SettingsRead        Permission = "settings.read"
 	SettingsWrite       Permission = "settings.write"
 	StaffManage         Permission = "staff.manage"
+	WalletsManage       Permission = "wallets.manage" // credit/debit wallets, approve top-ups, refund unused codes
+	GiftsSend           Permission = "gifts.send"
 
-	// Reseller portal: always limited to the caller's own reseller.
-	PortalView     Permission = "portal.view"
-	PortalRegister Permission = "portal.register_customer"
-	PortalFinance  Permission = "portal.finance" // statement export, payout requests
+	// Reseller portal: always limited to the caller's own reseller (prepaid model, ADR-0012 §15).
+	PortalView   Permission = "portal.view"
+	PortalWallet Permission = "portal.wallet" // buy packages, report top-ups
 )
 
 var table = map[Role][]Permission{
@@ -71,14 +72,15 @@ var table = map[Role][]Permission{
 	SupportLicenseLimited: {DashboardView, AccountsRead, AccountsWrite, EntitlementsAdjust, PairsRead, PairsRelease,
 		CatalogRead, SupportRead, SupportWrite, ReleasesRead, SettingsRead},
 	Finance: {DashboardView, AccountsRead, PurchasesRecord, CatalogRead, CatalogWrite, ResellersRead,
-		CommissionsManage, AuditRead, SettingsRead},
+		CommissionsManage, AuditRead, SettingsRead, WalletsManage},
 	ReleaseManager: {DashboardView, CatalogRead, ReleasesRead, ReleasesWrite, SettingsRead},
 	SuperAdmin: {DashboardView, AccountsRead, AccountsWrite, EntitlementsAdjust, EntitlementsAdjustU, PairsRead,
 		PairsRelease, PurchasesRecord, CatalogRead, CatalogWrite, PricingApprove, SupportRead, SupportWrite, ReleasesRead,
 		ReleasesWrite, ResellersRead, ResellersWrite, CommissionsManage, AuditRead, SettingsRead, SettingsWrite,
-		StaffManage},
-	ResellerOwner: {PortalView, PortalRegister, PortalFinance},
-	ResellerStaff: {PortalView, PortalRegister},
+		StaffManage, WalletsManage, GiftsSend},
+	ResellerOwner: {PortalView, PortalWallet},
+	// No longer invited (one user per reseller since the prepaid model); kept so existing rows stay valid.
+	ResellerStaff: {PortalView},
 }
 
 func Allowed(r Role, p Permission) bool {

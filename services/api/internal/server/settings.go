@@ -31,6 +31,7 @@ type Settings struct {
 	DefaultCurrency       string            `json:"default_currency"`
 	RequireMFA            bool              `json:"require_mfa"`
 	DeletionGraceDays     int               `json:"deletion_grace_days"`
+	CodeValidityDays      int               `json:"code_validity_days"` // unused activation codes expire after this
 	TermsVersion          string            `json:"terms_version"`
 	PrivacyVersion        string            `json:"privacy_version"`
 	Sources               map[string]string `json:"sources"` // key -> "default" | "settings"
@@ -46,6 +47,7 @@ func (s *Server) defaults() Settings {
 		DefaultCurrency:       "IRR",
 		RequireMFA:            false,
 		DeletionGraceDays:     14,
+		CodeValidityDays:      365,
 		TermsVersion:          "draft-1",
 		PrivacyVersion:        "draft-1",
 	}
@@ -53,7 +55,7 @@ func (s *Server) defaults() Settings {
 
 var settingKeys = []string{"app_name", "public_domain", "support_email", "attribution_window_days",
 	"commission_hold_days", "commission_rate_bps", "commission_base", "default_currency", "require_mfa",
-	"deletion_grace_days", "terms_version", "privacy_version"}
+	"deletion_grace_days", "code_validity_days", "terms_version", "privacy_version"}
 
 func (s *Server) settings(ctx context.Context, q querier) (Settings, error) {
 	st := s.defaults()
@@ -94,6 +96,8 @@ func (s *Server) settings(ctx context.Context, q querier) (Settings, error) {
 			target = &st.RequireMFA
 		case "deletion_grace_days":
 			target = &st.DeletionGraceDays
+		case "code_validity_days":
+			target = &st.CodeValidityDays
 		case "terms_version":
 			target = &st.TermsVersion
 		case "privacy_version":
@@ -154,6 +158,7 @@ type settingsPatch struct {
 	DefaultCurrency       *string         `json:"default_currency"`
 	RequireMFA            *bool           `json:"require_mfa"`
 	DeletionGraceDays     *int            `json:"deletion_grace_days"`
+	CodeValidityDays      *int            `json:"code_validity_days"`
 	TermsVersion          *string         `json:"terms_version"`
 	PrivacyVersion        *string         `json:"privacy_version"`
 	Reason                string          `json:"reason"`
@@ -237,6 +242,12 @@ func (s *Server) handlePatchSettings(c *Ctx) error {
 			return badRequest("deletion_grace_days", "0 to 90 days")
 		}
 		changes["deletion_grace_days"] = *in.DeletionGraceDays
+	}
+	if in.CodeValidityDays != nil {
+		if *in.CodeValidityDays < 1 || *in.CodeValidityDays > 3650 {
+			return badRequest("code_validity_days", "1 to 3650 days")
+		}
+		changes["code_validity_days"] = *in.CodeValidityDays
 	}
 	for k, v := range map[string]*string{"terms_version": in.TermsVersion, "privacy_version": in.PrivacyVersion} {
 		if v != nil {

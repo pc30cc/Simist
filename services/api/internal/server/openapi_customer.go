@@ -61,6 +61,13 @@ var customerOps = map[string]opSchema{
 	"POST /v1/customer/email": {"EmailChange", "202", "Accepted", merge(eAuth, eCSRF, eBody, eRate, map[string]string{"401": "invalid_credentials: the current password is wrong"}),
 		"A link goes to the new address (24 h); the email changes when it is confirmed. Same answer if the address is taken."},
 	"POST /v1/customer/locale": {"Locale", "204", "", merge(eAuth, eCSRF, eBody), ""},
+	"GET /v1/customer/wallet":  {"", "200", "CustomerWallet", eAuth, "Website feature; the apps sell nothing and need not call it."},
+	"POST /v1/customer/redeem": {"RedeemCode", "200", "LicenceAdded", merge(eAuth, eCSRF, eBody, eRate, map[string]string{
+		"422": "code_invalid: unknown or taken back", "409": "code_used: already redeemed; code_expired: past its date; conflict: account not active"}),
+		"Activation code from a reseller (12 symbols; spaces, dashes, case and Persian digits ignored). Limits: 10 per IP refilling 2/min, 5 per account refilling 1/min. The new period starts when the current one of the same plan ends."},
+	"POST /v1/customer/wallet/buy": {"WalletBuy", "201", "WalletBought", merge(eAuth, eCSRF, eBody, eRate, map[string]string{
+		"409": "insufficient_balance: the wallet balance is not enough"}),
+		"Website only. Buys a plan with an approved price in the default currency from the wallet. Limit: 5 per account refilling 2/min."},
 	"POST /v1/customer/deletion": {"PasswordOnly", "200", "DeletionScheduled", merge(eAuth, eCSRF, eBody, eRate, map[string]string{
 		"401": "invalid_credentials: the current password is wrong", "409": "conflict: deletion already requested"}),
 		"Deletion after deletion_grace_days (GET /v1/public/legal; default 14); other sessions end; cancellable."},
@@ -281,4 +288,67 @@ const customerSchemaYAML = `    Accepted:
                     currency: {type: string}
                     amount_minor: {type: integer}
                     status: {type: string, enum: [DRAFT, APPROVED]}
+    CustomerWallet:
+      type: object
+      required: [wallet, entries, plans]
+      properties:
+        wallet:
+          type: object
+          properties:
+            currency: {type: string}
+            balance_minor: {type: integer}
+        entries:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: integer}
+                  amount_minor: {type: integer}
+                  balance_after: {type: integer}
+                  kind: {type: string, enum: [admin_credit, admin_debit, gift, plan_purchase]}
+                  reference: {type: string}
+                  reason: {type: string}
+                  created_at: {type: string, format: date-time}
+            total: {type: integer}
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: {type: string, format: uuid}
+              sku: {type: string}
+              name_fa: {type: string}
+              name_en: {type: string}
+              duration_days: {type: [integer, "null"]}
+              price_minor: {type: integer}
+              currency: {type: string}
+    RedeemCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties: {code: {type: string, maxLength: 64}}
+    LicenceAdded:
+      type: object
+      properties:
+        product_sku: {type: string}
+        product_name_fa: {type: string}
+        product_name_en: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: [string, "null"], format: date-time}
+    WalletBuy:
+      type: object
+      additionalProperties: false
+      required: [product_id]
+      properties: {product_id: {type: string, format: uuid}}
+    WalletBought:
+      type: object
+      properties:
+        product_sku: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: [string, "null"], format: date-time}
+        balance_minor: {type: integer}
+        currency: {type: string}
 `

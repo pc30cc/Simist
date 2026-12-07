@@ -76,6 +76,11 @@ func TestDiscountCodeAttributesAndLimits(t *testing.T) {
 	e := setup(t)
 	fin := e.signIn(t, "finance@example.test")
 	fin.reauth()
+	sa := e.signIn(t, "superadmin@example.test")
+	sa.reauth()
+	if r := sa.req("PATCH", "/v1/admin/settings", map[string]any{"commission_rate_bps": 1000, "reason": "test terms"}, nil); r.Code != 200 {
+		t.Fatalf("terms: %d %s", r.Code, r.Body)
+	}
 	rid := e.one(t, `SELECT id::text FROM resellers WHERE display_name = 'Sample Mobile C'`)
 	r := fin.req("POST", "/v1/admin/discount-codes", map[string]any{"code": "shopc10", "kind": "percent", "percent_bps": 1000,
 		"reseller_id": rid, "max_redemptions": 1, "reason": "shop C launch code"}, nil)

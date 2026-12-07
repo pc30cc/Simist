@@ -648,7 +648,6 @@ func TestAuthorizationMatrix(t *testing.T) {
 		authz.SuperAdmin: "superadmin@example.test", authz.Finance: "finance@example.test",
 		authz.SupportLicenseLimited: "support@example.test", authz.SupportReadonly: "viewer@example.test",
 		authz.ReleaseManager: "release@example.test", authz.ResellerOwner: "owner.alef@example.test",
-		authz.ResellerStaff: "staff.alef@example.test",
 	}
 	zero := "00000000-0000-0000-0000-000000000000"
 	for role, email := range emails {
@@ -687,75 +686,45 @@ func TestResellerIsolation(t *testing.T) {
 	a := e.signIn(t, "owner.alef@example.test")
 	b := e.signIn(t, "owner.be@example.test")
 	ridA := e.one(t, `SELECT reseller_id::text FROM staff_users WHERE email = 'owner.alef@example.test'`)
-	var la, lb struct {
+	ridB := e.one(t, `SELECT reseller_id::text FROM staff_users WHERE email = 'owner.be@example.test'`)
+	var la struct {
 		Items []map[string]any `json:"items"`
 		Total int              `json:"total"`
 	}
-	a.req("GET", "/v1/portal/customers?reseller_id="+e.one(t, `SELECT reseller_id::text FROM staff_users WHERE email='owner.be@example.test'`), nil, nil).decode(t, &la)
-	b.req("GET", "/v1/portal/customers", nil, nil).decode(t, &lb)
-	want := e.one(t, `SELECT count(*)::text FROM referral_attributions WHERE reseller_id = $1`, ridA)
-	if fmt.Sprint(la.Total) != want {
-		t.Fatalf("reseller A sees %d customers, owns %s (query parameter must be ignored)", la.Total, want)
+	// A query parameter naming another reseller is ignored: A sees exactly its own codes.
+	a.req("GET", "/v1/portal/codes?reseller_id="+ridB, nil, nil).decode(t, &la)
+	want := e.one(t, `SELECT count(*)::text FROM activation_codes WHERE reseller_id = $1`, ridA)
+	if fmt.Sprint(la.Total) != want || la.Total == 0 {
+		t.Fatalf("reseller A sees %d codes, owns %s", la.Total, want)
 	}
 	for _, it := range la.Items {
-		cust := it["customer"].(string)
-		if !strings.Contains(cust, "***@") {
-			t.Fatalf("unmasked customer %q", cust)
-		}
 		for k := range it {
-			if k == "email" || k == "account_id" || k == "id" {
+			if k == "email" || k == "account_id" || k == "code_hash" || k == "reseller_id" {
 				t.Fatalf("portal exposes %q", k)
 			}
 		}
 	}
-	// The ledger of A holds only A's entries and never account ids.
-	var ce struct {
-		Items []map[string]any `json:"items"`
+	// Wallet entries are A's own; B's purchase on credit is not visible to A.
+	var wa struct {
+		Wallet  map[string]any `json:"wallet"`
+		Entries struct {
+			Total int `json:"total"`
+		} `json:"entries"`
 	}
-	a.req("GET", "/v1/portal/commissions", nil, nil).decode(t, &ce)
-	for _, it := range ce.Items {
-		if it["reseller_id"] != ridA {
-			t.Fatalf("foreign entry %v", it)
-		}
-		if _, ok := it["account_id"]; ok {
-			t.Fatal("account_id exposed to reseller")
-		}
+	a.req("GET", "/v1/portal/wallet", nil, nil).decode(t, &wa)
+	if n := e.one(t, `SELECT count(*)::text FROM wallet_entries e JOIN wallets w ON w.id = e.wallet_id WHERE w.reseller_id = $1`, ridA); fmt.Sprint(wa.Entries.Total) != n {
+		t.Fatalf("A sees %d wallet entries, owns %s", wa.Entries.Total, n)
 	}
-	// A cannot smuggle a reseller_id into a registration, and gets the same answer for new and existing emails.
-	if r := a.req("POST", "/v1/portal/customers", map[string]any{"email": "x1@example.test", "consent_shown": true,
-		"reseller_id": "00000000-0000-0000-0000-000000000000"}, nil); r.Code != 422 {
+	// A cannot smuggle a reseller_id into a top-up request.
+	if r := a.req("POST", "/v1/portal/topups", map[string]any{"amount_minor": 1000, "reference": "X-1", "reseller_id": ridB}, nil); r.Code != 422 {
 		t.Fatalf("unknown field accepted: %d", r.Code)
 	}
-	r1 := a.req("POST", "/v1/portal/customers", map[string]any{"email": "brand.new@example.test", "consent_shown": true}, nil)
-	r2 := a.req("POST", "/v1/portal/customers", map[string]any{"email": "customer04@example.test", "consent_shown": true}, nil)
-	if r1.Code != 202 || r2.Code != 202 || !bytes.Equal(r1.Body, r2.Body) {
-		t.Fatalf("registration reveals existence: %d %s / %d %s", r1.Code, r1.Body, r2.Code, r2.Body)
-	}
-	if got := e.one(t, `SELECT coalesce((SELECT reseller_id::text FROM referral_attributions ra JOIN customer_accounts c
-		ON c.id = ra.account_id WHERE c.email = 'customer04@example.test'), 'none')`); got != "none" {
-		t.Fatal("existing customer re-attributed")
-	}
-	if r := a.req("POST", "/v1/portal/customers", map[string]any{"email": "noconsent@example.test", "consent_shown": false}, nil); r.Code != 422 {
-		t.Fatalf("registration without consent: %d", r.Code)
-	}
-	// Staff cannot see finance.
-	st := e.signIn(t, "staff.alef@example.test")
-	if r := st.req("GET", "/v1/portal/statement.csv", nil, nil); r.errCode() != "forbidden" {
-		t.Fatalf("staff statement: %d", r.Code)
-	}
-	var ov map[string]any
-	st.req("GET", "/v1/portal/overview", nil, nil).decode(t, &ov)
-	if _, ok := ov["balances"]; ok {
-		t.Fatal("reseller_staff sees balances")
-	}
-	// Statement CSV is the caller's own, masked and formula-safe.
-	r := a.req("GET", "/v1/portal/statement.csv", nil, nil)
-	if r.Code != 200 || !strings.HasPrefix(r.Hdr.Get("Content-Type"), "text/csv") || strings.Contains(string(r.Body), "@example.test,") && !strings.Contains(string(r.Body), "***@") {
-		t.Fatalf("statement: %d %s", r.Code, r.Body)
+	// Admin-only routes are refused.
+	if r := a.req("GET", "/v1/admin/resellers/"+ridA+"/wallet", nil, nil); r.errCode() != "forbidden" {
+		t.Fatalf("reseller read admin wallet: %d", r.Code)
 	}
 	// A suspended reseller loses access at once.
 	sa := e.signIn(t, "superadmin@example.test")
-	ridB := e.one(t, `SELECT reseller_id::text FROM staff_users WHERE email = 'owner.be@example.test'`)
 	if r := sa.req("PATCH", "/v1/admin/resellers/"+ridB, map[string]any{"status": "SUSPENDED", "reason": "test suspension"}, nil); r.Code != 200 {
 		t.Fatalf("suspend: %d %s", r.Code, r.Body)
 	}
@@ -916,47 +885,8 @@ func TestLedgerSaleRefundPayout(t *testing.T) {
 	if adj := e.one(t, `SELECT amount_minor::text FROM commission_entries WHERE kind = 'refund_adjustment' AND purchase_id = $1`, p2); adj != "-100000" {
 		t.Fatalf("adjustment %s", adj)
 	}
-	// The owner sets a password through the invite path (direct here) and requests a payout.
-	hash := e.one(t, `SELECT password_hash FROM staff_users WHERE email = 'finance@example.test'`)
-	e.pool.Exec(ctx, `UPDATE staff_users SET status = 'ACTIVE', password_hash = $1 WHERE email = 'ledger.owner@example.test'`, hash) //nolint:errcheck
-	e.logins["ledger.owner@example.test"] = seed.Login{Email: "ledger.owner@example.test", Password: seed.Password}
-	ow := &client{t: t, e: e, login: e.logins["ledger.owner@example.test"]}
-	r = ow.req("POST", "/v1/auth/login", map[string]string{"email": "ledger.owner@example.test", "password": seed.Password}, nil)
-	var sv map[string]any
-	r.decode(t, &sv)
-	ow.csrf = sv["csrf_token"].(string)
-	ow.req("POST", "/v1/auth/mfa/setup", nil, nil).decode(t, &sv)
-	ow.login.TOTPSecret = sv["secret"].(string)
-	ow.req("POST", "/v1/auth/mfa/activate", map[string]string{"code": ow.code()}, nil).decode(t, &sv)
-	ow.csrf = sv["session"].(map[string]any)["csrf_token"].(string)
-	r = ow.req("POST", "/v1/portal/payouts", map[string]any{"currency": "IRR"}, ikey())
-	if r.Code != 201 {
-		t.Fatalf("payout request: %d %s", r.Code, r.Body)
-	}
-	var po struct {
-		ID          string `json:"id"`
-		AmountMinor int64  `json:"amount_minor"`
-	}
-	r.decode(t, &po)
-	if po.AmountMinor != 300_000 { // 400 000 sale commission - 100 000 adjustment; the sandbox entry is excluded
-		t.Fatalf("payout amount %d", po.AmountMinor)
-	}
-	if r := ow.req("POST", "/v1/portal/payouts", map[string]any{"currency": "IRR"}, ikey()); r.Code != 409 {
-		t.Fatalf("second open payout: %d", r.Code)
-	}
-	if r := fin.req("POST", "/v1/admin/payouts/"+po.ID+"/mark-paid", map[string]any{"reason": "too early", "paid_reference": "T-1"}, ikey()); r.Code != 409 {
-		t.Fatalf("paid before approval: %d", r.Code)
-	}
-	fin.req("POST", "/v1/admin/payouts/"+po.ID+"/approve", map[string]any{"reason": "ledger test"}, ikey())
-	if r := fin.req("POST", "/v1/admin/payouts/"+po.ID+"/mark-paid", map[string]any{"reason": "ledger test", "paid_reference": "TRANSFER-1"}, ikey()); r.Code != 200 {
-		t.Fatalf("mark paid: %d %s", r.Code, r.Body)
-	}
-	if st := e.one(t, `SELECT string_agg(DISTINCT state, ',') FROM commission_entries WHERE payout_id = $1`, po.ID); st != "PAID" {
-		t.Fatalf("entries after payment %s", st)
-	}
-	if st := e.one(t, `SELECT state FROM commission_entries WHERE reseller_id = $1 AND environment = 'sandbox'`, rid); st != "APPROVED" {
-		t.Fatalf("sandbox entry was paid: %s", st)
-	}
+	// Payout requests came from the reseller portal before the prepaid model (ADR-0012 §15); the ledger itself
+	// stays as recorded history.
 	// Every state change is an event.
 	if n := e.one(t, `SELECT count(*)::text FROM commission_events ev JOIN commission_entries en ON en.id = ev.entry_id
 		WHERE en.reseller_id = $1`, rid); n < "8" && len(n) == 1 {

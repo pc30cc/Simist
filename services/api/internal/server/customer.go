@@ -768,9 +768,9 @@ func (s *Server) handleCustomerMe(c *Ctx) error {
 	id := c.Cust.ID
 	ents, err := collect(ctx, c.Q, `SELECT p.sku, p.name_fa, p.name_en, g.source, g.starts_at, g.ends_at
 		FROM entitlement_grants g LEFT JOIN products p ON p.id = g.product_id
-		WHERE g.account_id = $1 AND g.starts_at <= now() AND (g.ends_at IS NULL OR g.ends_at > now())
+		WHERE g.account_id = $1 AND g.starts_at <= $2 AND (g.ends_at IS NULL OR g.ends_at > $2)
 		AND NOT EXISTS (SELECT 1 FROM entitlement_revocations v WHERE v.grant_id = g.id)
-		ORDER BY g.ends_at DESC NULLS FIRST`, []any{id}, func(r pgx.Rows) (customerEntitlement, error) {
+		ORDER BY g.ends_at DESC NULLS FIRST`, []any{id, s.now()}, func(r pgx.Rows) (customerEntitlement, error) {
 		var e customerEntitlement
 		return e, r.Scan(&e.ProductSKU, &e.NameFA, &e.NameEN, &e.Source, &e.StartsAt, &e.EndsAt)
 	})

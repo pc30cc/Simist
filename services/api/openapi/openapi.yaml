@@ -277,6 +277,69 @@ components:
                     currency: {type: string}
                     amount_minor: {type: integer}
                     status: {type: string, enum: [DRAFT, APPROVED]}
+    CustomerWallet:
+      type: object
+      required: [wallet, entries, plans]
+      properties:
+        wallet:
+          type: object
+          properties:
+            currency: {type: string}
+            balance_minor: {type: integer}
+        entries:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: integer}
+                  amount_minor: {type: integer}
+                  balance_after: {type: integer}
+                  kind: {type: string, enum: [admin_credit, admin_debit, gift, plan_purchase]}
+                  reference: {type: string}
+                  reason: {type: string}
+                  created_at: {type: string, format: date-time}
+            total: {type: integer}
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: {type: string, format: uuid}
+              sku: {type: string}
+              name_fa: {type: string}
+              name_en: {type: string}
+              duration_days: {type: [integer, "null"]}
+              price_minor: {type: integer}
+              currency: {type: string}
+    RedeemCode:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties: {code: {type: string, maxLength: 64}}
+    LicenceAdded:
+      type: object
+      properties:
+        product_sku: {type: string}
+        product_name_fa: {type: string}
+        product_name_en: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: [string, "null"], format: date-time}
+    WalletBuy:
+      type: object
+      additionalProperties: false
+      required: [product_id]
+      properties: {product_id: {type: string, format: uuid}}
+    WalletBought:
+      type: object
+      properties:
+        product_sku: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: [string, "null"], format: date-time}
+        balance_minor: {type: integer}
+        currency: {type: string}
   headers:
     RetryAfter:
       description: Seconds to wait before retrying (sent with 429).
@@ -408,6 +471,18 @@ paths:
         content:
           application/json:
             schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/accounts/{id}/wallet:
+    get:
+      summary: "customer wallet and entries"
+      operationId: get_v1_admin_accounts_id_wallet
+      security: [{session: []}]
+      x-access: full session
+      x-permission: accounts.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -565,6 +640,34 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/admin/gifts:
+    get:
+      summary: "gifts sent"
+      operationId: get_v1_admin_gifts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: gifts.send
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "give credit, a plan or codes to one or all customers or resellers"
+      operationId: post_v1_admin_gifts
+      security: [{session: []}]
+      x-access: full session
+      x-permission: gifts.send
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/admin/grants/{grant_id}/revoke:
     post:
       summary: "revoke a manual grant"
@@ -578,6 +681,48 @@ paths:
         - {name: grant_id, in: path, required: true, schema: {type: string, format: uuid}}
         - $ref: '#/components/parameters/CSRF'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/packages:
+    get:
+      summary: "reseller packages of activation codes"
+      operationId: get_v1_admin_packages
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.read
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "create a package"
+      operationId: post_v1_admin_packages
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/packages/{id}:
+    patch:
+      summary: "change a package (name, price, size, active)"
+      operationId: patch_v1_admin_packages_id
+      security: [{session: []}]
+      x-access: full session
+      x-permission: catalog.write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
       requestBody:
         content:
           application/json:
@@ -882,6 +1027,56 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/codes:
+    get:
+      summary: "reseller activation codes (last 4 characters only)"
+      operationId: get_v1_admin_resellers_id_codes
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/codes/refund:
+    post:
+      summary: "take back unused codes and return their price to the wallet"
+      operationId: post_v1_admin_resellers_id_codes_refund
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/credit-limit:
+    post:
+      summary: "set how far below zero a reseller may buy"
+      operationId: post_v1_admin_resellers_id_credit_limit
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.write
+      x-reauth: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/admin/resellers/{id}/referral-code:
     post:
       summary: "issue a new referral code"
@@ -929,6 +1124,18 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: 'CSV, UTF-8 with BOM, formula cells neutralised', content: {text/csv: {}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/resellers/{id}/wallet:
+    get:
+      summary: "reseller wallet, entries, code counts and top-up requests"
+      operationId: get_v1_admin_resellers_id_wallet
+      security: [{session: []}]
+      x-access: full session
+      x-permission: resellers.read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
   /v1/admin/settings:
     get:
@@ -1154,6 +1361,85 @@ paths:
         content:
           application/json:
             schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallet-topups:
+    get:
+      summary: "reseller top-up requests"
+      operationId: get_v1_admin_wallet_topups
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallet-topups/{id}/approve:
+    post:
+      summary: "approve a checked transfer and credit the wallet"
+      operationId: post_v1_admin_wallet_topups_id_approve
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallet-topups/{id}/reject:
+    post:
+      summary: "reject a top-up request"
+      operationId: post_v1_admin_wallet_topups_id_reject
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallets/adjust:
+    post:
+      summary: "credit or debit a reseller's or a customer's wallet"
+      operationId: post_v1_admin_wallets_adjust
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
+      x-reauth: true
+      x-idempotent: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/wallets/debtors:
+    get:
+      summary: "resellers below zero"
+      operationId: get_v1_admin_wallets_debtors
+      security: [{session: []}]
+      x-access: full session
+      x-permission: wallets.manage
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -1590,6 +1876,37 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Error'}
+  /v1/customer/redeem:
+    post:
+      summary: "redeem an activation code from a reseller"
+      operationId: post_v1_customer_redeem
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RedeemCode'}
+      description: "Activation code from a reseller (12 symbols; spaces, dashes, case and Persian digits ignored). Limits: 10 per IP refilling 2/min, 5 per account refilling 1/min. The new period starts when the current one of the same plan ends."
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/LicenceAdded'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "code_used: already redeemed; code_expired: past its date; conflict: account not active"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it; code_invalid: unknown or taken back"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
   /v1/customer/session:
     get:
       summary: "current customer session (and the web CSRF token)"
@@ -1719,44 +2036,63 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Error'}
-  /v1/portal/commissions:
+  /v1/customer/wallet:
     get:
-      summary: "own commission ledger"
-      operationId: get_v1_portal_commissions
-      security: [{session: []}]
-      x-access: full session
-      x-permission: portal.finance
+      summary: "own wallet, its entries and the plans the wallet can buy"
+      operationId: get_v1_customer_wallet
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      description: "Website feature; the apps sell nothing and need not call it."
       responses:
-        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CustomerWallet'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         default: {$ref: '#/components/responses/Error'}
-  /v1/portal/customers:
+  /v1/customer/wallet/buy:
+    post:
+      summary: "buy a plan with the wallet balance (website)"
+      operationId: post_v1_customer_wallet_buy
+      security: [{customerBearer: []}, {customerCookie: []}]
+      x-access: signed-in customer (app bearer token, or web cookie + X-CSRF-Token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WalletBuy'}
+      description: "Website only. Buys a plan with an approved price in the default currency from the wallet. Limit: 5 per account refilling 2/min."
+      responses:
+        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/WalletBought'}}}}
+        '401':
+          description: "unauthenticated: access token missing, invalid or expired (refresh it), or cookie session ended"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403':
+          description: "csrf_failed (web cookie only)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "insufficient_balance: the wallet balance is not enough"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '413':
+          description: "payload_too_large"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "validation_failed: a field is missing or outside its form (unknown fields are refused); field names it"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/codes:
     get:
-      summary: "own attributed customers (masked)"
-      operationId: get_v1_portal_customers
+      summary: "own activation codes (usable ones in full)"
+      operationId: get_v1_portal_codes
       security: [{session: []}]
       x-access: full session
       x-permission: portal.view
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
-    post:
-      summary: "register a customer with visible consent"
-      operationId: post_v1_portal_customers
-      security: [{session: []}]
-      x-access: full session
-      x-permission: portal.register_customer
-      parameters:
-        - $ref: '#/components/parameters/CSRF'
-      requestBody:
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: false}
-      responses:
-        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
-        default: {$ref: '#/components/responses/Error'}
   /v1/portal/overview:
     get:
-      summary: "own referral link, terms and figures"
+      summary: "own wallet, code counts and packages"
       operationId: get_v1_portal_overview
       security: [{session: []}]
       x-access: full session
@@ -1764,25 +2100,16 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
-  /v1/portal/payouts:
-    get:
-      summary: "own payout requests"
-      operationId: get_v1_portal_payouts
-      security: [{session: []}]
-      x-access: full session
-      x-permission: portal.finance
-      responses:
-        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
-        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/packages/{id}/buy:
     post:
-      summary: "request a payout of the approved balance"
-      operationId: post_v1_portal_payouts
+      summary: "buy a package with the wallet (within the credit limit)"
+      operationId: post_v1_portal_packages_id_buy
       security: [{session: []}]
       x-access: full session
-      x-permission: portal.finance
-      x-reauth: true
+      x-permission: portal.wallet
       x-idempotent: true
       parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
         - $ref: '#/components/parameters/CSRF'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1792,15 +2119,40 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
-  /v1/portal/statement.csv:
+  /v1/portal/topups:
     get:
-      summary: "own statement export"
-      operationId: get_v1_portal_statement_csv
+      summary: "own top-up requests"
+      operationId: get_v1_portal_topups
       security: [{session: []}]
       x-access: full session
-      x-permission: portal.finance
+      x-permission: portal.view
       responses:
-        '200': {description: 'CSV, UTF-8 with BOM, formula cells neutralised', content: {text/csv: {}}}
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: "report a transfer for finance to check"
+      operationId: post_v1_portal_topups
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.wallet
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/portal/wallet:
+    get:
+      summary: "own wallet entries"
+      operationId: get_v1_portal_wallet
+      security: [{session: []}]
+      x-access: full session
+      x-permission: portal.view
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
   /v1/public/branding:
     get:

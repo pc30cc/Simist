@@ -267,10 +267,10 @@ type grantView struct {
 
 func (s *Server) listGrants(ctx context.Context, q querier, accountID string) ([]grantView, error) {
 	return collect(ctx, q, `SELECT g.id, g.product_id, p.sku, g.source, g.purchase_id, g.starts_at, g.ends_at, g.reason,
-			u.display_name, g.created_at, v.revoked_at, v.reason,
+			coalesce(u.display_name, ''), g.created_at, v.revoked_at, v.reason,
 			(v.grant_id IS NULL AND g.starts_at <= now() AND (g.ends_at IS NULL OR g.ends_at > now()))
 		FROM entitlement_grants g LEFT JOIN products p ON p.id = g.product_id
-		JOIN staff_users u ON u.id = g.created_by LEFT JOIN entitlement_revocations v ON v.grant_id = g.id
+		LEFT JOIN staff_users u ON u.id = g.created_by LEFT JOIN entitlement_revocations v ON v.grant_id = g.id
 		WHERE g.account_id = $1 ORDER BY g.created_at DESC`, []any{accountID}, func(r pgx.Rows) (grantView, error) {
 		var g grantView
 		err := r.Scan(&g.ID, &g.ProductID, &g.ProductSKU, &g.Source, &g.PurchaseID, &g.StartsAt, &g.EndsAt, &g.Reason,
