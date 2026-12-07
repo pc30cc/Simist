@@ -1,8 +1,9 @@
 // NF-3 (docs/product/NATIVE-FEEL.md): read state on the iPhone and the app icon badge. The pure part, host-tested: the
-// iPhone's read marks, the badge's arithmetic and when it can be set, which missed calls the list can show, which
-// notices go when a thread or the missed-calls list is shown or a text is read on the Android phone, which screens count
-// as shown, and what Unpair clears. The app (`PhoneCenter`, `LocalNotifier`, the thread and Recents screens) only
-// applies what these say.
+// iPhone's read marks, the badge's arithmetic and when it can be set, which missed calls each list can show (the call
+// log's, or the product shell's list of its own when no call log is served: owner decision D38 item 3), which notices go
+// when a thread or a missed-calls list is shown or a text is read on the Android phone, which screens count as shown,
+// and what Unpair clears. The app (`PhoneCenter`, `LocalNotifier`, the thread and Recents screens of the development
+// views and of the product shell) only applies what these say.
 //
 // Unread is the conversation store's own notion (`ConversationStore`: a received text the Android phone has not marked
 // read), less what was read on this iPhone. Missed calls are the store's `missed_call`s, less those seen here. Nothing
@@ -288,11 +289,6 @@ public final class ReadState {
     private var listedCalls: Set<Data> = []
     /// Unseen missed calls whose call-log row the cursor sync under way reads (`callLogRequested`).
     private var requestedCalls: Set<Data> = []
-    /// The status at the next `refresh` says the Android phone serves no call log (`noCallLog`).
-    private var noCallLogNow = false
-    /// The missed-calls list was shown at the last `refresh`; `missedListHidden` clears it, so the next refresh that
-    /// shows the list is an appearance.
-    private var missedListShown = false
     /// Missed calls noted in this session whose call-log row may not be written yet: no `dataset_changed` of the call log
     /// came since (`callLogChanged`, `sessionStarted`). Memory only: a call of an earlier process was written long ago.
     private var unwritten: Set<Data> = []
@@ -464,30 +460,33 @@ public final class ReadState {
         requestedCalls = []
     }
 
-    /// The Android phone serves no call log (its status, before each `refresh`): no list will show the missed calls.
-    /// The list seen as it appears (owner question 3) sees the calls noted by then; one noted while it stays shown keeps
-    /// its notice and counts until the list appears again.
-    public func noCallLog() {
-        noCallLogNow = true
-    }
-
-    /// The missed-calls list is no longer shown (gone, covered, or the app not in front): the next `refresh` that shows
-    /// it is an appearance (as a thread is opened again when shown again).
-    public func missedListHidden() {
-        missedListShown = false // shown again: it appears
-    }
-
-    /// The missed-calls list is open: the missed calls it can show are seen (`callLogSynced`); the others wait until it
-    /// can. Returns the ones seen now.
+    /// The missed calls [lists] show while they are on display, now seen (NF-3 design 6, revisited for owner decision
+    /// D38 item 3: a missed call counts as seen once a list that shows it is on screen):
+    /// - the call log's list (`MissedCallsList.callLog`: the development Recents, and the shell's Recents while the
+    ///   Android phone serves its call log) shows the calls whose call-log row its sync has brought (`callLogSynced`);
+    ///   with no call log served it shows none of them, and sees none;
+    /// - the shell's list of their own (`MissedCallsList.missedCalls`, shown instead of Recents' rows while no call log
+    ///   is served) shows every missed call not seen yet: those the store holds as rows (`ConversationStore.missedCalls`)
+    ///   and those an earlier process noted as one line (`ConversationStore.unseenMissedCallsNotHeld`).
+    /// Returns the ones seen now.
     @discardableResult
-    public func missedCallsSeen() -> [Data] {
+    public func missedCallsSeen(in lists: Set<MissedCallsList> = [.callLog]) -> [Data] {
         prepare()
-        let seen = marks.unseenCalls.filter { listedCalls.contains($0) }
+        let everyOne = lists.contains(.missedCalls)
+        let listed = lists.contains(.callLog)
+        let seen = marks.unseenCalls.filter { everyOne || (listed && listedCalls.contains($0)) }
         guard !seen.isEmpty else { return [] }
-        marks.unseenCalls.removeAll { listedCalls.contains($0) }
+        marks.unseenCalls.removeAll { seen.contains($0) }
         listedCalls.subtract(seen)
         save()
         return seen
+    }
+
+    /// The missed calls not seen here, oldest first (their `call_ref`s): the shell's list of their own counts those the
+    /// store no longer holds (`ConversationStore.unseenMissedCallsNotHeld`).
+    public var unseenCallRefs: [Data] {
+        prepare()
+        return marks.unseenCalls
     }
 
     public var unseenMissedCalls: Int { marks.unseenCalls.count }
@@ -526,20 +525,15 @@ public final class ReadState {
 
     /// Follows the screens and the store: the marks of conversations read before the texts were known rise
     /// (`foldEarlyReads`), each conversation in [visible] (its thread on screen and not covered, the app in front) is
-    /// read, and while [missedListOpened] (the missed-calls list on screen and not covered, the app in front) the
-    /// missed calls it can show are seen (with no call log served: those noted when it appeared, `noCallLog`); then the
-    /// counts over [messages], the texts read since the last refresh (here, or by the Android phone's read flag), the
-    /// missed calls seen, and the badge to set.
+    /// read, and the missed calls shown by [missedLists] (the lists on screen and not covered, the app in front) are
+    /// seen (`missedCallsSeen(in:)`); then the counts over [messages], the texts read since the last refresh (here, or
+    /// by the Android phone's read flag), the missed calls seen, and the badge to set.
     public func refresh(_ messages: some Collection<SCv1_SmsMessage>, visible: Set<String>,
-                        missedListOpened: Bool) -> Refresh {
+                        missedLists: Set<MissedCallsList>) -> Refresh {
         prepare()
         foldEarlyReads(messages)
         for id in visible.sorted() { read(conversation: id, in: messages) }
-        let appeared = missedListOpened && !missedListShown
-        missedListShown = missedListOpened
-        if appeared, noCallLogNow { listedCalls.formUnion(marks.unseenCalls) } // noted when the list appeared
-        noCallLogNow = false // the status is given again before each refresh
-        let seen = missedListOpened ? missedCallsSeen() : []
+        let seen = missedLists.isEmpty ? [] : missedCallsSeen(in: missedLists)
         var unread = Set<UInt64>()
         var read = Set<UInt64>()
         for m in messages where m.box == .inbox {
@@ -548,6 +542,12 @@ public final class ReadState {
         counted = unread
         let counts = BadgeCounts(unreadTexts: unread.count, unseenMissedCalls: marks.unseenCalls.count)
         return Refresh(counts: counts, read: read.sorted(), callsSeen: seen, badge: badge(counts))
+    }
+
+    /// `refresh` with the call log's list on display ([missedListOpened]) or no missed-calls list.
+    public func refresh(_ messages: some Collection<SCv1_SmsMessage>, visible: Set<String>,
+                        missedListOpened: Bool) -> Refresh {
+        refresh(messages, visible: visible, missedLists: missedListOpened ? [.callLog] : [])
     }
 
     /// The badge to set for [counts]: only once the marks and the texts are known, and only when it changed since the
@@ -578,8 +578,6 @@ public final class ReadState {
         listedCalls.removeAll()
         requestedCalls.removeAll()
         unwritten.removeAll()
-        noCallLogNow = false
-        missedListShown = false
         store.clear()
         loaded = true
         textsKnown = false
@@ -639,33 +637,76 @@ public enum ReadNotices {
     }
 }
 
-/// The development screens on display, as the read state needs them (`PhoneCenter`): the conversations whose thread is
-/// shown (`ThreadView`: in the messages list's navigation, or in a tapped notice's sheet, NF-2), and the Recents list
-/// (`RecentsList`, where the missed calls are). One counts only while nothing covers it: an open sheet of these screens
-/// (`heldInput`: a composer, the USSD sheet, the call screen, the scanner; the notice's sheet itself covers the list)
-/// or the SIM choice of a call from the Phone app. A count each, as a screen can appear twice before it disappears.
+/// A list that shows missed calls (NF-3; owner decision D38 item 3).
+public enum MissedCallsList: Hashable, Sendable, CaseIterable {
+    /// The Android phone's call log as Recents lists it: the development `RecentsList`, and the product shell's Recents
+    /// while the Android phone serves its call log. It shows the calls whose row its sync brought.
+    case callLog
+    /// The product shell's list of the missed calls this iPhone learned from call events, shown instead of Recents'
+    /// rows while the Android phone serves no call log: every missed call not seen yet is on it.
+    case missedCalls
+}
+
+/// A screen that reads texts or sees missed calls while it is on display (`ShownScreens`).
+public enum ReadScreen: Hashable, Sendable {
+    /// Conversation [id]'s thread (`Conversation.id`, `PhoneFormat.matchKey` of the address): in the messages list's
+    /// navigation (the development `ThreadView`, the shell's thread) or, [inNoticeSheet], in a tapped notice's sheet
+    /// (NF-2).
+    case thread(String, inNoticeSheet: Bool)
+    /// A list that shows missed calls.
+    case missedCalls(MissedCallsList)
+}
+
+/// The screens on display, as the read state needs them (`PhoneCenter`), from the development views and the product
+/// shell alike (the shell reports through `LiveShellSource`, the same calls with the same counts): the conversations
+/// whose thread is shown (in a list's navigation, or in a tapped notice's sheet, NF-2), and the lists that show missed
+/// calls (`MissedCallsList`). One counts only while nothing covers it: an open sheet of the development screens
+/// (`heldInput`: a composer, the USSD sheet, the call screen, the scanner; the notice's sheet itself covers the list),
+/// the call screen, or the SIM choice of a call from the Phone app (the shell reports its own sheets as its screens
+/// going, `ShellReadScreens`). A count each, as a screen can appear twice before it disappears (two views of one
+/// conversation, or a view of each surface while the root switches).
 public struct ShownScreens: Equatable, Sendable {
     private var listThreads: [String: Int] = [:]
     private var sheetThreads: [String: Int] = [:]
-    private var recents = 0
+    private var lists: [MissedCallsList: Int] = [:]
 
     public init() {}
 
+    public mutating func appeared(_ screen: ReadScreen) {
+        switch screen {
+        case .thread(let id, let inNoticeSheet):
+            if inNoticeSheet { sheetThreads[id, default: 0] += 1 } else { listThreads[id, default: 0] += 1 }
+        case .missedCalls(let list):
+            lists[list, default: 0] += 1
+        }
+    }
+
+    /// One too many (a screen that never appeared) changes nothing.
+    public mutating func disappeared(_ screen: ReadScreen) {
+        switch screen {
+        case .thread(let id, let inNoticeSheet):
+            if inNoticeSheet { Self.drop(id, from: &sheetThreads) } else { Self.drop(id, from: &listThreads) }
+        case .missedCalls(let list):
+            Self.drop(list, from: &lists)
+        }
+    }
+
     public mutating func threadAppeared(_ id: String, inNoticeSheet: Bool) {
-        if inNoticeSheet { sheetThreads[id, default: 0] += 1 } else { listThreads[id, default: 0] += 1 }
+        appeared(.thread(id, inNoticeSheet: inNoticeSheet))
     }
 
     public mutating func threadDisappeared(_ id: String, inNoticeSheet: Bool) {
-        if inNoticeSheet { Self.drop(id, from: &sheetThreads) } else { Self.drop(id, from: &listThreads) }
+        disappeared(.thread(id, inNoticeSheet: inNoticeSheet))
     }
 
-    public mutating func recentsAppeared() { recents += 1 }
+    /// The call log's list (the development `RecentsList`).
+    public mutating func recentsAppeared() { appeared(.missedCalls(.callLog)) }
 
-    public mutating func recentsDisappeared() { recents = max(0, recents - 1) }
+    public mutating func recentsDisappeared() { disappeared(.missedCalls(.callLog)) }
 
-    private static func drop(_ id: String, from counts: inout [String: Int]) {
-        guard let n = counts[id] else { return }
-        counts[id] = n > 1 ? n - 1 : nil
+    private static func drop<K: Hashable>(_ key: K, from counts: inout [K: Int]) {
+        guard let n = counts[key] else { return }
+        counts[key] = n > 1 ? n - 1 : nil
     }
 
     /// The threads not covered, with [covering] sheets or dialogs open (the notice's sheet among them while it shows a
@@ -675,8 +716,14 @@ public struct ShownScreens: Equatable, Sendable {
         return covering == 0 ? Set(listThreads.keys) : []
     }
 
-    /// The Recents list is on display and nothing covers it.
+    /// The missed-calls lists on display that nothing covers.
+    public func visibleMissedLists(covering: Int) -> Set<MissedCallsList> {
+        guard covering == 0, sheetThreads.isEmpty else { return [] }
+        return Set(lists.keys)
+    }
+
+    /// The call log's list (the development Recents) is on display and nothing covers it.
     public func recentsVisible(covering: Int) -> Bool {
-        recents > 0 && covering == 0 && sheetThreads.isEmpty
+        visibleMissedLists(covering: covering).contains(.callLog)
     }
 }

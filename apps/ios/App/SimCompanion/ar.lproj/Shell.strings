@@ -369,6 +369,11 @@
    as this word, never its digits (R2) */
 "recents.note" = "تُجرى المكالمات عبر شريحة SIM في هاتف Android، وهي قيد الاختبار. في الوقت الحالي، تتحدث عبر هاتف Android.";
 "spoken.code" = "رمز لمرة واحدة";
+/* Owner decision D38 item 3: Recents while the Android phone shares no call history, with the missed calls it
+   reported in a list of their own; the earlier line counts those this iPhone no longer holds */
+"recents.missed_only.title" = "سجل المكالمات الكامل غير متاح";
+"recents.missed_only.detail" = "لا يشارك هاتف Android سجل مكالماته. تظهر هنا فقط المكالمات الفائتة التي أبلغ بها جهاز iPhone هذا.";
+"recents.missed_only.earlier.detail" = "لم يعد جهاز iPhone هذا يعرف من اتصل ومتى.";
 
 /* U10 Settings pages (Android phone, SIM cards, Copied data, General, Help with the connection check, About and the
    licences) and the guided tour entry points. "Copies" are what this iPhone holds in memory; deleting them is refused

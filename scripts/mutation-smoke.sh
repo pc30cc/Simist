@@ -2047,8 +2047,8 @@ MUTATIONS=(
   "NB5|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return m.id <= through|return true|swift_suite"
   "NB6|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if isUnread(m) { unread.insert(m.id) } else if counted.contains(m.id) { read.insert(m.id) }|if isUnread(m) { unread.insert(m.id) }|swift_suite"
   "NB7|apps/ios/Sources/SimCompanionPhone/ReadState.swift|m.box == .inbox && !m.read && !isReadHere(m)|m.box == .inbox && !isReadHere(m)|swift_suite"
-  "NB8|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = missedListOpened ? missedCallsSeen() : []|let seen: [Data] = []|swift_suite"
-  "NB9|apps/ios/Sources/SimCompanionPhone/ReadState.swift|marks.unseenCalls.removeAll { listedCalls.contains(\$0) }||swift_suite"
+  "NB8|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = missedLists.isEmpty ? [] : missedCallsSeen(in: missedLists)|let seen: [Data] = []|swift_suite"
+  "NB9|apps/ios/Sources/SimCompanionPhone/ReadState.swift|marks.unseenCalls.removeAll { seen.contains(\$0) }||swift_suite"
   "NB10|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, !m.read, readHere.insert(m.id).inserted { changed = true }||swift_suite"
   # NF-3: Unpair that keeps the marks or counts the next pairing at once; a badge set before the texts can be
   # counted or set again unchanged; texts countable before the session is known.
@@ -2093,11 +2093,10 @@ MUTATIONS=(
   # not written yet taken as read, the call log's change ignored, nothing seen without a call log, a call of an
   # earlier session waiting for a change its session lost).
   "NB39|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(requestedCalls)||swift_suite"
-  "NB40|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = marks.unseenCalls.filter { listedCalls.contains(\$0) }|let seen = marks.unseenCalls|swift_suite"
+  "NB40|apps/ios/Sources/SimCompanionPhone/ReadState.swift|(listed && listedCalls.contains(\$0))|listed|swift_suite"
   "NB41|apps/ios/Sources/SimCompanionPhone/ReadState.swift|requestedCalls.formUnion(marks.unseenCalls.filter { !unwritten.contains(\$0) })|requestedCalls.formUnion(marks.unseenCalls)|swift_suite"
   "NB42|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // the rows are written||swift_suite"
   "NB43|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten.insert(ref)||swift_suite"
-  "NB44|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(marks.unseenCalls)||swift_suite"
   "NB56|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // noted in an earlier session||swift_suite"
   # NF-3 review round 1: a badge not shown never set again. Round 2 retargets NB46 and NB47 (the code they mutated is
   # gone): the marks of conversations read early raised over a text not shown (the fold's order), a text whose event
@@ -2110,7 +2109,7 @@ MUTATIONS=(
   # a notice's sheet, the notice's sheet over Recents).
   "NB48|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering == 0 ? Set(listThreads.keys) : []|return Set(listThreads.keys)|swift_suite"
   "NB49|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering <= 1 ? Set(sheetThreads.keys) : []|return Set(sheetThreads.keys)|swift_suite"
-  "NB50|apps/ios/Sources/SimCompanionPhone/ReadState.swift|recents > 0 && covering == 0 && sheetThreads.isEmpty|recents > 0|swift_suite"
+  "NB50|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard covering == 0, sheetThreads.isEmpty else { return [] }|guard sheetThreads.isEmpty else { return [] }|swift_suite"
   # NF-3 review round 1: texts counted from while the SMS sync has pages left (the cap, a refusal).
   "NB51|apps/ios/Sources/SimCompanionPhone/ReadState.swift|smsSyncPending: client.needsSync.contains(.sms))|smsSyncPending: false)|swift_suite"
   # NF-3 review round 1: at the bound the conversation just read evicted, one read again not counted as read last, the
@@ -2137,14 +2136,49 @@ MUTATIONS=(
   "NB66|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let reordered = all.order != stored.order|let reordered = false|swift_suite"
   "NB67|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count|s.calls.count|swift_suite"
   # NF-3 re-review of round 2: a later SMS that reuses a deleted row's id, notified as new, not flagged (read by the
-  # old mark); the fold of conversations read early never run again once stopped below a text not shown; with no call
-  # log served, a missed call that comes in while the list stays shown seen, a list shown again not counted as
-  # appearing, the status's lack of a call log kept after it changed.
+  # old mark); the fold of conversations read early never run again once stopped below a text not shown.
   "NB68|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|} else if notified { readState.arrived(ev.message) }|}|swift_suite"
   "NB69|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !pending { readEarly.remove(t) }|readEarly.remove(t)|swift_suite"
-  "NB70|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let appeared = missedListOpened && !missedListShown|let appeared = missedListOpened|swift_suite"
-  "NB71|apps/ios/Sources/SimCompanionPhone/ReadState.swift|missedListShown = false // shown again: it appears||swift_suite"
-  "NB72|apps/ios/Sources/SimCompanionPhone/ReadState.swift|noCallLogNow = false // the status is given again before each refresh||swift_suite"
+  # Owner decision D38 item 3 retires NB44 and NB70-NB72 (their code is gone: with no call log served the call log's
+  # list no longer sees the calls noted when it appears; the shell's list of their own sees every call it shows) and
+  # retargets NB8, NB9, NB40 and NB50 (ReadState.missedCallsSeen(in:), ShownScreens.visibleMissedLists).
+  # NF-3 in the shell and D38 item 3 (WS-NF3 section 11): the list of their own that sees nothing, its earlier line
+  # that counts none or the held calls twice, each list not counted apart or never released, a notice's sheet that
+  # does not cover the lists, the development Recents (the call log's list) that sees every call with no call log.
+  "NS1|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let everyOne = lists.contains(.missedCalls)|let everyOne = false|swift_suite"
+  "NS2|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return readState.unseenCallRefs.filter { !held.contains(\$0) }.count|return 0|swift_suite"
+  "NS3|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return readState.unseenCallRefs.filter { !held.contains(\$0) }.count|return readState.unseenCallRefs.count|swift_suite"
+  "NS4|apps/ios/Sources/SimCompanionPhone/ReadState.swift|lists[list, default: 0] += 1|lists[.callLog, default: 0] += 1|swift_suite"
+  "NS5|apps/ios/Sources/SimCompanionPhone/ReadState.swift|Self.drop(list, from: &lists)||swift_suite"
+  "NS6|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard covering == 0, sheetThreads.isEmpty else { return [] }|guard covering == 0 else { return [] }|swift_suite"
+  "NS7|apps/ios/Sources/SimCompanionPhone/ReadState.swift|refresh(messages, visible: visible, missedLists: missedListOpened ? [.callLog] : [])|refresh(messages, visible: visible, missedLists: missedListOpened ? [.missedCalls] : [])|swift_suite"
+  "NS8|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|refreshReadState(visible: visible, missedLists: missedListOpened ? [.callLog] : [])|refreshReadState(visible: visible, missedLists: missedListOpened ? [.missedCalls] : [])|swift_suite"
+  # NF-3 in the shell (ShellReadScreens): a view's appearance told twice, a view gone that stays counted, a change told
+  # for a view not on display, a second sheet that hides again, the last sheet but one that shows again, a view told
+  # while a sheet covers it, a sheet that hides nothing or never shows again, the shell's thread not the messages
+  # list's conversation; the sample phone that reads its own texts.
+  "NS9|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard old != screen else { return } // appeared again without disappearing: told once||swift_suite"
+  "NS10|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|if let i = screens.firstIndex(where: { \$0.token == token }) {|if let i = screens.firstIndex(where: { _ in false }) {|swift_suite"
+  "NS11|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|let old = screens.remove(at: i).screen|let old = screens[i].screen|swift_suite"
+  "NS12|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard screens.contains(where: { \$0.token == token }) else { return } // not on display: told when it appears||swift_suite"
+  "NS13|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard covers.count == 1 else { return } // already covered||swift_suite"
+  "NS14|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard covers.isEmpty else { return } // another one still covers them||swift_suite"
+  "NS15|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|if !covered { sink.readScreen(screen, shown: true) }|sink.readScreen(screen, shown: true)|swift_suite"
+  "NS16|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: false) }||swift_suite"
+  "NS17|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: true) }||swift_suite"
+  "NS18|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|.thread(PhoneFormat.matchKey(address), inNoticeSheet: false)|.thread(address, inNoticeSheet: false)|swift_suite"
+  "NS19|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|readReports.append(ShellReadReport(screen: screen, shown: shown))|readReports.append(ShellReadReport(screen: screen, shown: shown)); store.readState.textsSettled(); if case .thread(let id, _) = screen { _ = store.refreshReadState(visible: [id], missedLists: []) }|swift_suite"
+  # D38 item 3 (RecentsMode, RecentsPresenter.missedList): the list of their own shown with the call log served or
+  # before any status, the view telling the call log's list for it, the rows' order on a tie, the earlier line shown
+  # while searching or never, no reason when no call events are served either, an empty state over the earlier line.
+  "NS20|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|!served.contains(.callLogSync) else { return .callLog }|served.isEmpty else { return .callLog }|swift_suite"
+  "NS21|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|guard case .live(_, let served?) = features, !served.contains(.callLogSync)|guard case .live(_, let served) = features, !(served ?? []).contains(.callLogSync)|swift_suite"
+  "NS22|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|public var screen: ReadScreen { .missedCalls(self == .missedCalls ? .missedCalls : .callLog) }|public var screen: ReadScreen { .missedCalls(.callLog) }|swift_suite"
+  "NS23|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|a.element.startedMs > b.element.startedMs : a.offset > b.offset|a.element.startedMs > b.element.startedMs : a.offset < b.offset|swift_suite"
+  "NS24|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|let line = query.isEmpty ? max(0, earlier) : 0|let line = max(0, earlier)|swift_suite"
+  "NS25|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|missedList(store.missedCalls, earlier: store.unseenMissedCallsNotHeld, context: context)|missedList(store.missedCalls, earlier: 0, context: context)|swift_suite"
+  "NS26|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|} else if case .live(_, let served?) = context.features, !served.contains(.callEvents) {|} else if false {|swift_suite"
+  "NS27|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if rows.isEmpty && line == 0 {|if rows.isEmpty {|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

@@ -27,6 +27,10 @@
 // process (`tourSeen`, memory only: the shell stores nothing, review SEC-R2-2). Where each step's anchor is on screen is
 // in `tourFrames`.
 //
+// NF-3 (owner decision D38): the shell's thread and Recents views tell what they show, and its sheets that they cover
+// them (`readScreens`, `ShellReadScreens`), to the source: the live phone's read state follows them as it follows the
+// development views; the sample phone notes them and changes nothing.
+//
 // The sample phone (U11): its source is built in its own code (`DemoSourceAdapter`, Shell/Demo/), which names no live
 // path. Its in-app sample call preview (`sampleCall`, from Settings) shows the made-up caller under the sample
 // banner; it is refused while a live call is shown, and its buttons only say that no call was made. A live call that
@@ -65,6 +69,8 @@ final class ShellModel {
     let phone: PhoneCenter?
     /// The live pairing; nil for the sample phone and in a release build.
     let pairing: (any ShellPairing)?
+    /// NF-3: the thread and Recents views on display and the sheets over them, told to the source.
+    let readScreens: ShellReadScreens
 
     /// The live shell's setup; nil for the sample phone (and in a release build).
     private(set) var setup: SetupFlow?
@@ -108,6 +114,7 @@ final class ShellModel {
         self.source = source
         self.phone = phone
         self.pairing = pairing
+        self.readScreens = ShellReadScreens(sink: source)
         // A stored pairing skips setup.
         self.setup = pairing.map { SetupFlow(pairing: $0.pairingState) }
         self.readStatus = readStatus

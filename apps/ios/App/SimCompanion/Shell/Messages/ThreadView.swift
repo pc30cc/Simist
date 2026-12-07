@@ -9,6 +9,8 @@
 // - The call button is there only while placing calls is offered and the sender is a number; a number inside a text
 //   is callable while placing calls is offered, whoever sent it. A call goes through `ShellModel.call`.
 // - "Forward" opens a new message with the text; "Copy", "Copy code" and "Copy link" copy to this iPhone only.
+// - NF-3 (owner decision D38): while it is on display its conversation is read, as the development thread's is (the same
+//   conversation and count, `ShellReadScreens.thread`); the forward sheet covers it.
 
 import SimCompanionPhone
 import SimCompanionShell
@@ -85,7 +87,9 @@ struct ShellThreadView: View {
         }
         .sheet(item: $forward) { draft in
             ShellComposeSheet(model: model, text: draft.text)
+                .shellReadCover(model.readScreens)
         }
+        .shellReadScreen(ShellReadScreens.thread(address), in: model.readScreens)
     }
 
     private func scrollToNewest(_ entries: [ThreadEntry], _ proxy: ScrollViewProxy) {

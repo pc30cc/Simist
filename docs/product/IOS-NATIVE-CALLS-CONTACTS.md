@@ -23,7 +23,7 @@ sounds were copied; Apple's apps were followed for layout and behaviour only.
 
 | Screen | As on the iPhone | System pieces |
 |---|---|---|
-| Calls (Recents) | Large title; All / Missed as a segmented control in the navigation bar; search under the title; a plain list. A row: a small symbol before an outgoing call only, the name or number (missed and declined calls in the system red), under it the kind's word ("Missed call", "Outgoing call", …) and the SIM when there are two, at the trailing edge the time and an info button. A tap calls back; the info button opens the details. | `List` (`.plain`), `NavigationStack` large title, `ToolbarItem(.principal)` with `Picker(.segmented)`, `.searchable`, `.refreshable`, `info.circle`, `.contextMenu` |
+| Calls (Recents) | Large title; All / Missed as a segmented control in the navigation bar (not drawn without a call log, §5); search under the title; a plain list. A row: a small symbol before an outgoing call only, the name or number (missed and declined calls in the system red), under it the kind's word ("Missed call", "Outgoing call", …) and the SIM when there are two, at the trailing edge the time and an info button. A tap calls back; the info button opens the details. | `List` (`.plain`), `NavigationStack` large title, `ToolbarItem(.principal)` with `Picker(.segmented)`, `.searchable`, `.refreshable`, `info.circle`, `.contextMenu` |
 | Time column | Today's time, "Yesterday", the weekday within the last week, else the short date. | `ListTimeStyle` decides on `Calendar.current`; `Date.formatted` writes it in the iPhone's locale |
 | Keypad | The number large at the top (left to right, grouped), round grey keys with their digit and the letters under it in a 3×4 grid, the green call button under the 0, Delete to its trailing side once something is typed. | `Grid`, system grey (`systemGray5`), `systemGreen`, `phone.fill`, `delete.backward`, `PasteButton`, `.sensoryFeedback(.selection)` |
 | Contacts | Large title, search, a plain list of names under the system's section headers, the letters as a section index on iOS 26. | `List` (`.plain`), `Section` headers, `.sectionIndexLabel` / `.listSectionIndexVisibility` inside `#available(iOS 26)` |
@@ -93,10 +93,38 @@ button has its VoiceOver label.
 - **"Add number" under a typed number, redial on an empty call button.** Neither has a path in the shell yet.
 - **Liquid Glass on content.** Glass stays on the system bars and the floating keypad button, only on iOS 26.
 
-## 5. Open risks
+## 5. Recents without the call log, and what counts as seen (D38, branch `claude/nf3-shell`)
+Owner decision D38 item 3: when the Android phone does not share its call history, a separate list of missed calls is
+shown («فهرست جدا نشان داده شود (پیشنهادی)»).
+- **When.** The Android phone's last status does not list `CALL_LOG_SYNC` (its call-log permission is not granted;
+  linked or not, the last status counts). Before any status, with the call log served and on the sample phone, Recents
+  is as in §2. `RecentsMode.of` decides it.
+- **What it shows.** Instead of the call log's rows: a header, "Full call history isn't available", saying that the
+  Android phone does not share its call history and that only the missed calls it reported to this iPhone are listed,
+  with "Allow it in 2Tell on that phone." under it; then the missed calls this iPhone learned from call events
+  (`missed_call`, the store's `missedCalls`, newest first), each drawn as Recents' missed row (red name or number, the
+  word "Missed call", the time, the info button; a tap calls back while calling back is offered). The store keeps those
+  calls in memory only, so missed calls not seen that an earlier process noted are one line under the rows: "N earlier
+  missed calls", "This iPhone no longer holds who called or when." There is nothing to filter: the All / Missed control
+  is not drawn; search matches the rows (the line is hidden while searching). Empty: "No missed calls", or, when the
+  Android phone shares no call events either, "Not shared by your Android phone" with the reason the call controls give. Not linked now: the
+  reason above the list, the calls held stay. `RecentsPresenter.missedList` decides every row, line and state.
+- **Seen (NF-3).** A missed call counts as seen once the list that shows it is on screen with the app in front and
+  nothing over it: the call log's Recents sees the calls whose row its sync brought; the list of their own sees every
+  missed call not seen, the earlier line included, also one that comes in while it is on screen (no notice then, as a
+  text in an open thread). A Recents that shows the other mode sees nothing it does not show. Both lists, and the
+  shell's threads, are counted by the same `ShownScreens` as the development views (`ShellReadScreens`, through
+  `LiveShellSource` to `PhoneCenter`); the shell's keypad, composer, pair, link details and tour cover them. The sample
+  phone notes what its screens show and changes nothing. The rule and its tests: `docs/workstreams/WS-NF3.md` §14.
+- **Strings.** Four new Shell keys (`recents.missed_only.title`, `.detail`, `.earlier` (plural), `.earlier.detail`) in
+  all seven languages; Persian for the owner's review, the others drafts (`docs/l10n/REVIEW.md`).
+
+## 6. Open risks
 - None of this has run on a phone: the screens compile in CI's macOS job only, and no screenshots were taken (owner:
   «عکس گرفته نشه»). How the segmented control fits the navigation bar at the largest text sizes, and how the round
   buttons and menus feel, are unchecked.
+- The list of missed calls without a call log (§5) has not been seen on a phone either; whether its header reads well
+  above the rows at the largest text sizes is unchecked. A search that hides a row does not keep that call unseen.
 - A tap on a recent call now calls back (it opened the details before, U9). That is the iPhone's behaviour; it also
   means an accidental tap places a call while calling back is offered.
 - The translations of the changed texts (the product name) are machine drafts like the rest (`docs/l10n/REVIEW.md`).
