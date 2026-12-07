@@ -2,7 +2,8 @@
 // `missed_call` bodies received over the authenticated link, plus the messages sent from this iPhone that the
 // gateway has not listed yet. In memory only (PRIVACY: lost when the app ends; never logged; cleared on unpair), except
 // the SMS notice mark (`SmsNoticeMark`: gateway ids and times, no content), which outlives the process so that a message
-// recovered after a relaunch is still notified.
+// recovered after a relaunch is still notified, and NF-3's read marks (`ReadState`, `ReadMarks`: gateway ids only), so
+// that a text read on this iPhone stays read and a missed call not seen stays counted after a relaunch.
 
 import Foundation
 import SimCompanionCommands
@@ -122,6 +123,7 @@ public struct Conversation: Equatable, Sendable, Identifiable {
     public let address: String
     public let lastTimestampMs: UInt64
     public let preview: String
+    /// Received texts unread on the Android phone and not read on this iPhone (NF-3: `ReadState.isUnread`).
     public let unread: Int
 }
 
@@ -186,6 +188,8 @@ public final class ConversationStore {
     public static let maxOlderUnanswered = 4
 
     private let noticeMarks: SmsNoticeMarkStore
+    /// NF-3: what was read and seen on this iPhone, and the badge's counts (`badgeCounts`, `refreshReadState`).
+    public let readState: ReadState
     private let nowMs: () -> UInt64
     /// The mark as this process knows it (nil: not read yet; read at first use, after the first unlock).
     private var loadedMark: SmsNoticeMark?
@@ -218,11 +222,14 @@ public final class ConversationStore {
     /// dropped by `clear()`): ids and times, memory only.
     private var backlog: [UInt64: UInt64] = [:]
 
-    /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`). [nowMs]: this
-    /// iPhone's wall clock (ms since 1970): the time floor set by a first full sync and the gap fetch's time-out.
+    /// [noticeMarks]: where the SMS notice mark is kept across launches (the app: `SmsNoticeMarkFile`). [readMarks]:
+    /// where NF-3's read marks are kept (the app: `ReadMarksFile`). [nowMs]: this iPhone's wall clock (ms since 1970):
+    /// the time floor set by a first full sync and the gap fetch's time-out.
     public init(noticeMarks: SmsNoticeMarkStore = MemorySmsNoticeMarkStore(),
+                readMarks: ReadMarksStore = MemoryReadMarksStore(),
                 nowMs: @escaping () -> UInt64 = { UInt64(max(0, Date().timeIntervalSince1970 * 1000)) }) {
         self.noticeMarks = noticeMarks
+        readState = ReadState(store: readMarks)
         self.nowMs = nowMs
     }
 
@@ -312,6 +319,7 @@ public final class ConversationStore {
             if noticedCalls.count > Self.maxRemembered { noticedCalls.removeFirst() }
             missedCalls.append(m)
             if missedCalls.count > 50 { missedCalls.removeFirst() }
+            readState.noteMissedCall(m.callRef) // NF-3: counted until the missed-calls list is opened
             return [.missedCall(ref: m.callRef, number: m.presentation == .allowed ? m.number : "")]
         case .error(let r)?:
             // The gap fetch refused (e.g. permission revoked): it is over for this session; post what it found. The row at
@@ -1050,6 +1058,7 @@ public final class ConversationStore {
     // MARK: Views
 
     public var conversations: [Conversation] {
+        readState.prepare()
         var groups: [String: [ThreadItem]] = [:]
         for m in messages.values { groups[PhoneFormat.matchKey(m.address), default: []].append(.listed(m)) }
         for o in outgoing { groups[PhoneFormat.matchKey(o.address), default: []].append(.outgoing(o)) }
@@ -1061,7 +1070,7 @@ public final class ConversationStore {
             case .listed(let m): address = m.address
             case .outgoing(let o): address = o.address
             }
-            let unread = items.filter { if case .listed(let m) = $0 { return m.box == .inbox && !m.read } else { return false } }.count
+            let unread = items.filter { if case .listed(let m) = $0 { return readState.isUnread(m) } else { return false } }.count
             return Conversation(id: key, address: address, lastTimestampMs: last.timestampMs,
                                 preview: MessageText.preview(last.body), unread: unread)
         }.sorted { $0.lastTimestampMs != $1.lastTimestampMs ? $0.lastTimestampMs > $1.lastTimestampMs : $0.id < $1.id }
@@ -1080,6 +1089,25 @@ public final class ConversationStore {
 
     /// The call log, newest first.
     public var recents: [SCv1_CallLogEntry] { callLog.values.sorted(by: Self.olderEntry).reversed() }
+
+    // MARK: NF-3: read state and the badge
+
+    /// The badge's counts now (`ReadState.counts`): received texts held and unread on both phones, missed calls not seen
+    /// here. Also what the UI shell's tab badges can show (D17: Messages, Phone).
+    public var badgeCounts: BadgeCounts { readState.counts(messages.values) }
+
+    /// The read state follows the screens ([visible]: conversations whose thread is on screen with the app in front;
+    /// [missedListVisible]: the missed-calls list is) and the store's texts (`ReadState.refresh`).
+    public func refreshReadState(visible: Set<String>, missedListVisible: Bool) -> ReadState.Refresh {
+        readState.refresh(messages.values, visible: visible, missedListVisible: missedListVisible)
+    }
+
+    /// The held received text [id] is read (on the Android phone, or here); false when it is not held.
+    public func receivedRead(_ id: UInt64) -> Bool {
+        guard let m = messages[id], m.box == .inbox else { return false }
+        readState.prepare()
+        return !readState.isUnread(m)
+    }
 
     // MARK: Contacts
 
@@ -1121,7 +1149,8 @@ public final class ConversationStore {
         }
     }
 
-    /// Unpair, a new pairing, or "delete local data": everything goes, the stored SMS notice mark too.
+    /// Unpair, a new pairing, or "delete local data": everything goes, the stored SMS notice mark and NF-3's read marks
+    /// too (the app sets the badge to 0).
     public func clear() {
         contacts.removeAll()
         names.removeAll()
@@ -1132,6 +1161,7 @@ public final class ConversationStore {
         missedCalls.removeAll()
         noticedCalls.removeAll()
         forgetMark() // the stored SMS notice mark goes with the pairing
+        readState.clear() // NF-3: the read marks and the unseen missed calls too
         older = OlderFetch(session: older.session, requests: older.requests) // and all "Load older" knew of its ids
         seenSms = false // what was seen was the earlier phone's (`PhoneCenter.clear()` renews its `SyncWindow` too)
         smsCursorPaged = false
