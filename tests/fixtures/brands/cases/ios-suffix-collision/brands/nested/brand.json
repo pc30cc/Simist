@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "nested",
+  "default": false,
+  "store_eligible": false,
+  "name": "Nestwold",
+  "android": {
+    "application_id": "test.example.nested.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.lumen.companion.dev"
+  },
+  "link": {
+    "family_id": "nested",
+    "qr_prefix": "FXPB-NESTED:",
+    "ble": {
+      "service_uuid": "ea5dda10-c388-45c5-ae42-0a7ca9d78fc9",
+      "characteristic_companion_to_gateway_uuid": "ea5dda11-c388-45c5-ae42-0a7ca9d78fc9",
+      "characteristic_gateway_to_companion_uuid": "ea5dda12-c388-45c5-ae42-0a7ca9d78fc9",
+      "characteristic_discovery_info_uuid": "ea5dda13-c388-45c5-ae42-0a7ca9d78fc9"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

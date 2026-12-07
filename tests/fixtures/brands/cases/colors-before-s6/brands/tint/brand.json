@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "tint",
+  "default": false,
+  "store_eligible": false,
+  "name": "Tintwhistle",
+  "android": {
+    "application_id": "test.example.tint.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.tint.companion"
+  },
+  "link": {
+    "family_id": "tint",
+    "qr_prefix": "FXPB-TINT:",
+    "ble": {
+      "service_uuid": "8bc0b410-a253-44e2-bec5-a7d1813346df",
+      "characteristic_companion_to_gateway_uuid": "8bc0b411-a253-44e2-bec5-a7d1813346df",
+      "characteristic_gateway_to_companion_uuid": "8bc0b412-a253-44e2-bec5-a7d1813346df",
+      "characteristic_discovery_info_uuid": "8bc0b413-a253-44e2-bec5-a7d1813346df"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

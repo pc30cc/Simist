@@ -1,0 +1,12 @@
+# synthetic fixture for scripts/brand/validate.py --self-test (fictional values; not the app's file)
+# PRODUCT_BUNDLE_IDENTIFIER: a comment line never counts
+name: SimCompanion
+options:
+  bundleIdPrefix: com.example.fixture
+targets:
+  SimCompanion:
+    type: application
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.fixture.app.dev
+        INFOPLIST_KEY_CFBundleDisplayName: "Fixture Default"

@@ -1,0 +1,7 @@
+{
+  "about": "a name that contains another brand's (case-folded)",
+  "exit": 1,
+  "codes": [
+    "name_overlap"
+  ]
+}

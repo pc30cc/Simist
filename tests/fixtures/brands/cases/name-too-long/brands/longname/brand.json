@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "longname",
+  "default": false,
+  "store_eligible": false,
+  "name": "Longname Fixture Brand Overflow",
+  "android": {
+    "application_id": "test.example.longname.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.longname.companion"
+  },
+  "link": {
+    "family_id": "longname",
+    "qr_prefix": "FXPB-LONGNAME:",
+    "ble": {
+      "service_uuid": "a708af10-a155-4f02-9b59-d3ee63506cba",
+      "characteristic_companion_to_gateway_uuid": "a708af11-a155-4f02-9b59-d3ee63506cba",
+      "characteristic_gateway_to_companion_uuid": "a708af12-a155-4f02-9b59-d3ee63506cba",
+      "characteristic_discovery_info_uuid": "a708af13-a155-4f02-9b59-d3ee63506cba"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

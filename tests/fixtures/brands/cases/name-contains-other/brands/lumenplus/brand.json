@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "lumenplus",
+  "default": false,
+  "store_eligible": false,
+  "name": "LUMENVALE Plus",
+  "android": {
+    "application_id": "test.example.lumenplus.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.lumenplus.companion"
+  },
+  "link": {
+    "family_id": "lumenplus",
+    "qr_prefix": "FXPB-LUMENPLUS:",
+    "ble": {
+      "service_uuid": "8a6eb710-967a-4adc-9c14-ff361b4af8d2",
+      "characteristic_companion_to_gateway_uuid": "8a6eb711-967a-4adc-9c14-ff361b4af8d2",
+      "characteristic_gateway_to_companion_uuid": "8a6eb712-967a-4adc-9c14-ff361b4af8d2",
+      "characteristic_discovery_info_uuid": "8a6eb713-967a-4adc-9c14-ff361b4af8d2"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "about": "a file outside the brand layout (brand.json, icons/..., store/<lang>.json)",
+  "exit": 1,
+  "codes": [
+    "layout"
+  ]
+}

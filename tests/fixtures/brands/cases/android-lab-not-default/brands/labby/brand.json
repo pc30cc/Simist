@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "labby",
+  "default": false,
+  "store_eligible": false,
+  "name": "Labbington",
+  "android": {
+    "application_id": "test.example.labby.gateway",
+    "lab": true
+  },
+  "ios": {
+    "bundle_id": "test.example.labby.companion"
+  },
+  "link": {
+    "family_id": "labby",
+    "qr_prefix": "FXPB-LABBY:",
+    "ble": {
+      "service_uuid": "b3956510-a495-4954-ad82-345ee36a8bfb",
+      "characteristic_companion_to_gateway_uuid": "b3956511-a495-4954-ad82-345ee36a8bfb",
+      "characteristic_gateway_to_companion_uuid": "b3956512-a495-4954-ad82-345ee36a8bfb",
+      "characteristic_discovery_info_uuid": "b3956513-a495-4954-ad82-345ee36a8bfb"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

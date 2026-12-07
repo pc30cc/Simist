@@ -1,0 +1,37 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "extra",
+  "default": false,
+  "store_eligible": false,
+  "name": "Extrahaven",
+  "android": {
+    "application_id": "test.example.extra.gateway",
+    "lab": false,
+    "version_code": 2
+  },
+  "ios": {
+    "bundle_id": "test.example.extra.companion"
+  },
+  "link": {
+    "family_id": "extra",
+    "qr_prefix": "FXPB-EXTRA:",
+    "ble": {
+      "service_uuid": "3e3bd110-14e7-443c-92ed-e629a0b1cc66",
+      "characteristic_companion_to_gateway_uuid": "3e3bd111-14e7-443c-92ed-e629a0b1cc66",
+      "characteristic_gateway_to_companion_uuid": "3e3bd112-14e7-443c-92ed-e629a0b1cc66",
+      "characteristic_discovery_info_uuid": "3e3bd113-14e7-443c-92ed-e629a0b1cc66"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

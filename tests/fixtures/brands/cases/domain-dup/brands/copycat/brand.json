@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "copycat",
+  "default": false,
+  "store_eligible": false,
+  "name": "Copycove",
+  "android": {
+    "application_id": "test.example.copycat.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.copycat.companion"
+  },
+  "link": {
+    "family_id": "copycat",
+    "qr_prefix": "FXPB-COPYCAT:",
+    "ble": {
+      "service_uuid": "242efe10-fca4-4fde-91a6-62c26bab41aa",
+      "characteristic_companion_to_gateway_uuid": "242efe11-fca4-4fde-91a6-62c26bab41aa",
+      "characteristic_gateway_to_companion_uuid": "242efe12-fca4-4fde-91a6-62c26bab41aa",
+      "characteristic_discovery_info_uuid": "242efe13-fca4-4fde-91a6-62c26bab41aa"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "tidewell.example.test",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

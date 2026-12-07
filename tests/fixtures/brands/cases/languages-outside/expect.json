@@ -1,0 +1,7 @@
+{
+  "about": "store languages outside D34 (ar-EG is not the repository's code; ur and zh-Hans were removed)",
+  "exit": 1,
+  "codes": [
+    "languages"
+  ]
+}

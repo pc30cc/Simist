@@ -1,0 +1,7 @@
+{
+  "about": "colour overrides arrive with S6 (tokens.json after the UI merge)",
+  "exit": 1,
+  "codes": [
+    "colors"
+  ]
+}

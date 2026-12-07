@@ -1,0 +1,8 @@
+{
+  "about": "a team id in brand.json (signing stays the owner's)",
+  "exit": 1,
+  "codes": [
+    "secret",
+    "schema"
+  ]
+}

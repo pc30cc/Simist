@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "mirrors",
+  "default": false,
+  "store_eligible": false,
+  "name": "Mirrorgate",
+  "android": {
+    "application_id": "test.example.mirror.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.mirror.companion"
+  },
+  "link": {
+    "family_id": "mirror",
+    "qr_prefix": "FXPB-MIRROR:",
+    "ble": {
+      "service_uuid": "4165ed10-49fa-43ad-a0ea-a8f9f1d599cd",
+      "characteristic_companion_to_gateway_uuid": "4165ed11-49fa-43ad-a0ea-a8f9f1d599cd",
+      "characteristic_gateway_to_companion_uuid": "4165ed12-49fa-43ad-a0ea-a8f9f1d599cd",
+      "characteristic_discovery_info_uuid": "4165ed13-49fa-43ad-a0ea-a8f9f1d599cd"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

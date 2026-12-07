@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "newcomer",
+  "default": false,
+  "store_eligible": true,
+  "name": "Newcomerby",
+  "android": {
+    "application_id": "test.example.newcomer.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.newcomer.companion"
+  },
+  "link": {
+    "family_id": "newcomer",
+    "qr_prefix": "FXPB-NEWCOMER:",
+    "ble": {
+      "service_uuid": "42ef7610-91b5-4750-8fae-60b00214ee36",
+      "characteristic_companion_to_gateway_uuid": "42ef7611-91b5-4750-8fae-60b00214ee36",
+      "characteristic_gateway_to_companion_uuid": "42ef7612-91b5-4750-8fae-60b00214ee36",
+      "characteristic_discovery_info_uuid": "42ef7613-91b5-4750-8fae-60b00214ee36"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

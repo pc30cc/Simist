@@ -1,0 +1,39 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "beacon",
+  "default": false,
+  "store_eligible": true,
+  "name": "Beaconsfold",
+  "android": {
+    "application_id": "test.example.beacon.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.beacon.companion"
+  },
+  "link": {
+    "family_id": "beacon",
+    "qr_prefix": "FXPB-BEACON:",
+    "ble": {
+      "service_uuid": "5c168610-7b3a-4954-b88b-a60e0c9f1ae9",
+      "characteristic_companion_to_gateway_uuid": "5c168611-7b3a-4954-b88b-a60e0c9f1ae9",
+      "characteristic_gateway_to_companion_uuid": "5c168612-7b3a-4954-b88b-a60e0c9f1ae9",
+      "characteristic_discovery_info_uuid": "5c168613-7b3a-4954-b88b-a60e0c9f1ae9"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "beacon.example.test",
+    "privacy_url": "https://beacon.example.test/privacy",
+    "support_url": ""
+  },
+  "store": {
+    "languages": [
+      "en",
+      "tr"
+    ]
+  }
+}

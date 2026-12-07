@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "vone",
+  "default": false,
+  "store_eligible": false,
+  "name": "Voneshire",
+  "android": {
+    "application_id": "test.example.vone.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.vone.companion"
+  },
+  "link": {
+    "family_id": "vone",
+    "qr_prefix": "FXPB-VONE:",
+    "ble": {
+      "service_uuid": "22266310-7fd7-16db-92cd-3de1d33951c9",
+      "characteristic_companion_to_gateway_uuid": "22266311-7fd7-16db-92cd-3de1d33951c9",
+      "characteristic_gateway_to_companion_uuid": "22266312-7fd7-16db-92cd-3de1d33951c9",
+      "characteristic_discovery_info_uuid": "22266313-7fd7-16db-92cd-3de1d33951c9"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

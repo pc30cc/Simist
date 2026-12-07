@@ -1,0 +1,8 @@
+{
+  "about": "a store-eligible brand without a support URL and without its Turkish store text",
+  "exit": 4,
+  "codes": [
+    "needs_support_url",
+    "needs_store_text"
+  ]
+}

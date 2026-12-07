@@ -1,0 +1,7 @@
+{
+  "about": "an account address over plain HTTP",
+  "exit": 1,
+  "codes": [
+    "account_url"
+  ]
+}

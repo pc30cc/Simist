@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "rogue",
+  "default": false,
+  "store_eligible": false,
+  "name": "Roguestead",
+  "android": {
+    "application_id": "com.example.rogue.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.rogue.companion"
+  },
+  "link": {
+    "family_id": "rogue",
+    "qr_prefix": "FXPB-ROGUE:",
+    "ble": {
+      "service_uuid": "02742310-7984-4d81-905b-94c6652804e1",
+      "characteristic_companion_to_gateway_uuid": "02742311-7984-4d81-905b-94c6652804e1",
+      "characteristic_gateway_to_companion_uuid": "02742312-7984-4d81-905b-94c6652804e1",
+      "characteristic_discovery_info_uuid": "02742313-7984-4d81-905b-94c6652804e1"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

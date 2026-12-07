@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "scheme",
+  "default": false,
+  "store_eligible": false,
+  "name": "Schemewick",
+  "android": {
+    "application_id": "test.example.scheme.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.scheme.companion"
+  },
+  "link": {
+    "family_id": "scheme",
+    "qr_prefix": "FXPB-SCHEME:",
+    "ble": {
+      "service_uuid": "7172dc10-c05a-496c-bd52-5fe96deb634f",
+      "characteristic_companion_to_gateway_uuid": "7172dc11-c05a-496c-bd52-5fe96deb634f",
+      "characteristic_gateway_to_companion_uuid": "7172dc12-c05a-496c-bd52-5fe96deb634f",
+      "characteristic_discovery_info_uuid": "7172dc14-c05a-496c-bd52-5fe96deb634f"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

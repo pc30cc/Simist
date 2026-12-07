@@ -1,0 +1,7 @@
+{
+  "about": "an application id equal to another brand's .dev id",
+  "exit": 1,
+  "codes": [
+    "android_suffix_collision"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "urdu",
+  "default": false,
+  "store_eligible": false,
+  "name": "Urdale",
+  "android": {
+    "application_id": "test.example.urdu.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.urdu.companion"
+  },
+  "link": {
+    "family_id": "urdu",
+    "qr_prefix": "FXPB-URDU:",
+    "ble": {
+      "service_uuid": "cc895310-d31d-46e1-9224-42dc8006182f",
+      "characteristic_companion_to_gateway_uuid": "cc895311-d31d-46e1-9224-42dc8006182f",
+      "characteristic_gateway_to_companion_uuid": "cc895312-d31d-46e1-9224-42dc8006182f",
+      "characteristic_discovery_info_uuid": "cc895313-d31d-46e1-9224-42dc8006182f"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

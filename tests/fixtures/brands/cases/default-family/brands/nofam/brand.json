@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "nofam",
+  "default": false,
+  "store_eligible": false,
+  "name": "Nofamley",
+  "android": {
+    "application_id": "test.example.nofam.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.nofam.companion"
+  },
+  "link": {
+    "family_id": "",
+    "qr_prefix": "FXPB:",
+    "ble": {
+      "service_uuid": "9afc5410-630f-4914-ada1-86feb42be8da",
+      "characteristic_companion_to_gateway_uuid": "9afc5411-630f-4914-ada1-86feb42be8da",
+      "characteristic_gateway_to_companion_uuid": "9afc5412-630f-4914-ada1-86feb42be8da",
+      "characteristic_discovery_info_uuid": "9afc5413-630f-4914-ada1-86feb42be8da"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

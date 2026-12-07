@@ -1,0 +1,20 @@
+{
+  "about": "a repository file the placeholder check reads is missing: BLOCKED",
+  "exit": 3,
+  "codes": [
+    "blocked"
+  ],
+  "remove": [
+    "apps/ios/project.yml"
+  ],
+  "also": [
+    {
+      "args": [
+        "--brand",
+        "lumen"
+      ],
+      "exit": 0,
+      "codes": []
+    }
+  ]
+}

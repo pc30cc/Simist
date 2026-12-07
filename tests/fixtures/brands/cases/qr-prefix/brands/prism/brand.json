@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "prism",
+  "default": false,
+  "store_eligible": false,
+  "name": "Prismdale",
+  "android": {
+    "application_id": "test.example.prism.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.prism.companion"
+  },
+  "link": {
+    "family_id": "prism",
+    "qr_prefix": "SCPB-PRISM:",
+    "ble": {
+      "service_uuid": "e539a710-5a4c-4f95-8836-bdf13bc05fb5",
+      "characteristic_companion_to_gateway_uuid": "e539a711-5a4c-4f95-8836-bdf13bc05fb5",
+      "characteristic_gateway_to_companion_uuid": "e539a712-5a4c-4f95-8836-bdf13bc05fb5",
+      "characteristic_discovery_info_uuid": "e539a713-5a4c-4f95-8836-bdf13bc05fb5"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

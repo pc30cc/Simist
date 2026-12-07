@@ -1,0 +1,7 @@
+{
+  "about": "project.yml's bundleIdPrefix no longer a prefix of the bundle id",
+  "exit": 1,
+  "codes": [
+    "placeholder_drift"
+  ]
+}

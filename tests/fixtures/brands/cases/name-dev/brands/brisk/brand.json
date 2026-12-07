@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "brisk",
+  "default": false,
+  "store_eligible": false,
+  "name": "Brisklet (dev)",
+  "android": {
+    "application_id": "test.example.brisk.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.brisk.companion"
+  },
+  "link": {
+    "family_id": "brisk",
+    "qr_prefix": "FXPB-BRISK:",
+    "ble": {
+      "service_uuid": "5c0f7d10-afbc-44e6-ad86-d2e446047767",
+      "characteristic_companion_to_gateway_uuid": "5c0f7d11-afbc-44e6-ad86-d2e446047767",
+      "characteristic_gateway_to_companion_uuid": "5c0f7d12-afbc-44e6-ad86-d2e446047767",
+      "characteristic_discovery_info_uuid": "5c0f7d13-afbc-44e6-ad86-d2e446047767"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

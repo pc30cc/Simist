@@ -1,0 +1,7 @@
+{
+  "about": "brand.json that is not JSON",
+  "exit": 1,
+  "codes": [
+    "json"
+  ]
+}

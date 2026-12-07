@@ -1,0 +1,7 @@
+{
+  "about": "brand.json with a key given twice (the later value would win unseen)",
+  "exit": 1,
+  "codes": [
+    "json"
+  ]
+}

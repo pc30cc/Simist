@@ -1,0 +1,15 @@
+# synthetic fixture for scripts/brand/validate.py --self-test (fictional values; not the app's file)
+include:
+  - project.yml
+targets:
+  SimCompanion:
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: Entitlements/SimCompanion.entitlements
+  SimCompanionContacts:
+    type: extensionkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.fixture.companion.dev.contacts  # the extension
+        INFOPLIST_KEY_CFBundleDisplayName: 'Fixture Default'
+        CODE_SIGN_ENTITLEMENTS: Entitlements/SimCompanionContacts.entitlements

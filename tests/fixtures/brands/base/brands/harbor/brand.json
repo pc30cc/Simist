@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "harbor",
+  "default": false,
+  "store_eligible": false,
+  "name": "Harborlight",
+  "android": {
+    "application_id": "test.example.harbor.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.harbor.companion"
+  },
+  "link": {
+    "family_id": "tidewell",
+    "qr_prefix": "FXPB-TIDEWELL:",
+    "ble": {
+      "service_uuid": "d32ba410-3ede-41f9-bea1-d5b941375a14",
+      "characteristic_companion_to_gateway_uuid": "d32ba411-3ede-41f9-bea1-d5b941375a14",
+      "characteristic_gateway_to_companion_uuid": "d32ba412-3ede-41f9-bea1-d5b941375a14",
+      "characteristic_discovery_info_uuid": "d32ba413-3ede-41f9-bea1-d5b941375a14"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

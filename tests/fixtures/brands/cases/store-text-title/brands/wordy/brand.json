@@ -1,0 +1,38 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "wordy",
+  "default": false,
+  "store_eligible": false,
+  "name": "Wordyford",
+  "android": {
+    "application_id": "test.example.wordy.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.wordy.companion"
+  },
+  "link": {
+    "family_id": "wordy",
+    "qr_prefix": "FXPB-WORDY:",
+    "ble": {
+      "service_uuid": "57ef9d10-9cb1-42ff-be7a-a17a190a21a0",
+      "characteristic_companion_to_gateway_uuid": "57ef9d11-9cb1-42ff-be7a-a17a190a21a0",
+      "characteristic_gateway_to_companion_uuid": "57ef9d12-9cb1-42ff-be7a-a17a190a21a0",
+      "characteristic_discovery_info_uuid": "57ef9d13-9cb1-42ff-be7a-a17a190a21a0"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": [
+      "en"
+    ]
+  }
+}

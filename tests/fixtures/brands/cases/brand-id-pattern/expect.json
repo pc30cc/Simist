@@ -1,0 +1,7 @@
+{
+  "about": "brand id of two characters (3 to 16 of a-z, 0-9)",
+  "exit": 1,
+  "codes": [
+    "brand_id"
+  ]
+}

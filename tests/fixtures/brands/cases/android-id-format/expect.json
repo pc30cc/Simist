@@ -1,0 +1,7 @@
+{
+  "about": "an application id segment starting with a digit",
+  "exit": 1,
+  "codes": [
+    "android_id"
+  ]
+}

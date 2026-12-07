@@ -1,0 +1,7 @@
+{
+  "about": "signing material in a brand folder, found by its name (a keystore properties file)",
+  "exit": 1,
+  "codes": [
+    "secret"
+  ]
+}

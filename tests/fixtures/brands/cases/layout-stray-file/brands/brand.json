@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "stray",
+  "default": false,
+  "store_eligible": false,
+  "name": "Strayfield",
+  "android": {
+    "application_id": "test.example.stray.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.stray.companion"
+  },
+  "link": {
+    "family_id": "stray",
+    "qr_prefix": "FXPB-STRAY:",
+    "ble": {
+      "service_uuid": "f894bf10-cab2-4f39-8e0a-ebf887456490",
+      "characteristic_companion_to_gateway_uuid": "f894bf11-cab2-4f39-8e0a-ebf887456490",
+      "characteristic_gateway_to_companion_uuid": "f894bf12-cab2-4f39-8e0a-ebf887456490",
+      "characteristic_discovery_info_uuid": "f894bf13-cab2-4f39-8e0a-ebf887456490"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

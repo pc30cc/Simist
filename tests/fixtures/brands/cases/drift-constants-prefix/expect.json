@@ -1,0 +1,8 @@
+{
+  "about": "constants.json's PB1 prefix changed (every family prefix derives from it)",
+  "exit": 1,
+  "codes": [
+    "placeholder_drift",
+    "qr_prefix"
+  ]
+}

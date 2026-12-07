@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "x1",
+  "default": false,
+  "store_eligible": false,
+  "name": "Xenofield",
+  "android": {
+    "application_id": "test.example.x1.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.x1.companion"
+  },
+  "link": {
+    "family_id": "xone",
+    "qr_prefix": "FXPB-XONE:",
+    "ble": {
+      "service_uuid": "4818d110-39d9-4dd5-b046-4b1b8b1c37ba",
+      "characteristic_companion_to_gateway_uuid": "4818d111-39d9-4dd5-b046-4b1b8b1c37ba",
+      "characteristic_gateway_to_companion_uuid": "4818d112-39d9-4dd5-b046-4b1b8b1c37ba",
+      "characteristic_discovery_info_uuid": "4818d113-39d9-4dd5-b046-4b1b8b1c37ba"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

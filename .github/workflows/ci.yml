@@ -6,7 +6,8 @@
 # reports' self-tests, the run scripts' case lists under zsh, their keyed line tag (a fictional number only) and the
 # check that evidence withholds the line tag, the LAB-001 report's self-test and its run scripts' syntax, the ADR-0009
 # run report's self-test and the run scripts' zsh self-test, the BAT-1 battery report's self-test with its read-back
-# scripts' syntax, and the BAT-1 release-clean check (no battery-run tooling in the developmentRelease APK).
+# scripts' syntax, the brand files' validator (ADR-0014 S1: brands/ against today's ids, and its self-test on synthetic
+# bad brands), and the BAT-1 release-clean check (no battery-run tooling in the developmentRelease APK).
 # Admin panel paths (apps/admin, services, infrastructure) run only in admin.yml, and admin-only changes skip
 # these mobile jobs.
 # Not covered, by design: signing, archives and release artefacts, store uploads, release keys, device tests. No
@@ -94,6 +95,10 @@ jobs:
           python3 -I scripts/mac/lk1-battery-report.py --self-test
           zsh -n scripts/mac/lk1-battery-readback.sh
           bash -n scripts/mac/check-release-clean.sh
+      - name: Brand files (ADR-0014 S1) - the validator on brands/ and its --self-test (synthetic fixtures)
+        run: |
+          python3 -I scripts/brand/validate.py --all
+          python3 -I scripts/brand/validate.py --self-test
       - name: Protocol vectors, Kotlin, Swift, differential (scripts/test-protocol.sh)
         run: scripts/test-protocol.sh
       - name: Secure session (cargo test, cargo deny, bindings check, Kotlin binding tests)

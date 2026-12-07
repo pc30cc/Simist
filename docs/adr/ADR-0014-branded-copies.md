@@ -87,9 +87,9 @@ scopes the value to one installed app, so two brands cannot collide on it.
 
 | # | Item | Where today [R] | Value today | Per brand | Why |
 |---|---|---|---|---|---|
-| I13 | iOS display name | `project.yml:65`, `project-contacts.yml:56` | `SIM Companion (dev)`, not localized (COPY-RULES §1 on `claude/ws-u-ui`); no `InfoPlist.strings` carries it | **MUST** | The name under the icon. App Store names are 2 to 30 characters [C]. |
-| I14 | Android `app_name` and lab label | `src/main/res/values/strings.xml:4`, `values-fa/strings.xml:3`, `src/lab/res/values/strings.xml:3` | `SIM Companion (dev)`, `SIM Companion (توسعه)`, `SIM Companion Lab` | **MUST** (lab: default brand only) | Launcher label (`AndroidManifest.xml:38`). |
-| I15 | The app name inside feature texts | main: `strings.xml:32,36,38,63` and `values-fa/strings.xml:31,33,35,60` (notification titles, pairing hint); `en.lproj` and `fa.lproj/Localizable.strings:47` (`pairing.scan.denied.body`). `claude/ws-u-ui`: `Shell.strings` 14 entries in each language (7 on that branch; en, ar, fa, tr since D34), `Localizable.strings` 1 in each, `strings_shell.xml` 3 in English (with `shell_app_name`, `translatable="false"`) and 2 in each other language, `app.name` in every `Shell.strings` | `SIM Companion` | Name **MUST**; the copy around it **SAME** | Feature copy stays shared (D29). Turkish inflects the name (`iPhone'unuzda SIM Companion'ı açın`, `values-tr/strings_shell.xml:41` on the UI branch), so a plain substitution can be wrong (section 3.6). |
+| I13 | iOS display name | `project.yml:73`, `project-contacts.yml:56` (main 64308dca) | `2Tell` since D36 (`SIM Companion (dev)` at fe4bd23), not localized (COPY-RULES §1); no `InfoPlist.strings` carries it | **MUST** | The name under the icon. App Store names are 2 to 30 characters [C]. |
+| I14 | Android `app_name` and lab label | `src/main/res/values/strings.xml:4`, `values-fa/strings.xml:3`, `src/lab/res/values/strings.xml:3` | `2Tell` (English and Persian alike), `2Tell Lab` since D36 (`SIM Companion (dev)`, `SIM Companion (توسعه)`, `SIM Companion Lab` at fe4bd23) | **MUST** (lab: default brand only) | Launcher label (`AndroidManifest.xml:38`). |
+| I15 | The app name inside feature texts | main: `strings.xml:32,36,38,63` and `values-fa/strings.xml:31,33,35,60` (notification titles, pairing hint); `en.lproj` and `fa.lproj/Localizable.strings:47` (`pairing.scan.denied.body`). `claude/ws-u-ui`: `Shell.strings` 14 entries in each language (7 on that branch; en, ar, fa, tr since D34), `Localizable.strings` 1 in each, `strings_shell.xml` 3 in English (with `shell_app_name`, `translatable="false"`) and 2 in each other language, `app.name` in every `Shell.strings` | `2Tell` since D36 (`SIM Companion` at fe4bd23 and on the UI branch) | Name **MUST**; the copy around it **SAME** | Feature copy stays shared (D29). Turkish inflects the name (`iPhone'unuzda 2Tell'i açın`, `values-tr/strings_shell.xml:41` on main), so a plain substitution can be wrong (section 3.6). |
 | I16 | Permission usage texts | `project.yml:67-71`; `InfoPlist.strings` in each language (7 on `claude/ws-u-ui`; en, ar, fa, tr since D34) | no app name | **SAME** | Shared copy. |
 | I17 | Notification ids | Android channels `link_test`, `telephony_calls`, `telephony_missed` (`LinkTestService.kt:57`, `CallNotifications.kt:109-110`); iOS category `sc.sms`, action `sc.sms.reply` (`Sources/SimCompanionPhone/NotificationRoutes.swift:22,24`), threads `calls`, `missed-calls`, `synthetic-test` | no name | **SAME** | Per app. Channel names are shared strings; titles with the name are I15. |
 | I18 | CallKit mark | `apps/ios/App/SimCompanion/Calls/CallController.swift:93-122` (`iconTemplateImageData`, a SIM outline drawn in code, "A placeholder until the brand (owner decision D01)"); no `localizedName` | drawn glyph | **MAY** | A brand glyph is optional; the default keeps today's drawing. |
@@ -195,7 +195,7 @@ One folder per brand; the folder name is the brand id. Proposed layout (nothing 
 | `brand_id` | `^[a-z][a-z0-9]{2,15}$`, equals the folder name, never reused | `placeholder` |
 | `default` | true for exactly one brand, the placeholder | true |
 | `store_eligible` | false if any id is under `com.example.`; true only with every owner item present (else exit 4) | false |
-| `name` | 2–30 characters, no control characters, not "(dev)"; never contains, or is contained in, another brand's name (case-folded) | `SIM Companion` |
+| `name` | 2–30 characters, no control characters, not "(dev)"; never contains, or is contained in, another brand's name (case-folded); every build shows it as it is (D36: no "(dev)" suffix, not translated) | `2Tell` (D36; `SIM Companion` before) |
 | `android.application_id` | Android rules [C] (two or more segments, each starting with a letter, `[a-zA-Z0-9_]`); the derived `.dev` and `.lab` ids unique across all brands | `com.example.simcompanion.gateway` |
 | `android.lab` | true only for the default brand | true |
 | `ios.bundle_id` | reverse-DNS; derived ids `<bundle_id>.dev`, `<bundle_id>.dev.contacts`, App Group `group.<bundle_id>` | `com.example.simcompanion.companion` |
@@ -292,10 +292,11 @@ Swift codegen → Kotlin and Swift; parity tests stay green. Proposed additions 
 
 ### 3.6 Strings: only the name changes
 - One engine, `scripts/brand/strings.py` (`python3 -I`, `--self-test`), for both platforms: it reads the shared tables,
-  replaces the default name (`SIM Companion`, and the dev display names) with the brand's name in the entries that
-  contain it, and writes only those entries (Android overlay XML per `values-*` folder; iOS tables per `.lproj`).
+  replaces the default name (`2Tell` since D36, also the display name of every build; `SIM Companion` and the dev
+  display names before) with the brand's name in the entries that contain it, and writes only those entries (Android
+  overlay XML per `values-*` folder; iOS tables per `.lproj`).
 - A plain substitution is unsafe where a language inflects the name. The engine refuses a table where the default name
-  is followed by an apostrophe suffix (`SIM Companion'ı`, `SIM Companion'ın`) unless the brand file gives that entry
+  is followed by an apostrophe suffix (`2Tell'i`, `2Tell'in` on main since D36) unless the brand file gives that entry
   for that language. The lasting fix is a copy rule: the name never takes a suffix and stands next to the word for
   "app" (in Turkish the suffix goes on `uygulaması`). That is a copy change on the UI branch with native review (tr is
   a draft, D28), outside the hashed files.
@@ -459,7 +460,7 @@ is its own link family unless the owner decides otherwise (Q4).
 ### 5.3 Migration plan (later; each step a separate branch and merge, with its tests and mutation entries)
 - **S1 Brand files and validator.** `brands/placeholder/brand.json` equal to today; `scripts/brand/validate.py` with
   fixtures; CI host step; entries BV1–BV9. No build file changes. Test: the validator passes on `main` and fails on each
-  bad fixture.
+  bad fixture. As built: section 5.5.
 - **S2 Protocol families.** `constants.json` `brand` block and `OTHER_BRAND`; PAIRING.md, LINK.md, FRAMING.md (channel
   prologue length); generators with a fictional fixture family; `--check` shows every default vector byte-identical;
   `LinkIdentity` in Kotlin and Swift with defaults from `constants.json`; parity and differential tests; entries
@@ -491,6 +492,48 @@ different name and domain per brand; every site sends its customers to the same 
 - The app's store name stays one per language (section 4.1, B3); a website name that differs from the app's name must
   not make the store listing misleading (store text says which app the customer installs).
 - Nothing of this is built now; it is designed when the owner asks for a second website name.
+
+### 5.5 S1 notes (branch `claude/brand-s1`)
+- **Built (IMPLEMENTED; host checks AUTOMATED_TEST_VERIFIED, nothing built for a device):**
+  `brands/placeholder/brand.json`, `brands/README.md`, `scripts/brand/validate.py` (`--all`, `--brand`, `--self-test`),
+  the synthetic fixtures under `tests/fixtures/brands/` (a base world and one bad brand per rule), the CI host step
+  (`--all`, `--self-test`) and the mutation smoke's `brand_suite` with BV1–BV5 and BV7–BV33 (BV6, the contrast
+  threshold, stays reserved for S6). Commits 54f88ab8, bd224bf1, 8ddbf071 (from main ab193910).
+- **Brought up to main (2026-12-07).** `git merge origin/main` (64308dca, 222 commits: D34, D35 icons, D36 name, D37
+  Material shell, NF-3, the admin panel) as 86bcb55f, no rebase. Two conflicts, both sides kept:
+  `.github/workflows/ci.yml` (header comment only: main's text plus the brand validator sentence; main's admin path
+  filters and jobs unchanged, the brand step stays in the host job) and `scripts/mutation-smoke.sh` (main's NF-3 entries
+  NB1–NB72 and the BV entries together, no id twice, 1115 entries; `brand_suite` added to main's baseline list). main
+  moved on while the checks ran: a second `git merge origin/main` (de0de8bf: NF-3 in the shell, D38 item 3) as e9dbf74b
+  had no conflicts (git merged `scripts/mutation-smoke.sh`: 1141 entries, no id twice, `brand_suite` still in the
+  baseline list).
+- **The name 2Tell (D36), 728730b6.** main shows the plain name in every build: `CFBundleDisplayName` `2Tell` in
+  `project.yml` and `project-contacts.yml`, Android `app_name` `2Tell` in `values/` and `values-fa/` (no "(dev)" or
+  "(توسعه)" suffix; `values-ar` and `values-tr` have no `strings.xml`), the lab activity `2Tell Lab`. The validator
+  follows: `APP_NAME = "{}"` replaces `DEV_NAME`/`DEV_NAME_FA`, the lab rule `<name> Lab` is unchanged, and the
+  placeholder's `name` is `2Tell`. No app file was changed. Fixtures: the base world shows `Fixture Default`; the drift
+  cases now carry the old suffixes (`drift-display-name` "(dev)", `drift-android-name` "(توسعه)"). New mutants: BV31
+  (the old "<name> (dev)" rule back), BV32 (the Persian app name not compared), BV33 (`project.yml`'s display name not
+  compared). The store languages were already D34's four.
+- **Results on 5efab613 (the first merge with the name change):** `python3 -I scripts/brand/validate.py --all` exit 0
+  (`placeholder equals today: 18 values compared in 10 files`, `ok placeholder: '2Tell', android
+  com.example.simcompanion.gateway, ios com.example.simcompanion.companion, family default (SCPB:), not store-eligible`,
+  `result: ok (exit 0; 0 issues)`); `--self-test` exit 0 (`self-test: 77 fixture cases, 92 runs, 42 codes covered by a
+  failing fixture: ok`); `bash scripts/test-ui.sh` exit 0 (`dev-ui contract: OK (25 hashed files, …, mutation targets of
+  scripts/mutation-smoke.sh)`, `check-l10n: android: OK (4 languages, …)`, `check-l10n: ios: OK (4 languages, …)`,
+  `shell UI: 84 files, 0 findings`). Targeted mutation smoke from a clean clone at 5efab613 (`git clone`, never in a
+  working checkout): every entry whose file is in `git diff --name-only origin/main...HEAD` (32 of 1118, all
+  `scripts/brand/validate.py`: BV1–BV5, BV7–BV33), with a copy of the script that skips the other 1086 ids
+  (`SKIP_IDS_FILE`, one inserted line), `ANDROID_HOME=… nice -n 10 bash … --json …`, 22:04Z to 22:14Z: baseline all 27
+  suites `pass` (`brand_suite` included); 32 of 32 `caught=true reverted=true`; `main working tree unchanged: true`;
+  exit 0. **Again on e9dbf74b (the second merge; the commits after it add documentation only):** `validate.py --all`
+  exit 0 (the same 18 values in 10 files, `result: ok (exit 0; 0 issues)`), `--self-test` exit 0 (77 cases, 92 runs, 42
+  codes: ok), `bash scripts/test-ui.sh` exit 0 (`check-l10n: ios: OK (4 languages, 364 strings and 8 plural entries in
+  the English source, 372 ShellKey cases)`, `shell UI: 85 files, 0 findings`); the targeted mutation smoke from a new
+  clean clone at e9dbf74b, 32 of 1141 entries (the same BV ids; 1109 skipped), 22:15Z to 22:24Z: baseline all 27 suites
+  `pass`; 32 of 32 `caught=true reverted=true`; `main working tree unchanged: true`; exit 0.
+- **Not covered by S1:** the shell's own name entries (`strings_shell.xml` `shell_app_name`, `Shell.strings` `app.name`,
+  both `2Tell`) are not compared with the brand file; they belong to the strings engine of S3/S4.
 
 ## 6. Questions for the owner
 - **Q1 (D01).** The first real brand: its name (2–30 characters), and may we derive its ids from a domain you own

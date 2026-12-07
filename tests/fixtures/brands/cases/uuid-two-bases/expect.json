@@ -1,0 +1,7 @@
+{
+  "about": "four UUIDs that are not one base value",
+  "exit": 1,
+  "codes": [
+    "uuid"
+  ]
+}

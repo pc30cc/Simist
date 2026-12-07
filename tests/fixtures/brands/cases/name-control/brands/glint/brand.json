@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "glint",
+  "default": false,
+  "store_eligible": false,
+  "name": "Glint‮Fixture",
+  "android": {
+    "application_id": "test.example.glint.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.glint.companion"
+  },
+  "link": {
+    "family_id": "glint",
+    "qr_prefix": "FXPB-GLINT:",
+    "ble": {
+      "service_uuid": "3195fa10-05e6-43b4-9c68-e5e91de560b2",
+      "characteristic_companion_to_gateway_uuid": "3195fa11-05e6-43b4-9c68-e5e91de560b2",
+      "characteristic_gateway_to_companion_uuid": "3195fa12-05e6-43b4-9c68-e5e91de560b2",
+      "characteristic_discovery_info_uuid": "3195fa13-05e6-43b4-9c68-e5e91de560b2"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

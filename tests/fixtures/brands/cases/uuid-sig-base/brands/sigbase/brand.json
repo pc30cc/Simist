@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "sigbase",
+  "default": false,
+  "store_eligible": false,
+  "name": "Sigbasin",
+  "android": {
+    "application_id": "test.example.sigbase.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.sigbase.companion"
+  },
+  "link": {
+    "family_id": "sigbase",
+    "qr_prefix": "FXPB-SIGBASE:",
+    "ble": {
+      "service_uuid": "0000fe10-0000-1000-8000-00805f9b34fb",
+      "characteristic_companion_to_gateway_uuid": "0000fe11-0000-1000-8000-00805f9b34fb",
+      "characteristic_gateway_to_companion_uuid": "0000fe12-0000-1000-8000-00805f9b34fb",
+      "characteristic_discovery_info_uuid": "0000fe13-0000-1000-8000-00805f9b34fb"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}
