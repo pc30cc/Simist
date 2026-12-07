@@ -1800,6 +1800,14 @@ MUTATIONS=(
   "NR14|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|delivered: delivered.timeIntervalSince1970,|delivered: 0,|swift_suite"
   "NR15|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if sender(address: a) == from { return .address(a) } // exactly the sender, not the conversation's newest|return .address(a)|swift_suite"
   "NR16|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        if facts.pairing != pairing { return finish(.forgotten) }||swift_suite"
+  # NF-2 review round 3: a tapped draft's composer addressed to the conversation's newest address (a look-alike's), a
+  # second tap that replaces a waiting draft, and a failure counted "not sent" though a segment was counted sent or the
+  # operation was seen SUBMITTED.
+  "NR17|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|return conversation(route.conversation, in: conversations) == nil ? .waiting : .unmatched|return conversation(route.conversation, in: conversations).map { ThreadOpen.thread(conversationID: \$0.id, address: \$0.address) } ?? .waiting|swift_suite"
+  "NR18|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|targets.append(target)|targets = [target]|swift_suite"
+  "NR19|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|facts.segmentsSent > 0) {|false) {|swift_suite"
+  "NR20|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|segmentsSent > 0) ?? .expiredAfterSend|false) ?? .expiredAfterSend|swift_suite"
+  "NR21|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .submitted, .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|case .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
