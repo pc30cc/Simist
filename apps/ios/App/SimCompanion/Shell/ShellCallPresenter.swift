@@ -11,7 +11,10 @@
 // `PhoneCenter.showCallScreen`). SwiftUI does not present a full-screen cover over a sheet, and does not try again when
 // the sheet goes (review R2-IOS-4, not seen on a device). So the return banner follows whether the cover is actually
 // on screen (`coverShown`, from the cover's own appear and disappear), not the request: once the sheet has gone the
-// banner leads back to the call, and its tap asks for the cover afresh.
+// banner leads back to the call. Its tap is a new presentation: the cover is keyed by an item whose identity each tap
+// renews (`presentation`), so SwiftUI presents it now even though the request was already set. Setting the request
+// false and then true again on the next main-actor turn was not enough: both writes can reach SwiftUI as one unchanged
+// value, and nothing is presented (review R3-IOS-1, not seen on a device).
 
 import SwiftUI
 import SimCompanionShell
@@ -32,6 +35,8 @@ private struct LiveCallPresenter: ViewModifier {
     let phone: PhoneCenter
     /// The cover with the call screen is on screen (not only asked for).
     @State private var coverShown = false
+    /// Renewed by the return banner's tap: the identity of the cover's item, so each tap is a new presentation.
+    @State private var presentation = 0
 
     func body(content: Content) -> some View {
         let _ = phone.version
@@ -55,22 +60,23 @@ private struct LiveCallPresenter: ViewModifier {
                     .buttonStyle(.plain)
                 }
             }
-            .fullScreenCover(isPresented: Binding(get: { phone.showCallScreen && live },
-                                                  set: { phone.showCallScreen = $0 })) {
+            .fullScreenCover(item: Binding(get: { phone.showCallScreen && live ? CallCover(id: presentation) : nil },
+                                           set: { if $0 == nil { phone.showCallScreen = false } })) { _ in
                 InCallView(phone: phone)
                     .onAppear { coverShown = true }
                     .onDisappear { coverShown = false }
             }
     }
 
-    /// The banner's tap. A request made while a sheet was up is still set but was never presented: it is asked for
-    /// again on the next turn, so the cover's binding changes and SwiftUI presents it now.
+    /// The banner's tap. A request made while a sheet was up is still set but was never presented: a new item identity
+    /// makes it a new presentation, which SwiftUI presents now (review R3-IOS-1).
     private func returnToCall() {
-        guard phone.showCallScreen else {
-            phone.showCallScreen = true
-            return
-        }
-        phone.showCallScreen = false
-        Task { @MainActor in phone.showCallScreen = true }
+        presentation += 1
+        phone.showCallScreen = true
     }
+}
+
+/// One presentation of the call screen's cover (`LiveCallPresenter.presentation`).
+private struct CallCover: Identifiable {
+    let id: Int
 }
