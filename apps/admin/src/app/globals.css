@@ -756,3 +756,35 @@ dialog::backdrop {
   max-width: 46ch;
   margin: 0;
 }
+.text-danger {
+  color: var(--danger);
+}
+.text-ok {
+  color: var(--ok);
+}
+.code-list {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  font-family: ui-monospace, monospace;
+  font-size: 1.05rem;
+  direction: ltr;
+}
+.code-list code {
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+}
+.pkg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media print {
+  .sidebar,
+  .topbar,
+  .no-print {
+    display: none !important;
+  }
+}

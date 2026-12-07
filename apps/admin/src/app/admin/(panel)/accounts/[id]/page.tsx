@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { parseMoney, toLatinDigits } from '@/lib/format'
 import { useI18n } from '@/components/providers'
 import { useSession } from '@/components/session'
+import { AdjustWallet, WalletEntries, WalletStats, type Wallet, type WalletEntry } from '@/components/wallet'
 import { Guard } from '@/components/shell'
 import { Badge, ConfirmWithReason, Empty, ErrorBox, Loading, Ltr, Modal, Notice, ReasonField, SelectField, TextField, useAction, useLoad } from '@/components/ui'
 import type { Account } from '@/components/domain'
@@ -142,6 +143,7 @@ export default function AccountPage({ params }: { params: Promise<{ id: string }
         )}
       </section>
 
+      <AccountWallet accountId={id} />
       <section className="card" aria-labelledby="pur-h">
         <div className="page-head">
           <h2 id="pur-h">{t('accounts.purchases')}</h2>
@@ -343,5 +345,28 @@ function RefundDialog({ purchase, onClose, onDone }: { purchase: Purchase | null
         </div>
       </form>
     </Modal>
+  )
+}
+
+function AccountWallet({ accountId }: { accountId: string }) {
+  const { t } = useI18n()
+  const { can } = useSession()
+  const [open, setOpen] = useState(false)
+  const { data, error, reload } = useLoad<{ wallet: Wallet; entries: { items: WalletEntry[] } }>(`/v1/admin/accounts/${accountId}/wallet`)
+  return (
+    <section className="card" aria-labelledby="wal-h">
+      <div className="page-head">
+        <h2 id="wal-h">{t('wallet.title')}</h2>
+        {can('wallets.manage') && <button className="btn btn-sm btn-primary" onClick={() => setOpen(true)}>{t('wallet.adjust')}</button>}
+      </div>
+      {error ? <ErrorBox error={error} onRetry={reload} /> : null}
+      {data && (
+        <>
+          <WalletStats wallet={data.wallet} />
+          <WalletEntries entries={data.entries.items} currency={data.wallet.currency} showAuthor />
+          <AdjustWallet target={{ account_id: accountId }} currency={data.wallet.currency} open={open} onClose={() => setOpen(false)} onDone={reload} />
+        </>
+      )}
+    </section>
   )
 }

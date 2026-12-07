@@ -22,7 +22,9 @@ const adminItems: Item[] = [
   { href: '/admin/catalog', label: 'nav.catalog', perm: 'catalog.read' },
   { href: '/admin/releases', label: 'nav.releases', perm: 'releases.read' },
   { href: '/admin/resellers', label: 'nav.resellers', perm: 'resellers.read' },
-  { href: '/admin/commissions', label: 'nav.commissions', perm: 'resellers.read' },
+  { href: '/admin/packages', label: 'nav.packages', perm: 'catalog.read' },
+  { href: '/admin/wallets', label: 'nav.wallets', perm: 'wallets.manage' },
+  { href: '/admin/gifts', label: 'nav.gifts', perm: 'gifts.send' },
   { href: '/admin/audit', label: 'nav.audit', perm: 'audit.read' },
   { href: '/admin/staff', label: 'nav.staff', perm: 'staff.manage' },
   { href: '/admin/settings', label: 'nav.settings', perm: 'settings.read' },
@@ -30,8 +32,8 @@ const adminItems: Item[] = [
 
 const portalItems: Item[] = [
   { href: '/reseller', label: 'nav.portal', perm: 'portal.view' },
-  { href: '/reseller/customers', label: 'nav.portalCustomers', perm: 'portal.view' },
-  { href: '/reseller/finance', label: 'nav.portalFinance', perm: 'portal.finance' },
+  { href: '/reseller/codes', label: 'nav.portalCodes', perm: 'portal.view' },
+  { href: '/reseller/wallet', label: 'nav.portalWallet', perm: 'portal.view' },
 ]
 
 export function Shell({ children, area }: { children: React.ReactNode; area: Area }) {

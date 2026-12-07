@@ -19,6 +19,7 @@ interface Settings {
   default_currency: string
   require_mfa: boolean
   deletion_grace_days: number
+  code_validity_days: number
   terms_version: string
   privacy_version: string
   sources: Record<string, string>
@@ -47,6 +48,7 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
         commission_base: data.commission_base,
     default_currency: data.default_currency,
     deletion_grace_days: String(data.deletion_grace_days),
+    code_validity_days: String(data.code_validity_days),
     terms_version: data.terms_version,
     privacy_version: data.privacy_version,
   }))
@@ -74,6 +76,7 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
     if (f.default_currency !== data.default_currency) body.default_currency = f.default_currency
     if (requireMfa !== data.require_mfa) body.require_mfa = requireMfa
     if (n('deletion_grace_days') !== data.deletion_grace_days) body.deletion_grace_days = n('deletion_grace_days')
+    if (n('code_validity_days') !== data.code_validity_days) body.code_validity_days = n('code_validity_days')
     if (f.terms_version !== data.terms_version) body.terms_version = f.terms_version
     if (f.privacy_version !== data.privacy_version) body.privacy_version = f.privacy_version
     const r = await run(() => api<Settings>('PATCH', '/v1/admin/settings', body), t('settings.saved'))
@@ -103,11 +106,8 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
           <Notice kind="warn">{t('settings.businessNote')}</Notice>
           <div className="form-row">
             {field('attribution_window_days', t('settings.attributionWindow'), { dir: 'ltr', numeric: true })}
-            {field('commission_hold_days', t('settings.holdDays'), { dir: 'ltr', numeric: true })}
-            {field('commission_rate_bps', t('settings.rate'), { dir: 'ltr', numeric: true })}
             {field('default_currency', t('settings.currency'), { dir: 'ltr' })}
           </div>
-          {field('commission_base', t('settings.base'), { multiline: true, placeholder: t('settings.basePlaceholder') })}
         </fieldset>
         <fieldset className="card form" disabled={!write}>
           <legend><h2>{t('settings.security')}</h2></legend>
@@ -117,6 +117,7 @@ function SettingsForm({ data, reload }: { data: Settings; reload: () => void }) 
           </label>
           <div className="form-row">
             {field('deletion_grace_days', t('settings.deletionGrace'), { dir: 'ltr', numeric: true })}
+            {field('code_validity_days', t('settings.codeValidity'), { dir: 'ltr', numeric: true })}
             {field('terms_version', t('settings.termsVersion'), { dir: 'ltr' })}
             {field('privacy_version', t('settings.privacyVersion'), { dir: 'ltr' })}
           </div>

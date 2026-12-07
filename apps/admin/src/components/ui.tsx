@@ -14,7 +14,11 @@ export function errorText(e: unknown, t: (k: string) => string): string {
       case 'network':
         return t('errors.network')
       case 'reseller_inactive':
-        return t('errors.reseller_inactive')
+      case 'insufficient_balance':
+      case 'code_invalid':
+      case 'code_used':
+      case 'code_expired':
+        return t(`errors.${e.code}`)
       case 'rate_limited':
         return t('auth.rateLimited')
       case 'invalid_credentials':

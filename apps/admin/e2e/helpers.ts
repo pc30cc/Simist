@@ -61,3 +61,19 @@ export async function signIn(page: Page, l: Login, area: 'admin' | 'reseller' = 
   }
   await page.waitForURL(/\/(admin\/dashboard|reseller)/)
 }
+
+// The API runs with MAIL_MODE=log in the e2e stack (APP_ENV=test): the verification link is read from its log.
+export async function mailLink(to: string, path: string): Promise<string> {
+  const file = process.env.E2E_API_LOG
+  if (!file) throw new Error('E2E_API_LOG is not set')
+  for (let i = 0; i < 40; i++) {
+    const lines = readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('"to":"' + to + '"'))
+    for (const l of lines.reverse()) {
+      const m = new RegExp(`https://[^\\s"]+${path}#t=[A-Za-z0-9_-]+`).exec(JSON.parse(l).text as string)
+      if (m) return m[0]
+    }
+    await new Promise((r) => setTimeout(r, 1000))
+  }
+  throw new Error('no mail for ' + to)
+}
+

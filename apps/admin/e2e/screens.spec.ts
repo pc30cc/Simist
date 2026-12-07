@@ -27,9 +27,9 @@ test('screens', async ({ browser }) => {
       await page.waitForTimeout(700)
       await page.screenshot({ path: `${dir}/${name}-list.png`, fullPage: true })
     } else {
-      await page.goto('/reseller/finance')
+      await page.goto('/reseller/codes')
       await page.waitForTimeout(700)
-      await page.screenshot({ path: `${dir}/${name}-finance.png`, fullPage: true })
+      await page.screenshot({ path: `${dir}/${name}-codes.png`, fullPage: true })
     }
     await ctx.close()
   }
