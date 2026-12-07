@@ -526,6 +526,10 @@ private final class Session {
         #expect(r.read == [12] && r.counts.unreadTexts == 1 && r.badge == 3)
         // Reported once.
         #expect(s.refreshReadState(visible: [], missedListOpened: false).read.isEmpty)
+        // What the sweep of notices asks: received texts held only, read on the Android phone or here; never a sent
+        // text (read on the Android phone too), nor one not held.
+        #expect(s.receivedRead(13) && s.receivedRead(12) && !s.receivedRead(10))
+        #expect(!s.receivedRead(14) && !s.receivedRead(99))
     }
 
     @Test func aSyncThatCannotResumeKeepsTheMarks() throws {
