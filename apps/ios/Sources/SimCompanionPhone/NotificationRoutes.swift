@@ -23,23 +23,25 @@ public enum NotificationRoutes {
     /// The Reply action (`UNTextInputNotificationAction`).
     public static let replyAction = "sc.sms.reply"
 
-    /// NATIVE-FEEL §9 Q1, an open owner question: may a reply be sent from a locked iPhone (as Messages allows), or only
-    /// after an unlock? Until the owner answers, the safe default: iOS asks for an unlock before the reply runs (the app
-    /// maps true to `UNNotificationActionOptions.authenticationRequired`). False would let a locked iPhone send an SMS on
-    /// the Android phone's SIM. This one constant is the whole switch.
-    public static let replyRequiresUnlock = true
+    /// NATIVE-FEEL §9 Q1, answered by the owner on 2026-12-07 (decision D27): a reply from a locked iPhone is the
+    /// person's setting "Reply from the Lock Screen without unlocking" (`IntegrationSettings.lockScreenReply`), off until
+    /// they turn it on after a warning. Off: iOS asks for an unlock before the reply runs
+    /// (`UNNotificationActionOptions.authenticationRequired`). On: anyone holding the locked iPhone can send an SMS on the
+    /// Android phone's SIM by replying. This is the one place of the default.
+    public static let lockScreenReplyDefault = false
 
-    /// The Reply action's options, from `replyRequiresUnlock` (one place for the mapping; the app passes them to
-    /// `UNTextInputNotificationAction` through `replyNotificationOptions`).
-    public static var replyActionOptions: Set<ReplyActionOption> {
-        replyRequiresUnlock ? [.authenticationRequired] : []
+    /// The Reply action's options for the setting [lockScreenReply] (one place for the mapping; the app passes them to
+    /// `UNTextInputNotificationAction` through `replyNotificationOptions(lockScreenReply:)`).
+    public static func replyActionOptions(lockScreenReply: Bool) -> Set<ReplyActionOption> {
+        lockScreenReply ? [] : [.authenticationRequired]
     }
 
     #if canImport(UserNotifications)
-    /// `replyActionOptions` as iOS takes them (also built and tested on macOS, where the framework exists).
-    public static var replyNotificationOptions: UNNotificationActionOptions {
+    /// `replyActionOptions(lockScreenReply:)` as iOS takes them (also built and tested on macOS, where the framework
+    /// exists).
+    public static func replyNotificationOptions(lockScreenReply: Bool) -> UNNotificationActionOptions {
         var o: UNNotificationActionOptions = []
-        for option in replyActionOptions {
+        for option in replyActionOptions(lockScreenReply: lockScreenReply) {
             switch option {
             case .authenticationRequired: o.insert(.authenticationRequired)
             }
@@ -108,7 +110,7 @@ public enum NotificationRoutes {
     }
 }
 
-/// The Reply action's options as this package names them (`NotificationRoutes.replyActionOptions`).
+/// The Reply action's options as this package names them (`NotificationRoutes.replyActionOptions(lockScreenReply:)`).
 public enum ReplyActionOption: Hashable, Sendable {
     /// iOS asks for an unlock before the reply runs (`UNNotificationActionOptions.authenticationRequired`).
     case authenticationRequired

@@ -70,13 +70,29 @@ private func held(_ addresses: String...) -> [Conversation] {
 }
 
 @Suite struct NotificationRoutesTests {
-    @Test func theReplyNeedsAnUnlockUntilTheOwnerAnswers() {
-        // NATIVE-FEEL §9 Q1 is open: the safe default asks iOS for an unlock before a reply runs.
-        #expect(NotificationRoutes.replyRequiresUnlock)
-        #expect(NotificationRoutes.replyActionOptions == [.authenticationRequired])
+    @Test func theReplyNeedsAnUnlockUnlessThePersonTurnedLockScreenReplyOn() {
+        // Owner decision D27 (NATIVE-FEEL §9 Q1): a setting, off by default; off, iOS asks for an unlock before a reply.
+        #expect(!NotificationRoutes.lockScreenReplyDefault)
+        let store = MemoryKeyValueStore()
+        let s = IntegrationSettings(store: store)
+        #expect(!s.lockScreenReply, "off until the person turns it on")
+        #expect(NotificationRoutes.replyActionOptions(lockScreenReply: s.lockScreenReply) == [.authenticationRequired])
+        #expect(NotificationRoutes.replyActionOptions(lockScreenReply: false) == [.authenticationRequired])
+        #expect(NotificationRoutes.replyActionOptions(lockScreenReply: true).isEmpty)
+        s.lockScreenReply = true
+        #expect(s.lockScreenReply)
+        #expect(store.values[IntegrationSettings.lockScreenReplyKey] as? Bool == true)
+        #expect(NotificationRoutes.replyActionOptions(lockScreenReply: s.lockScreenReply).isEmpty)
+        s.lockScreenReply = false
+        #expect(NotificationRoutes.replyActionOptions(lockScreenReply: s.lockScreenReply) == [.authenticationRequired])
+        // Anything but a stored Bool reads off.
+        for v in ["true", 1, "YES"] as [Any] {
+            #expect(!IntegrationSettings(store: MemoryKeyValueStore([IntegrationSettings.lockScreenReplyKey: v])).lockScreenReply)
+        }
         #if canImport(UserNotifications)
         // The options iOS gets (built and checked where the framework exists: the macOS CI job).
-        #expect(NotificationRoutes.replyNotificationOptions == .authenticationRequired)
+        #expect(NotificationRoutes.replyNotificationOptions(lockScreenReply: false) == .authenticationRequired)
+        #expect(NotificationRoutes.replyNotificationOptions(lockScreenReply: true) == [])
         #endif
         #expect(NotificationRoutes.smsCategory == "sc.sms")
         #expect(NotificationRoutes.replyAction == "sc.sms.reply")

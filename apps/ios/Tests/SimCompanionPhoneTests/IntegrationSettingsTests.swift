@@ -32,7 +32,8 @@ import Testing
 
     @Test func theKeysAreNewAndDistinct() {
         let keys = [IntegrationSettings.systemCallScreenKey, IntegrationSettings.phoneRecentsKey,
-                    IntegrationSettings.setupAnsweredKey, IntegrationSettings.legacyPhoneRecentsKey]
+                    IntegrationSettings.setupAnsweredKey, IntegrationSettings.legacyPhoneRecentsKey,
+                    IntegrationSettings.lockScreenReplyKey]
         #expect(Set(keys).count == keys.count)
         #expect(IntegrationSettings.legacyPhoneRecentsKey == "callsInPhoneRecents")
     }
