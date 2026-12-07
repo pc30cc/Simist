@@ -265,3 +265,33 @@ classes via a fake provider, outbox send with idempotency key, permanent failure
 hold); `TestEnvHoldStopsEverything`; e2e `settings-email.spec.ts` against a fake Resend on 127.0.0.1:18089.
 Commands: go vet, gofmt (empty), `go test -count=1 -race ./...` all ok; web tsc, lint, unit 10/10;
 `scripts/admin-e2e.sh` 13 passed.
+
+## 17. Hardening checklist for 2Tell on the shared host (owner decision D33, 2026-12-07)
+Standing rule: only the 2Tell Coolify project (application uuid flnhkojw3zpwbxf14winlgjj), its containers, volume and
+backups are touched; never other projects' files, containers, databases, networks or DNS, Coolify's global settings
+or the shared Traefik. Owner-facing Persian version: docs/kb-fa/10-2tell-shared-server.md.
+
+**A. 2Tell-scoped (done by this workstream; status as checked on the server):**
+| # | Item | Status |
+|---|---|---|
+| A1 | Own Docker network only: db, api, web, router are attached only to the app network `flnhkojw3zpwbxf14winlgjj`; no other project's container is on it (Coolify's Traefik joins it to reach the router; that is the only shared component) | checked (docker inspect) |
+| A2 | DB has no published port and no route from other projects' networks; reachable only on the app network, password from Coolify's env | checked |
+| A3 | Resource limits: db 1 GiB / 1 CPU, api 512 MiB / 1 CPU, web 768 MiB / 1 CPU, router 128 MiB / 0.5 CPU; pids limits | in compose (this commit), verified after deploy |
+| A4 | No host mounts: only the named volume `…_db-data`; router config baked into its image | checked |
+| A5 | Non-root, read-only: api (nonroot), web (node) read-only, no capabilities; router read-only, only NET_BIND_SERVICE (runs as root inside to bind :80 with no-new-privileges; open item: move to an unprivileged port); db read-only with tmpfs and only CHOWN/SETUID/SETGID/FOWNER/DAC_OVERRIDE (probe-tested) | done |
+| A6 | Unique secrets: POSTGRES_PASSWORD, DATA_ENCRYPTION_KEY, SESSION_SECRET generated with `openssl rand` on the server for 2Tell only, kept only in Coolify's env for this application; provider keys sealed in the DB | done |
+| A7 | Backups: manual `pg_dump -Fc` before every migration in /root/2tell-backups (mode 600); one full restore done 2026-12-07 15:37 (move into Coolify, `verify-audit` ok=true). **Open:** scheduled, encrypted (age, owner's public key) and copied off the server (destination = owner's choice) | partly; needs owner input |
+| A8 | Logs without personal data: request log = method, route, status, duration, request id (no IP, email, body); mail bodies never logged in production | checked in code |
+| A9 | Health checks: db (pg_isready), api, web (image healthchecks), router (wget /health/live) | done |
+| A10 | Visitor IP and rate limits per visitor behind Cloudflare (review item 1) | done |
+
+**B. Host-wide (owner actions only; this workstream does not touch them):**
+1. SSH: keys only, `PasswordAuthentication no`, `PermitRootLogin no` (or prohibit-password), a named sudo user.
+2. Firewall: only 80/443 public (ideally only from Cloudflare ranges), SSH only from known addresses; close 8000 (Coolify
+   UI over plain HTTP on the public IP), 6001/6002 and 8080 (Traefik dashboard) to the public.
+3. Unattended security updates (Ubuntu `unattended-upgrades`) and a reboot window.
+4. Coolify: admin with 2FA, kept up to date, UI behind HTTPS on its own hostname instead of http://IP:8000.
+5. Least privilege for automation: instead of root access through Remote Desktop Commander, a Coolify API token
+   scoped to the 2Tell project/team if the Coolify version supports it (else a dedicated Coolify team for 2Tell), and
+   root access withdrawn from this session.
+6. Off-server backups of everything on the host (all projects), encrypted, with periodic restore tests.
