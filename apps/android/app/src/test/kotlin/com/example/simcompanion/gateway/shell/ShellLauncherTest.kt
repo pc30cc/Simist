@@ -158,7 +158,8 @@ class ShellLauncherTest {
                 if (p.eventType == XmlPullParser.START_TAG && p.name == "locale") locales += p.getAttributeValue(ANDROID, "name")
             }
         }
-        assertEquals(listOf("en", "ar-EG", "zh-Hans", "id", "fa", "tr", "ur"), locales)
+        // Owner decision D34: English, Arabic (Egypt), Persian and Turkish only.
+        assertEquals(listOf("en", "ar-EG", "fa", "tr"), locales)
     }
 
     @Test

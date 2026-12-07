@@ -1413,8 +1413,8 @@ MUTATIONS=(
   "UA2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ServedFeatures.kt|if (holdsDialer) {|if (true) {|shell_suite"
   # ... call audio through the iPhone is shown as available while G2-MEDIA is open ...
   "UA3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/ShellAvailability.kt|val callAudio: Availability = Availability.NOT_YET|val callAudio: Availability = Availability.AVAILABLE|shell_suite"
-  # ... or a language loses a string (Urdu "Roaming").
-  "UL6|apps/android/app/src/main/res/values-ur/strings_shell.xml|<string name=\"shell_sim_roaming\">رومنگ</string>||l10n_suite"
+  # ... or a language loses a string (Arabic "Roaming"; Urdu until owner decision D34 removed the language).
+  "UL6|apps/android/app/src/main/res/values-ar/strings_shell.xml|<string name=\"shell_sim_roaming\">تجوال</string>||l10n_suite"
   # U5 review: a failed start (FAILED, link thread still held) shows "Link is off" with "Turn on link", which then
   # does nothing (U5-R3) ...
   "UA7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewayStatus.kt|link.phase == LinkTestController.Phase.FAILED -> LINK_FAILED|false -> LINK_FAILED|shell_suite"
@@ -1474,10 +1474,11 @@ MUTATIONS=(
   "US9|apps/ios/Sources/SimCompanionShell/CopiedData.swift|if liveCalls > 0 |if liveCalls > 1 |swift_suite"
   # D17 shell string tables, iOS (D21, step U4; scripts/check-l10n.py, pure Python). A language loses a key (Arabic
   # "Next"), a translation drops a positional argument (Turkish sample code), a draft loses its NEEDS NATIVE REVIEW
-  # header (Urdu), the English source promises quality ("HD"), or Arabic loses its dual plural form.
+  # header (Turkish; Urdu until owner decision D34 removed the language), the English source promises quality
+  # ("HD"), or Arabic loses its dual plural form.
   "UL1|apps/ios/App/SimCompanion/ar.lproj/Shell.strings|\"tour.next\" = \"التالي\";||l10n_suite"
   "UL2|apps/ios/App/SimCompanion/tr.lproj/Shell.strings|Örnek kodunuz %1\$@.|Örnek kodunuz %@.|l10n_suite"
-  "UL3|apps/ios/App/SimCompanion/ur.lproj/Shell.strings|DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (ur)|Draft (ur)|l10n_suite"
+  "UL3|apps/ios/App/SimCompanion/tr.lproj/Shell.strings|DRAFT 2026-12-06, machine-drafted for D17, NEEDS NATIVE REVIEW (tr)|Draft (tr)|l10n_suite"
   "UL4|apps/ios/App/SimCompanion/en.lproj/Shell.strings|\"pill.works\" = \"Works\";|\"pill.works\" = \"Works in HD\";|l10n_suite"
   "UL5|apps/ios/App/SimCompanion/ar.lproj/Shell.stringsdict|<key>two</key><string>%1\$lld رسالتان غير مقروءتين</string>||l10n_suite"
   # D17 iPhone root switch (D21, step U7). With the product shell as a second root, the one scenePhase hook must still
@@ -1560,10 +1561,11 @@ MUTATIONS=(
   "US28|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|public var callTargets: [ContactNumberRow] { numbers.filter { \$0.call.isAvailable } }|public var callTargets: [ContactNumberRow] { numbers }|swift_suite"
   "UI4|apps/ios/App/SimCompanion/Shell/ShellRootView.swift|.id(mode)|.id(mode).preferredColorScheme(.dark)|shell_ui_suite"
   # D37 (the gateway shell is standard Material 3, docs/product/ANDROID-MATERIAL-SHELL.md): the shell draws the D21
-  # preview's always-dark scheme on a light phone, a Persian page loses its taller lines, the tall lines are no taller,
-  # or one of the thirty styles is left at Material's height (ShellMaterialThemeTest) ...
+  # preview's always-dark scheme on a light phone, a Persian page loses its taller lines (Arabic and Persian have them
+  # since owner decision D34 removed Urdu), the tall lines are no taller, or one of the thirty styles is left at
+  # Material's height (ShellMaterialThemeTest) ...
   "UM1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellTheme.kt|fun choose(dark: Boolean): Choice = if (dark) Choice.DYNAMIC_DARK else Choice.DYNAMIC_LIGHT|fun choose(dark: Boolean): Choice = Choice.DYNAMIC_DARK|shell_suite"
-  "UM2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|private val TALL_SCRIPTS = setOf(\"ar\", \"fa\", \"ur\")|private val TALL_SCRIPTS = setOf(\"ar\", \"ur\")|shell_suite"
+  "UM2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|private val TALL_SCRIPTS = setOf(\"ar\", \"fa\")|private val TALL_SCRIPTS = setOf(\"ar\")|shell_suite"
   "UM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|fun TextStyle.taller() = copy(lineHeight = lineHeight * TALL_LINE_FACTOR)|fun TextStyle.taller() = copy(lineHeight = lineHeight)|shell_suite"
   "UM4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|labelSmallEmphasized = t.labelSmallEmphasized.taller(),||shell_suite"
   # ... the system bar icons stay light over the light page, as the D21 call forced them (ShellSystemBarsTest) ...

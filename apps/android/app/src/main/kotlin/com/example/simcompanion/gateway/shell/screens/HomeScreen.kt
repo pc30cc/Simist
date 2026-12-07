@@ -331,8 +331,8 @@ internal fun CallAudioSection() {
 
 /**
  * Short status parts ("Signal 3 of 4", "Good", "In service") on one line, joined by the language's own separator
- * (shell_status_join: " · " in English, a full-width comma in Chinese, the Arabic comma in ar, fa and ur, each part in
- * an isolate there), never by a fixed Latin " · ".
+ * (shell_status_join: " · " in English and Turkish, the Arabic comma in ar and fa, each part in an isolate there),
+ * never by a fixed Latin " · ".
  */
 @Composable
 internal fun joined(parts: List<String>): String =

@@ -9,9 +9,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * The development screens' strings keep their Persian copy (review R1-DEV-3). app/lint.xml turns MissingTranslation off
- * for values/strings.xml, because the shell's new locales (ar, zh-Hans, id, tr, ur) do not translate the development
- * strings; that also stopped lintDevelopmentDebug from failing when a development string had no Persian copy. This
- * test keeps that one check: every translatable string, plural and array of values/strings.xml is in
+ * for values/strings.xml, because the shell's other locales (ar, tr; owner decision D34) do not translate the
+ * development strings; that also stopped lintDevelopmentDebug from failing when a development string had no Persian
+ * copy. This test keeps that one check: every translatable string, plural and array of values/strings.xml is in
  * values-fa/strings.xml, with the same plural quantities, and Persian has nothing English lacks. JVM only; it reads
  * the files from the module's source tree (both stay byte-identical, scripts/check-dev-ui-contract.py).
  */

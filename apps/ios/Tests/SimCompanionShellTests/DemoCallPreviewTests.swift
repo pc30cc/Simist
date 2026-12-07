@@ -3,7 +3,7 @@
 // isolate, the SIM it comes in on, flagged as sample by the source), only the sample phone gives one, its buttons go
 // through the sample phone and do nothing and say so without touching the sample phone's store, it is refused while a
 // live call exists, it names no CallKit, sound or live path, and its words say what it is (made-up, nothing rings, no
-// call is made, you talk on the Android phone) in all seven languages.
+// call is made, you talk on the Android phone) in all four languages (owner decision D34).
 
 import Foundation
 import SimCompanionPhone
@@ -12,7 +12,7 @@ import SimCompanionProtocol
 import Testing
 
 private let now: UInt64 = 1_800_000_000_000
-private let languages = ["en", "ar", "zh-Hans", "id", "fa", "tr", "ur"]
+private let languages = ["en", "ar", "fa", "tr"]
 private let previewKeys: [ShellKey] = [.sampleCallOpen, .sampleCallOpenDetail, .sampleCallTitle, .sampleCallNote,
                                        .sampleCallAnswer, .sampleCallDecline]
 

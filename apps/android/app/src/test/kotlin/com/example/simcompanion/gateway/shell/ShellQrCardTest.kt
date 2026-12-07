@@ -36,8 +36,8 @@ import org.robolectric.annotation.Config
 /**
  * The shell's pairing code (QrCard, D17 step U6): while a code is on screen in PENDING_LOCAL_CONSENT the window is
  * FLAG_SECURE and keeps the screen on, and both flags go when the code goes (the iPhone read it, the window expired,
- * the pairing is stored); no accessibility text holds the payload; the code is laid out left to right under Arabic,
- * Persian and Urdu; it is at least 280 dp on a 360 dp phone; zxing reads back the bitmap it draws; and in the dark
+ * the pairing is stored); no accessibility text holds the payload; the code is laid out left to right under Arabic
+ * and Persian; it is at least 280 dp on a 360 dp phone; zxing reads back the bitmap it draws; and in the dark
  * theme it stays black on a white plate. Rendered with
  * PairStep under Robolectric (ShellRender). The fixture is the synthetic "typical" PB1 text of
  * packages/test-vectors/pairing/pairing-v1.json (QrBitmapDecodeTest); it holds no real key.
@@ -159,10 +159,6 @@ class ShellQrCardTest {
     @Test
     @Config(qualifiers = "fa-w360dp-h1600dp")
     fun theCodeIsNotMirroredInPersian() = assertLeftToRight()
-
-    @Test
-    @Config(qualifiers = "ur-w360dp-h1600dp")
-    fun theCodeIsNotMirroredInUrdu() = assertLeftToRight()
 
     @Test
     fun theCodeIsLeftToRightInEnglishToo() = assertLeftToRight(rtl = false)

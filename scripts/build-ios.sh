@@ -75,14 +75,15 @@ if [[ "$spec" == project-contacts.yml ]]; then
   say "OK: SimCompanionContacts.appex embedded (com.apple.contact.provider.extension)"
 fi
 
-# D17 (step U7): the display name (2Tell, owner decision D36), never localized (COPY-RULES section 1), and the seven
-# language folders the app ships in every configuration, each with the shell's tables and the localized Bluetooth and
-# camera prompts (InfoPlist.strings; Xcode may compile .strings to binary property lists, so they are read with plutil).
+# D17 (step U7): the display name (2Tell, owner decision D36), never localized (COPY-RULES section 1), and the four
+# language folders the app ships in every configuration (owner decision D34: en, ar, fa, tr), each with the shell's
+# tables and the localized Bluetooth and camera prompts (InfoPlist.strings; Xcode may compile .strings to binary
+# property lists, so they are read with plutil). The languages D34 removed (zh-Hans, id, ur) must not be in the app.
 display=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$plist" 2>/dev/null || true)
 [[ "$display" == "2Tell" ]] \
   || { say "FAIL: CFBundleDisplayName is '${display}', expected '2Tell'"; exit $EXIT_FAIL; }
 app="$(dirname "$plist")"
-for lang in en ar zh-Hans id fa tr ur; do
+for lang in en ar fa tr; do
   for file in Shell.strings Shell.stringsdict InfoPlist.strings; do
     [[ -f "$app/$lang.lproj/$file" ]] || { say "FAIL: $lang.lproj/$file missing from SimCompanion.app"; exit $EXIT_FAIL; }
   done
@@ -95,7 +96,10 @@ for lang in en ar zh-Hans id fa tr ur; do
     say "FAIL: $lang.lproj/InfoPlist.strings localizes CFBundleDisplayName or NSMicrophoneUsageDescription"; exit $EXIT_FAIL
   fi
 done
-say "OK: CFBundleDisplayName = 2Tell; en ar zh-Hans id fa tr ur lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts"
+for lang in zh-Hans id ur; do
+  [[ ! -e "$app/$lang.lproj" ]] || { say "FAIL: $lang.lproj is in SimCompanion.app (owner decision D34 removed it)"; exit $EXIT_FAIL; }
+done
+say "OK: CFBundleDisplayName = 2Tell; en ar fa tr lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts; no zh-Hans, id or ur"
 
 # D17 (step U10): the open-source licences the shell's Help and About show (LicencesView reads THIRD_PARTY_NOTICES from
 # the bundle; project.yml copies it as a resource): present in the built app and equal to the repository's file.

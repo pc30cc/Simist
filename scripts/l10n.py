@@ -3,15 +3,15 @@
 
 The development screens (diagnostics, LK1 session, pairing; docs/product/DEV-UI-CONTRACT.md) are English by design
 and read Localizable.strings. Only en.lproj and fa.lproj have one, and both stay byte-identical. The product shell adds
-ar, zh-Hans, id, tr and ur lproj folders; without a development table there, an iPhone set to one of those languages
-would fall back key by key in ways that depend on the bundle's development region. So each of the five gets an
-English copy of en.lproj/Localizable.strings under a header that says so. They are not translations: nobody reviews
-them (docs/l10n/REVIEW.md) and they must not be edited by hand. The folders still change the app's language: with ar
-or ur the development screens now run right to left, and zh-Hans, id or tr can change number and date formats there
-(docs/product/DEV-UI-CONTRACT.md section 7).
+the ar and tr lproj folders (owner decision D34; D28's zh-Hans, id and ur were removed); without a development table
+there, an iPhone set to one of those languages would fall back key by key in ways that depend on the bundle's
+development region. So each of the two gets an English copy of en.lproj/Localizable.strings under a header that says
+so. They are not translations: nobody reviews them (docs/l10n/REVIEW.md) and they must not be edited by hand. The
+folders still change the app's language: with ar the development screens run right to left, and tr can change number
+and date formats there (docs/product/DEV-UI-CONTRACT.md section 7).
 
 Commands:
-  scripts/l10n.py sync-dev [--root DIR]           write the five copies from en.lproj/Localizable.strings
+  scripts/l10n.py sync-dev [--root DIR]           write the two copies from en.lproj/Localizable.strings
   scripts/l10n.py sync-dev --check [--root DIR]   change nothing; fail when a copy is missing or differs from
                                                    the header followed by the English bytes
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 APP = "apps/ios/App/SimCompanion"
 SOURCE = "en.lproj/Localizable.strings"
-DEV_LANGS = ("ar", "zh-Hans", "id", "tr", "ur")
+DEV_LANGS = ("ar", "tr")
 HEADER = ("/* development screens, English by design, generated; do not translate "
           "(scripts/l10n.py sync-dev copies en.lproj/Localizable.strings) */\n")
 
@@ -65,8 +65,7 @@ def sync_dev(root, check):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
-    sd = sub.add_parser("sync-dev", help="generate (or --check) the English development tables of ar, zh-Hans, id, "
-                                         "tr and ur")
+    sd = sub.add_parser("sync-dev", help="generate (or --check) the English development tables of ar and tr")
     sd.add_argument("--check", action="store_true", help="change nothing; fail when a table is out of step")
     sd.add_argument("--root", default=str(Path(__file__).resolve().parent.parent), help="repository root")
     try:

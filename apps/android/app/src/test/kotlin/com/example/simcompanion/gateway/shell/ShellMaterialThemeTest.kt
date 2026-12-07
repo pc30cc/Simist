@@ -23,9 +23,10 @@ import kotlin.reflect.KProperty1
 
 /**
  * The gateway shell's Material 3 theme (owner decision D37; docs/product/ANDROID-MATERIAL-SHELL.md): the phone's own
- * dynamic colours, light or dark as the phone's setting says, and Material's type scale with taller lines for Arabic,
- * Persian and Urdu only. The choices are plain functions (ShellScheme, ShellType), checked on the JVM; ShellTheme is
- * then rendered under Robolectric in light, dark, Persian and English to check it applies them.
+ * dynamic colours, light or dark as the phone's setting says, and Material's type scale with taller lines for Arabic
+ * and Persian only (Urdu left the app with owner decision D34). The choices are plain functions (ShellScheme,
+ * ShellType), checked on the JVM; ShellTheme is then rendered under Robolectric in light, dark, Persian, Arabic and
+ * English to check it applies them.
  */
 @RunWith(RobolectricTestRunner::class)
 class ShellMaterialThemeTest {
@@ -96,9 +97,12 @@ class ShellMaterialThemeTest {
     }
 
     @Test
-    fun onlyArabicPersianAndUrduGetTallerLines() {
-        for (language in listOf("ar", "fa", "ur")) assertTrue(language, ShellType.needsTallLines(language))
-        for (language in listOf("en", "zh", "in", "id", "tr", "he", "")) assertFalse(language, ShellType.needsTallLines(language))
+    fun onlyArabicAndPersianGetTallerLines() {
+        for (language in listOf("ar", "fa")) assertTrue(language, ShellType.needsTallLines(language))
+        // Urdu is not an app language since D34: a phone set to it shows the shell in English, at Material's height.
+        for (language in listOf("en", "tr", "ur", "zh", "in", "id", "he", "")) {
+            assertFalse(language, ShellType.needsTallLines(language))
+        }
         assertEquals(1.25f, ShellType.TALL_LINE_FACTOR)
     }
 
@@ -131,8 +135,8 @@ class ShellMaterialThemeTest {
         assertEquals(ShellType.typography(tallLines = true).bodyLarge, renderedBodyLarge())
 
     @Test
-    @Config(qualifiers = "ur")
-    fun theUrduShellUsesTheTallLines() =
+    @Config(qualifiers = "ar")
+    fun theArabicShellUsesTheTallLines() =
         assertEquals(ShellType.typography(tallLines = true).bodyLarge, renderedBodyLarge())
 
     @Test

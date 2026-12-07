@@ -7,8 +7,8 @@
 # D17 step U12 (owner decision D21; docs/product/D17-UI-PLAN.md): an optional design-review set a person makes on
 # their own Mac for the owner and the native reviewers. iOS simulator screenshots of the product shell's sample
 # phone only (`-sc_ui product -sc_ui_demo YES`: made-up data, no command path, the sample banner on every screen), in
-# the seven languages (en, ar, zh-Hans, id, fa, tr, ur; ar, fa and ur right to left), each at the default text size and
-# at the largest accessibility text size (AX5, UIPreferredContentSizeCategoryName). The live mode is never opened here.
+# the app's four languages (owner decision D34: en, ar, fa, tr; ar and fa right to left), each at the default text size
+# and at the largest accessibility text size (AX5, UIPreferredContentSizeCategoryName). The live mode is never opened here.
 # The simulator has no Bluetooth link, no Android phone and no SIM: these pictures are review material, never evidence
 # of function and never DEVICE_VERIFIED. The non-English text in them is a draft that NEEDS NATIVE REVIEW, except
 # Persian, which the owner accepted as is on 2026-12-07 (D28) and checks in use (docs/l10n/REVIEW.md).
@@ -34,8 +34,8 @@ APP="$ROOT/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/SimCompani
 [[ -f "$APP/Info.plist" ]] || blocked "no Debug simulator app at $APP: run scripts/build-ios.sh simulator debug first"
 BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
 
-# language | AppleLocale (ar: Modern Standard Arabic as read in Egypt; zh-Hans: Simplified Chinese)
-LANGS=("en|en_US" "ar|ar_EG" "zh-Hans|zh_CN" "id|id_ID" "fa|fa_IR" "tr|tr_TR" "ur|ur_PK")
+# language | AppleLocale (ar: Modern Standard Arabic as read in Egypt)
+LANGS=("en|en_US" "ar|ar_EG" "fa|fa_IR" "tr|tr_TR")
 # size | UIPreferredContentSizeCategoryName | simctl ui content_size (the device setting, set as well where it works)
 SIZES=("default|UICTContentSizeCategoryL|large" "ax5|UICTContentSizeCategoryAccessibilityXXXL|accessibility-extra-extra-extra-large")
 
@@ -116,4 +116,4 @@ xcrun simctl ui "$udid" content_size large >/dev/null 2>&1 || true
   echo "files (sha256):"
   (cd "$OUT" && shasum -a 256 "${shots[@]}")
 } > "$OUT/MANIFEST.txt"
-say "OK: ${#shots[@]} screenshots (7 languages x default and AX5 text) in $OUT (MANIFEST.txt)"
+say "OK: ${#shots[@]} screenshots (${#LANGS[@]} languages x default and AX5 text) in $OUT (MANIFEST.txt)"

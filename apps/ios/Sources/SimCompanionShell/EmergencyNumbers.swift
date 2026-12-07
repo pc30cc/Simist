@@ -5,8 +5,10 @@
 // The list is a guard in front of the remote dial, not the emergency identification itself: it errs towards too many
 // numbers (a short code on it cannot be dialled through the Android phone), and the gateway still checks every number
 // with the platform's own emergency-number API and refuses it (`EMERGENCY_NUMBER_REFUSED`, MESSAGES.md). It covers the
-// common international numbers and those of the regions of the app's seven languages. Tests only call `route`; no
-// number is ever dialled by a test (spec QA-032).
+// common international numbers and those of the regions of the seven languages the shell was drafted in (D28). Owner
+// decision D34 left four app languages; the numbers of China, Indonesia and Pakistan stay: someone there may use the
+// app in English, and the list errs towards too many numbers. Tests only call `route`; no number is ever dialled by a
+// test (spec QA-032).
 
 import SimCompanionPhone
 
@@ -23,7 +25,7 @@ public enum EmergencyNumbers {
     public static let numbers: Set<String> = [
         // The numbers 3GPP handsets always treat as emergency numbers (112, 911; without a SIM also the others).
         "112", "911", "999", "000", "08", "110", "118", "119",
-        // Regions of the app's languages: Egypt, China, Indonesia, Iran, Turkey, Pakistan.
+        // Regions of the D28 languages (kept after D34): Egypt, China, Indonesia, Iran, Turkey, Pakistan.
         "122", "123", "126", "180", "120", "113", "115", "125", "155", "156", "158", "177", "15", "16", "1122",
         // Other common national numbers (South Asia, Europe, Oceania, the Gulf, the Americas, Southeast Asia, Africa).
         "100", "101", "102", "103", "104", "106", "107", "108", "111", "117", "144", "17", "18", "997", "998", "190",

@@ -1,9 +1,10 @@
 // Host tests of the product shell's string tables (step U4; docs/l10n/STYLE.md section 9, COPY-RULES.md section 10):
-// every ShellKey in all seven languages (Shell.strings for text, Shell.stringsdict for counts), the registry's
-// placeholders in English and the same placeholders in every translation and plural form, each language's CLDR plural
-// categories, the app name never translated, the permission texts (InfoPlist.strings) equal to project.yml in English,
-// and the five generated development tables equal to the English one. The tables are read from the repository
-// (#filePath) with PropertyListSerialization, the parser Foundation uses for .strings files, so this runs on Linux.
+// every ShellKey in all four languages (owner decision D34; Shell.strings for text, Shell.stringsdict for counts), the
+// registry's placeholders in English and the same placeholders in every translation and plural form, each language's
+// CLDR plural categories, the app name never translated, the permission texts (InfoPlist.strings) equal to project.yml
+// in English, and the two generated development tables equal to the English one. The tables are read from the
+// repository (#filePath) with PropertyListSerialization, the parser Foundation uses for .strings files, so this runs on
+// Linux.
 // scripts/check-l10n.py --ios checks the same files more strictly (syntax, headers, ledger, letters, direction).
 
 import Foundation
@@ -12,13 +13,13 @@ import SimCompanionProtocol
 import SimCompanionShell
 import Testing
 
-/// The seven lproj folders of the shell (English source first).
-let shellLanguages = ["en", "ar", "zh-Hans", "id", "fa", "tr", "ur"]
+/// The four lproj folders of the shell (English source first; owner decision D34 removed zh-Hans, id and ur).
+let shellLanguages = ["en", "ar", "fa", "tr"]
 
 /// The CLDR plural categories of each language (Shell.stringsdict).
 let shellPluralCategories: [String: Set<String>] = [
-    "en": ["one", "other"], "ar": ["zero", "one", "two", "few", "many", "other"], "zh-Hans": ["other"],
-    "id": ["other"], "fa": ["one", "other"], "tr": ["one", "other"], "ur": ["one", "other"],
+    "en": ["one", "other"], "ar": ["zero", "one", "two", "few", "many", "other"], "fa": ["one", "other"],
+    "tr": ["one", "other"],
 ]
 
 private let appDir = shellRepoRoot.appendingPathComponent("apps/ios/App/SimCompanion")
@@ -179,12 +180,12 @@ private func projectUsageTexts() throws -> [String: String] {
 
     @Test func theGeneratedDevelopmentTablesAreEnglishCopies() throws {
         // The development screens are English by design; en and fa stay byte-identical (contract check), and the
-        // five new lproj folders carry an English copy under a header that says so (scripts/l10n.py sync-dev).
+        // other two lproj folders (ar, tr) carry an English copy under a header saying so (scripts/l10n.py sync-dev).
         let en = try readStringsFile(tableURL("en", "Localizable.strings"))
         #expect(!en.isEmpty)
         #expect(try readStringsFile(tableURL("fa", "Localizable.strings")).count == en.count)
         let enBytes = try Data(contentsOf: tableURL("en", "Localizable.strings"))
-        for lang in ["ar", "zh-Hans", "id", "tr", "ur"] {
+        for lang in ["ar", "tr"] {
             let url = tableURL(lang, "Localizable.strings")
             #expect(try readStringsFile(url) == en, "\(lang)")
             let text = try String(contentsOf: url, encoding: .utf8)

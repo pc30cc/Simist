@@ -275,10 +275,10 @@ class ShellHomeSemanticsTest {
     }
 
     @Test
-    @Config(qualifiers = "b+zh+Hans-w411dp-h4000dp")
-    fun chineseStatusPartsUseAFullWidthCommaWithoutSpaces() {
+    @Config(qualifiers = "fa-w411dp-h4000dp")
+    fun persianStatusPartsUseTheArabicCommaInIsolates() {
         val r = ShellRender { HomeScreen(linked, actions, onSettings = {}, onShowPairing = {}) }
-        val battery = "${s(R.string.shell_battery_high)}\uFF0C${s(R.string.shell_battery_not_charging)}"
+        val battery = "\u200F\u2068${s(R.string.shell_battery_high)}\u2069\u060C \u2068${s(R.string.shell_battery_not_charging)}\u2069"
         assertTrue("$battery in ${statusLines(r)}", battery in statusLines(r))
         assertTrue(statusLines(r).none { " · " in it })
     }

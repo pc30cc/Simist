@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Right-to-left and large text in the gateway shell (D17 step U6): Arabic, Persian and Urdu lay the shell out right to
+ * Right-to-left and large text in the gateway shell (D17 step U6): Arabic and Persian lay the shell out right to
  * left (Settings, at the top bar's end, sits on the left), English left to right; at font scale 2.0 on a 360 dp phone
  * no hero text can be clipped or cut short (it wraps within the screen: no line limit, no fixed height), for every
  * GatewayStatus.
@@ -51,10 +51,6 @@ class ShellRtlFontScaleTest {
     @Test
     @Config(qualifiers = "fa-w360dp-h800dp")
     fun persianIsRightToLeft() = assertDirection(rtl = true)
-
-    @Test
-    @Config(qualifiers = "ur-w360dp-h800dp")
-    fun urduIsRightToLeft() = assertDirection(rtl = true)
 
     @Test
     @Config(qualifiers = "en-w360dp-h800dp")
