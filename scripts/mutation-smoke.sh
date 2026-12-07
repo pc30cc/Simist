@@ -1559,6 +1559,27 @@ MUTATIONS=(
   "US27|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|if case .unavailable(let reason?) = state, !out.contains(reason) { out.append(reason) }|if case .unavailable(let reason?) = state { out.append(reason) }|swift_suite"
   "US28|apps/ios/Sources/SimCompanionShell/ContactsPresenter.swift|public var callTargets: [ContactNumberRow] { numbers.filter { \$0.call.isAvailable } }|public var callTargets: [ContactNumberRow] { numbers }|swift_suite"
   "UI4|apps/ios/App/SimCompanion/Shell/ShellRootView.swift|.id(mode)|.id(mode).preferredColorScheme(.dark)|shell_ui_suite"
+  # D37 (the gateway shell is standard Material 3, docs/product/ANDROID-MATERIAL-SHELL.md): the shell draws the D21
+  # preview's always-dark scheme on a light phone, a Persian page loses its taller lines, the tall lines are no taller,
+  # or one of the thirty styles is left at Material's height (ShellMaterialThemeTest) ...
+  "UM1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellTheme.kt|fun choose(dark: Boolean): Choice = if (dark) Choice.DYNAMIC_DARK else Choice.DYNAMIC_LIGHT|fun choose(dark: Boolean): Choice = Choice.DYNAMIC_DARK|shell_suite"
+  "UM2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|private val TALL_SCRIPTS = setOf(\"ar\", \"fa\", \"ur\")|private val TALL_SCRIPTS = setOf(\"ar\", \"ur\")|shell_suite"
+  "UM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|fun TextStyle.taller() = copy(lineHeight = lineHeight * TALL_LINE_FACTOR)|fun TextStyle.taller() = copy(lineHeight = lineHeight)|shell_suite"
+  "UM4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|labelSmallEmphasized = t.labelSmallEmphasized.taller(),||shell_suite"
+  # ... the system bar icons stay light over the light page, as the D21 call forced them (ShellSystemBarsTest) ...
+  "UM5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|        enableEdgeToEdge()|        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))|shell_suite"
+  # ... a failed link is shown in the attention colour, or linked not in the colour of what works (StatusToneTest) ...
+  "UM6|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/StatusTone.kt|GatewayStatus.LINK_FAILED -> ERROR|GatewayStatus.LINK_FAILED -> ATTENTION|shell_suite"
+  "UM7|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/StatusTone.kt|GatewayStatus.LINKED -> POSITIVE|GatewayStatus.LINKED -> INFO|shell_suite"
+  # ... the setup progress bar lags a step behind (GatewaySetupFlowTest) ...
+  "UM8|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/GatewaySetupFlow.kt|if (number in 1..NUMBERED) number.toFloat() / NUMBERED else null|if (number in 1..NUMBERED) (number - 1).toFloat() / NUMBERED else null|shell_suite"
+  # ... the pairing code's plate takes the theme's surface, so in the dark theme the code is no longer dark on light
+  # (ShellQrCardTest) ...
+  "UM9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|val plate = ShellColors.QrPlate|val plate = androidx.compose.material3.MaterialTheme.colorScheme.surface|shell_suite"
+  # ... or a numbered step no longer says "Setup n of 5" as its state, or a clickable list row is not a button for
+  # TalkBack (ShellPagesSemanticsTest).
+  "UM10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/ShellPage.kt|modifier = Modifier.clearAndSetSemantics { stateDescription = label },|modifier = Modifier,|shell_suite"
+  "UM11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/components/ShellList.kt|modifier = modifier.semantics { role = Role.Button },|modifier = modifier,|shell_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...
   "KB21|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/GattServerTransport.kt|            resetService()||link_suite"

@@ -3,7 +3,10 @@ package com.example.simcompanion.gateway.shell
 import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.simcompanion.gateway.R
@@ -11,7 +14,10 @@ import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.gateway.shell.model.PermissionChecklist
 import com.example.simcompanion.gateway.shell.screens.PairStep
 import com.example.simcompanion.gateway.shell.screens.QrLayoutDirection
+import com.example.simcompanion.gateway.shell.screens.QrPlateColor
 import com.example.simcompanion.gateway.shell.screens.qrCardBitmap
+import com.example.simcompanion.gateway.ui.theme.ShellColors
+import com.example.simcompanion.gateway.ui.theme.ShellSurfaces
 import com.example.simcompanion.protocol.PairingState
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -31,7 +37,8 @@ import org.robolectric.annotation.Config
  * The shell's pairing code (QrCard, D17 step U6): while a code is on screen in PENDING_LOCAL_CONSENT the window is
  * FLAG_SECURE and keeps the screen on, and both flags go when the code goes (the iPhone read it, the window expired,
  * the pairing is stored); no accessibility text holds the payload; the code is laid out left to right under Arabic,
- * Persian and Urdu; it is at least 280 dp on a 360 dp phone; and zxing reads back the bitmap it draws. Rendered with
+ * Persian and Urdu; it is at least 280 dp on a 360 dp phone; zxing reads back the bitmap it draws; and in the dark
+ * theme it stays black on a white plate. Rendered with
  * PairStep under Robolectric (ShellRender). The fixture is the synthetic "typical" PB1 text of
  * packages/test-vectors/pairing/pairing-v1.json (QrBitmapDecodeTest); it holds no real key.
  */
@@ -122,6 +129,27 @@ class ShellQrCardTest {
         val source = RGBLuminanceSource(w * f, bitmap.height * f, scaled)
         val result = QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), mapOf(DecodeHintType.TRY_HARDER to true))
         assertEquals(typical, result.text)
+    }
+
+    /**
+     * In the dark theme (D37: the shell follows the phone's light or dark setting) the page around the code is dark, but
+     * the code stays dark on light: the plate under it is still pure white and the bitmap only pure black and white, as
+     * the iPhone camera reads it.
+     */
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp-night")
+    fun theCodeStaysDarkOnAWhitePlateInTheDarkTheme() {
+        var page: Color? = null
+        val r = ShellRender {
+            page = ShellSurfaces.page(MaterialTheme.colorScheme)
+            PairStep(facts(code()), ShellActions(), onBack = {})
+        }
+        assertTrue("the page is dark: $page", page!!.luminance() < 0.2f)
+        assertEquals("the plate", Color.White, r.qrNodes().single().config[QrPlateColor])
+        assertEquals(Color.White, ShellColors.QrPlate)
+        val bitmap = qrCardBitmap(typical).asAndroidBitmap()
+        val px = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        assertEquals(setOf(android.graphics.Color.BLACK, android.graphics.Color.WHITE), px.toSet())
     }
 
     @Test
