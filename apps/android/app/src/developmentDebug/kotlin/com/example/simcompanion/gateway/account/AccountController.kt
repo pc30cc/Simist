@@ -265,7 +265,8 @@ class AccountController private constructor(private val graph: AccountGraph) {
      * never moves to another server (were it to, its sealed origin keeps its token from being sent there).
      */
     fun saveDevServer(url: String, enabled: Boolean) {
-        if (signedIn || busy || !stateKnown) return
+        if (signedIn) return
+        if (busy || !stateKnown) return
         if (enabled && ServiceEndpoint.developmentServer(url) == null) {
             notice = Notice.DevServerInvalid
             return

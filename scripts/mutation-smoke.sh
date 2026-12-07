@@ -1332,25 +1332,78 @@ MUTATIONS=(
   # ... sign-out keeps the tokens ...
   "NA9|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|        end(SignedOutReason.USER)||account_suite"
   # ... a second 401 gets another retry ...
-  "NA10|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|val r2 = call(second)|val r2 = call(second).let { if (it is Outcome.Failed && it.error == AccountError.Unauthenticated) call(second) else it }|account_suite"
+  "NA10|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|val r2 = call(second.token)|val r2 = call(second.token).let { if (it is Outcome.Failed && it.error == AccountError.Unauthenticated) call(second.token) else it }|account_suite"
   # ... the stored refresh token shows in a value's text (logs, crash reports) ...
   "NA11|apps/android/account/src/main/kotlin/com/example/simcompanion/account/SessionStore.kt|StoredSession(refresh=redacted, expiresAt=|StoredSession(refresh=\$refreshToken, expiresAt=|account_suite"
   # ... a 429 on a GET is repeated instead of honouring Retry-After ...
   "NA12|apps/android/account/src/main/kotlin/com/example/simcompanion/account/RetryPolicy.kt|setOf(502, 503, 504)|setOf(429, 502, 503, 504)|account_suite"
   # ... or a body that arrives a byte at a time is read to its end past the hard deadline.
   "NA13|apps/android/account/src/main/kotlin/com/example/simcompanion/account/UrlConnectionTransport.kt|if (System.nanoTime() - deadline >= 0) throw TransportException(TransportException.Kind.TIMEOUT, sent = true)|Unit|account_suite"
+  # ... (review round 1) a failed refresh ends the session for a network failure, a 429, another refusal or a 401 that
+  # is not refresh_invalid ...
+  "NA14|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|                AccountError.SessionEnded -> {|                AccountError.SessionEnded, is AccountError.Network -> {|account_suite"
+  "NA15|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|                AccountError.SessionEnded -> {|                AccountError.SessionEnded, is AccountError.RateLimited -> {|account_suite"
+  "NA16|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|                AccountError.SessionEnded -> {|                AccountError.SessionEnded, is AccountError.Refused -> {|account_suite"
+  "NA17|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|                AccountError.SessionEnded -> {|                AccountError.SessionEnded, AccountError.Unauthenticated -> {|account_suite"
+  # ... the transport sends a request that is not in the account API's table ...
+  "NA18|apps/android/account/src/main/kotlin/com/example/simcompanion/account/UrlConnectionTransport.kt|require(AccountRoutes.permits(request)) { \"not an account API request\" }|Unit|account_suite"
+  # ... a POST is buffered instead of streamed with a fixed length (on the JDK a buffered POST is resent once) ...
+  "NA19|apps/android/account/src/main/kotlin/com/example/simcompanion/account/UrlConnectionTransport.kt|if (postMode == PostMode.FIXED_LENGTH) conn.setFixedLengthStreamingMode(body?.size ?: 0)|Unit|account_suite"
+  # ... a stored session is used with a client for another server ...
+  "NA20|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|if (s.origin == origin) return s|return s|account_suite"
+  # ... a sign-in whose token cannot be sealed keeps the server session (no logout with the new access token) ...
+  "NA21|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|api.logout(tokens.accessToken)|Unit|account_suite"
+  # ... a second 401 that arrives after another sign-in ends the new session ...
+  "NA22|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|if (generation != second.generation) return r2|if (false) return r2|account_suite"
+  # ... the access token's lifetime counts from the answer instead of the request ...
+  "NA23|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|access = Access(tokens.accessToken, requestStarted + tokens.accessExpiresInSeconds * 1000)|access = Access(tokens.accessToken, clock.elapsedMillis() + tokens.accessExpiresInSeconds * 1000)|account_suite"
+  # ... a route without a body in the contract gets one ...
+  "NA24|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountApi.kt|post(\"/v1/customer/logout\", null, access)|post(\"/v1/customer/logout\", buildJsonObject { }, access)|account_suite"
+  # ... or the screen is not told when the stored session became unreadable.
+  "NA25|apps/android/account/src/main/kotlin/com/example/simcompanion/account/AccountSession.kt|if (wasSignedIn) notifyState()|Unit|account_suite"
   # The network isolation check (scripts/check-network-isolation.sh --self-test): a first-party class outside :account
-  # may reference network APIs (N1), an :account class may reach Android or other first-party code (N2), a release
-  # APK may declare INTERNET (N4).
-  "NI1|scripts/check-network-isolation.sh|if [[ \"\$cls\" != \"\$ACCOUNT_PKG\"* ]]; then|if false; then|netiso_suite"
+  # may reference network APIs (N1), an :account class may reach Android or other first-party code (N2), the release
+  # APK may declare INTERNET (N4); review round 1: an account or glue class may be referenced or named from outside
+  # (N6), the glue may reach Android device APIs, other first-party code, system services or content URIs (N7), the
+  # network security config may allow cleartext, user CAs or other elements (N8), a dexdump failure, a short read or
+  # extra code in the APK may pass (N9), the variant may not match the badging (N10), the lab APK may lack INTERNET,
+  # carry the account client or have no lab network reference (NL), the allowlist may take a prefix (N3), a D8 stub
+  # with no self-reference may pass (N3), and the account module's positive control or reflection rule may be lost.
+  "NI1|scripts/check-network-isolation.sh|echo \"  FAIL N1 [\$label]: \$cls references \$what\"; bad=1|:|netiso_suite"
   "NI2|scripts/check-network-isolation.sh|if (index(ref, acc) != 1) emit(\"ACCDEP\", cls, ref)|if (0) emit(\"ACCDEP\", cls, ref)|netiso_suite"
   "NI3|scripts/check-network-isolation.sh|if [ \"\$internet\" = 1 ]; then echo \"  FAIL N4|if false; then echo \"  FAIL N4|netiso_suite"
+  "NI4|scripts/check-network-isolation.sh|emit(\"XREF\", cls, ref)|ref = ref|netiso_suite"
+  "NI5|scripts/check-network-isolation.sh|emit(\"XSTR\", cls, s)|s = s|netiso_suite"
+  "NI6|scripts/check-network-isolation.sh|while (match(line, gluedeny))|while (0)|netiso_suite"
+  "NI7|scripts/check-network-isolation.sh|if (ref !~ gluefpok) emit(\"GLUEDEP\", cls, ref)|if (0) emit(\"GLUEDEP\", cls, ref)|netiso_suite"
+  "NI8|scripts/check-network-isolation.sh|if (match(\$0, gluemeth)) emit(\"GLUEDEP\", cls, substr(\$0, RSTART, RLENGTH))|if (0) emit(\"GLUEDEP\", cls, \"\")|netiso_suite"
+  "NI9|scripts/check-network-isolation.sh|if (s ~ gluestr) emit(\"GLUEDEP\", cls, s)|if (0) emit(\"GLUEDEP\", cls, s)|netiso_suite"
+  "NI10|scripts/check-network-isolation.sh|if [ \"\$got\" != \"\$want\" ]; then|if false; then|netiso_suite"
+  "NI11|scripts/check-network-isolation.sh|if (base_clear != \"false\")|if (0)|netiso_suite"
+  "NI12|scripts/check-network-isolation.sh|if (v != \"system\") print \"BAD certificates src=\" v|if (0) print \"BAD certificates src=\" v|netiso_suite"
+  "NI13|scripts/check-network-isolation.sh|if (!ok) print \"BAD element \"|if (0) print \"BAD element \"|netiso_suite"
+  "NI14|scripts/check-network-isolation.sh|if (dc_clear[dom_dc[d]] == \"true\") {|if (0) {|netiso_suite"
+  "NI15|scripts/check-network-isolation.sh|if [ \"\$rc\" -ne 0 ]; then echo \"  FAIL N9|if false; then echo \"  FAIL N9|netiso_suite"
+  "NI16|scripts/check-network-isolation.sh|if [ \"\$got\" -lt \"\$want\" ]; then echo \"  FAIL N9|if false; then echo \"  FAIL N9|netiso_suite"
+  "NI17|scripts/check-network-isolation.sh|echo \"  FAIL N9 [\$label]: code the check does not read: \$e\"; bad=1|:|netiso_suite"
+  "NI18|scripts/check-network-isolation.sh|echo \"  FAIL N10 [\$label]: the file name says \$v|return 0; echo \"  FAIL N10 [\$label]: the file name says \$v|netiso_suite"
+  "NI19|scripts/check-network-isolation.sh|if [ \"\$internet\" = 0 ]; then echo \"  FAIL NL|if false; then echo \"  FAIL NL|netiso_suite"
+  "NI20|scripts/check-network-isolation.sh|echo \"  FAIL NL [\$label]: the lab APK carries the account client\"; bad=1|:|netiso_suite"
+  "NI21|scripts/check-network-isolation.sh|if [ \"\$variant\" = labDebug ] && [ \"\$n_lab\" = 0 ]; then|if false; then|netiso_suite"
+  "NI22|scripts/check-network-isolation.sh|if [[ ! \"\$entry\" =~ \$DESCRIPTOR_RE ]]; then|if false; then|netiso_suite"
+  "NI23|scripts/check-network-isolation.sh|if (match(cls, netre) && RSTART == 1 && RLENGTH == length(cls)) emit(\"NETDEF\", cls, cls)|cls = cls|netiso_suite"
+  "NI24|scripts/check-network-isolation.sh|if [ \"\$variant\" = developmentDebug ] && [ \"\$has_account\" = 1 ] && [ \"\$n_acc\" = 0 ]; then|if false; then|netiso_suite"
+  "NI25|scripts/check-network-isolation.sh|if (match(\$0, accrefl)) emit(\"ACCDEP\", cls, substr(\$0, RSTART, RLENGTH))|if (0) emit(\"ACCDEP\", cls, \"\")|netiso_suite"
   # The development debug glue: the account entry shows in a build that is not debuggable, the account screen is
-  # exported, the development server is used in a build that is not debuggable, or any address is saved as one.
+  # exported, the development server is used in a build that is not debuggable, or any address is saved as one; review
+  # round 1: the development server can be changed while signed in, or a sign-up refused for old legal versions does
+  # not load the current ones.
   "NG1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/AccountEntry.kt|        if (!debug) return null||account_glue_suite"
   "NG2|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|account_glue_suite"
   "NG3|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountGraph.kt|if (debug && setting.enabled)|if (setting.enabled)|account_glue_suite"
-  "NG4|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountController.kt|if (enabled && ServiceEndpoint.developmentOverride(url) == null) {|if (false) {|account_glue_suite"
+  "NG4|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountController.kt|if (enabled && ServiceEndpoint.developmentServer(url) == null) {|if (false) {|account_glue_suite"
+  "NG5|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountController.kt|        if (signedIn) return|        if (false) return|account_glue_suite"
+  "NG6|apps/android/app/src/developmentDebug/kotlin/com/example/simcompanion/gateway/account/AccountController.kt|                        loadLegal()||account_glue_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"

@@ -161,6 +161,9 @@ extract() {
     }' "$1" > "$2"
 }
 
+# An allowlist entry: one exact class descriptor (no * or other pattern characters).
+DESCRIPTOR_RE='^L[A-Za-z0-9_$/]+;$'
+
 # allowed CLASS: 0 when the allowlist lists CLASS (exact descriptor).
 allowed() {
   local c="$1" e
@@ -179,11 +182,9 @@ load_allowlist() {
     if [ -z "$entry" ] || [ "$reason" = "$line" ] || [ -z "${reason//[[:space:]]/}" ]; then
       echo "  ! allowlist line without an entry and a reason: $line"; return 1
     fi
-    case "$entry" in
-      L*\;) ;;
-      *) echo "  ! allowlist entry is not one exact class descriptor (no prefixes): $entry"; return 1 ;;
-    esac
-    case "$entry" in *'*'*) echo "  ! allowlist entry is not one exact class descriptor (no prefixes): $entry"; return 1 ;; esac
+    if [[ ! "$entry" =~ $DESCRIPTOR_RE ]]; then
+      echo "  ! allowlist entry is not one exact class descriptor (no prefixes): $entry"; return 1
+    fi
     ALLOW+=("$entry")
   done < "$ALLOWLIST"
 }
@@ -580,10 +581,13 @@ $acc"
   run_case lab_control_missing "$L" 1 NL "$third"
   # N3: the allowlist accepts exact class descriptors only.
   local got
-  printf '%s\n' 'Landroid/net/http/*|a prefix' > "$tmp/allow_prefix.txt"
-  got=pass; ALLOWLIST="$tmp/allow_prefix.txt" load_allowlist > "$tmp/allow_prefix.out" 2>&1 || got=fail
-  if [ "$got" = fail ]; then echo "  FAIL N3 [allowlist]: prefix refused" >> "$tmp/allow_prefix.out"; fi
-  report allowlist_prefix_refused N3 "$got" "$tmp/allow_prefix.out"
+  local pfx
+  for pfx in 'Landroid/net/http/*' 'Landroid/net/http/*;' 'Landroid/net/http/'; do
+    printf '%s\n' "$pfx|a prefix" > "$tmp/allow_prefix.txt"
+    got=pass; ALLOWLIST="$tmp/allow_prefix.txt" load_allowlist > "$tmp/allow_prefix.out" 2>&1 || got=fail
+    if [ "$got" = fail ]; then echo "  FAIL N3 [allowlist]: prefix refused" >> "$tmp/allow_prefix.out"; fi
+    report "allowlist_prefix_refused $pfx" N3 "$got" "$tmp/allow_prefix.out"
+  done
   ALLOWLIST="$tmp/allow.txt"; load_allowlist >/dev/null
   # N8
   local nsc_rel="E: network-security-config (line=9)
