@@ -2,7 +2,10 @@
 # Covered: protocol vectors + Kotlin + Swift (Linux) + differential tests, the Rust secure session (cargo test,
 # cargo deny, binding check, Kotlin binding tests), the Android debug build with unit tests and lint, the iOS
 # xcframework + Swift package tests on macOS and the unsigned iOS simulator build, the SIM-CONTROL reports'
-# self-tests and the run scripts' case lists under zsh.
+# self-tests, the run scripts' case lists under zsh, their keyed line tag (a fictional number only) and the check that
+# evidence withholds the line tag, the LAB-001 report's self-test and its run scripts' syntax, the ADR-0009 run
+# report's self-test and the run scripts' zsh self-test, the BAT-1 battery report's self-test with its read-back
+# scripts' syntax, and the BAT-1 release-clean check (no battery-run tooling in the developmentRelease APK).
 # Admin panel paths (apps/admin, services, infrastructure) run only in admin.yml, and admin-only changes skip
 # these mobile jobs.
 # Not covered, by design: signing, release builds, store uploads, release keys, device tests. No secrets are used.
@@ -69,12 +72,26 @@ jobs:
           rm "$RUNNER_TEMP/swift.tgz"
           echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/swift/usr/bin/swift" --version
-      - name: SIM-CONTROL reports (--self-test, synthetic lines) and the run scripts' case lists under zsh
+      - name: SIM-CONTROL reports (--self-test, synthetic lines), the run scripts' case lists and keyed line tag (zsh)
         run: |
           sudo apt-get install -y -q --no-install-recommends zsh
           python3 -I scripts/mac/sim-control-report.py --self-test
           python3 -I scripts/mac/sim-control-preflight-report.py --self-test
           scripts/check-sim-control-cases.sh
+      - name: LAB-001 report (--self-test, synthetic lines) and the lab run scripts' syntax (audio r2 U8)
+        run: |
+          python3 -I scripts/mac/lab-001-report.py --self-test
+          bash -n scripts/mac/lab-001-run.sh
+          bash -n scripts/mac/lab-helper-start.sh
+      - name: ADR-0009 run report (--self-test, synthetic lines) and the run scripts' zsh behaviours (stubs, no phone)
+        run: |
+          python3 -I scripts/mac/lk1-background-report.py --self-test
+          zsh scripts/mac/zsh-self-test.zsh
+      - name: BAT-1 battery report (--self-test, synthetic lines) and the read-back scripts' syntax
+        run: |
+          python3 -I scripts/mac/lk1-battery-report.py --self-test
+          zsh -n scripts/mac/lk1-battery-readback.sh
+          bash -n scripts/mac/check-release-clean.sh
       - name: Protocol vectors, Kotlin, Swift, differential (scripts/test-protocol.sh)
         run: scripts/test-protocol.sh
       - name: Secure session (cargo test, cargo deny, bindings check, Kotlin binding tests)
@@ -124,9 +141,11 @@ jobs:
       - name: LAB-001 lab module tests and build (labhelper tests, lab glue tests, lab debug APK)
         run: |
           cd apps/android
-          ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' :app:assembleLabDebug
+          ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' :app:assembleLabDebug
       - name: LAB-001 isolation check (no lab/helper/hidden-API symbols in the development variants)
         run: scripts/check-lab-isolation.sh
+      - name: BAT-1 release-clean check (no battery-run history, series or exact-alarm permission in developmentRelease)
+        run: scripts/mac/check-release-clean.sh
       - name: Keep test and lint reports (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -173,3 +192,8 @@ jobs:
           path: build/ios/build-info.txt
           retention-days: 7
           if-no-files-found: ignore
+      # D22 switch 3: the opt-in contacts build (apps/ios/project-contacts.yml) compiles the Contact Provider extension
+      # and the app's ContactProvider calls; unsigned, so no App Group registration is needed. After the record above,
+      # which stays the default build's.
+      - name: iOS simulator build with the Contact Provider extension (opt-in, Debug, unsigned)
+        run: SC_CONTACT_PROVIDER=1 scripts/build-ios.sh simulator debug

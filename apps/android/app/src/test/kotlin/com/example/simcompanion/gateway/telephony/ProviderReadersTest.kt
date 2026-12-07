@@ -16,6 +16,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.CallLog
+import android.os.Looper
+import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Telephony
 import com.example.simcompanion.gateway.telephony.calllog.CallLogReader
@@ -23,7 +25,10 @@ import com.example.simcompanion.gateway.telephony.calllog.CallLogType
 import com.example.simcompanion.gateway.telephony.common.PrefsKeyValueStore
 import com.example.simcompanion.gateway.telephony.common.ProviderSelection
 import com.example.simcompanion.gateway.telephony.common.Refusal
+import com.example.simcompanion.gateway.telephony.common.TelEvent
 import com.example.simcompanion.gateway.telephony.common.TelephonyRole
+import com.example.simcompanion.gateway.telephony.contacts.ContactIdSalt
+import com.example.simcompanion.gateway.telephony.contacts.ContactIds
 import com.example.simcompanion.gateway.telephony.contacts.ContactPhone
 import com.example.simcompanion.gateway.telephony.contacts.ContactsReader
 import com.example.simcompanion.gateway.telephony.contacts.PhoneKind
@@ -43,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 
 /**
@@ -653,8 +659,8 @@ class FakeContactsProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
         db = SQLiteDatabase.create(null)
-        db.execSQL("CREATE TABLE data (_id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, mimetype TEXT, display_name TEXT, data1 TEXT, data2 INTEGER, data3 TEXT, starred INTEGER)")
-        db.execSQL("CREATE TABLE raw_contacts (_id INTEGER PRIMARY KEY, version INTEGER, deleted INTEGER)")
+        db.execSQL("CREATE TABLE data (_id INTEGER PRIMARY KEY AUTOINCREMENT, contact_id INTEGER, mimetype TEXT, display_name TEXT, data1 TEXT, data2 INTEGER, data3 TEXT, starred INTEGER, lookup TEXT)")
+        db.execSQL("CREATE TABLE raw_contacts (_id INTEGER PRIMARY KEY, contact_id INTEGER, version INTEGER, deleted INTEGER)")
         return true
     }
 
@@ -677,21 +683,36 @@ class FakeContactsProvider : ContentProvider() {
 
 @RunWith(RobolectricTestRunner::class)
 class ContactsReaderTest {
-    @Test fun readsPhonesOncePerNumberAndAVersionThatChanges() {
-        val p = Robolectric.setupContentProvider(FakeContactsProvider::class.java, "com.android.contacts")
-        fun phone(contact: Long, name: String, number: String, type: Int, label: String? = null, starred: Int = 0) =
-            p.db.insert("data", null, ContentValues().apply {
-                put("contact_id", contact); put("mimetype", Phone.CONTENT_ITEM_TYPE); put("display_name", name)
-                put("data1", number); put("data2", type); put("data3", label); put("starred", starred)
-            })
-        phone(1, "Test Person B", Synthetic.NUMBER_B, Phone.TYPE_WORK)
-        phone(2, "Test Person A", Synthetic.NUMBER_A, Phone.TYPE_MOBILE, starred = 1)
-        phone(2, "Test Person A", "+1 000 000 0001", Phone.TYPE_HOME) // the same number written differently
-        phone(2, "Test Person A", "7000", Phone.TYPE_CUSTOM, "Studio")
-        p.db.insert("raw_contacts", null, ContentValues().apply { put("_id", 1); put("version", 1); put("deleted", 0) })
-        val reader = ContactsReader(RuntimeEnvironment.getApplication().contentResolver, RecordingLog())
+    private val epoch = "epoch-1"
+    private val salt = ByteArray(ContactIdSalt.BYTES) { (it * 7).toByte() }
+    private fun provider() = Robolectric.setupContentProvider(FakeContactsProvider::class.java, "com.android.contacts")
+    private fun reader(log: RecordingLog = RecordingLog(), s: ByteArray = salt) =
+        ContactsReader(RuntimeEnvironment.getApplication().contentResolver, log, ContactIds { s })
 
-        val all = reader.all()
+    private fun FakeContactsProvider.phone(contact: Long, name: String, number: String, type: Int, label: String? = null,
+                                           starred: Int = 0, lookup: String? = "lk-$contact") =
+        db.insert("data", null, ContentValues().apply {
+            put("contact_id", contact); put("mimetype", Phone.CONTENT_ITEM_TYPE); put("display_name", name)
+            put("data1", number); put("data2", type); put("data3", label); put("starred", starred); put("lookup", lookup)
+        })
+
+    private fun FakeContactsProvider.raw(id: Long, contact: Long, version: Long = 1) =
+        db.insert("raw_contacts", null, ContentValues().apply {
+            put("_id", id); put("contact_id", contact); put("version", version); put("deleted", 0)
+        })
+
+    @Test fun readsPhonesOncePerNumberAndAVersionThatChanges() {
+        val p = provider()
+        p.phone(1, "Test Person B", Synthetic.NUMBER_B, Phone.TYPE_WORK)
+        p.phone(2, "Test Person A", Synthetic.NUMBER_A, Phone.TYPE_MOBILE, starred = 1)
+        p.phone(2, "Test Person A", "+1 000 000 0001", Phone.TYPE_HOME) // the same number written differently
+        p.phone(2, "Test Person A", "7000", Phone.TYPE_CUSTOM, "Studio")
+        p.raw(1, contact = 1)
+        p.raw(2, contact = 2)
+        val log = RecordingLog()
+        val reader = reader(log)
+
+        val all = reader.all(epoch)!!
         assertEquals(listOf("Test Person A", "Test Person B"), all.map { it.displayName })
         assertEquals(listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null), ContactPhone("7000", PhoneKind.OTHER, "Studio")),
             all[0].phones)
@@ -703,10 +724,129 @@ class ContactsReaderTest {
         p.db.execSQL("UPDATE raw_contacts SET version = 2 WHERE _id = 1")
         val v2 = reader.version()
         assertTrue(v1.isNotEmpty() && v1 != v2)
+        p.db.execSQL("UPDATE raw_contacts SET contact_id = 2 WHERE _id = 1") // a join moves the raw contact
+        assertTrue(reader.version() != v2)
         p.denyReads = true
         assertEquals("", reader.version())
-        assertTrue(reader.all().isEmpty())
+        assertNull("a refused read is not an empty address book", reader.all(epoch))
         assertNull(reader.nameFor(Synthetic.NUMBER_A))
+        assertTrue(log.all.contains(TelEvent.PROVIDER_REFUSED.name))
+        assertFalse("no name or number in the log", log.all.contains("Test Person") || log.all.contains(Synthetic.NUMBER_A))
+    }
+
+    @Test fun stableIdsAreSaltedLookupKeysThatSurviveReaggregation() {
+        val p = provider()
+        p.phone(10, "Test Person A", Synthetic.NUMBER_A, Phone.TYPE_MOBILE, lookup = "0r10-SYNTHETICLOOKUP")
+        p.phone(11, "Test Person B", Synthetic.NUMBER_B, Phone.TYPE_MOBILE, lookup = null)
+        p.raw(1, contact = 10)
+        p.raw(2, contact = 11)
+        val first = reader().all(epoch)!!.associateBy { it.displayName }
+        val a = first.getValue("Test Person A").stableId
+        assertTrue(a.matches(Regex("[0-9a-f]{32}")))
+        assertFalse("the raw lookup key is never sent", a.contains("synthetic", ignoreCase = true))
+        assertEquals("no lookup key, no stable id", "", first.getValue("Test Person B").stableId)
+        assertEquals(a, ContactIds { salt }.of("0r10-SYNTHETICLOOKUP", epoch))
+
+        // Android re-aggregates: a new aggregate row id, the same lookup key.
+        p.db.execSQL("UPDATE data SET contact_id = 20 WHERE contact_id = 10")
+        p.db.execSQL("UPDATE raw_contacts SET contact_id = 20 WHERE contact_id = 10")
+        val moved = reader().all(epoch)!!.single { it.displayName == "Test Person A" }
+        assertEquals(20L, moved.contactId)
+        assertEquals("stable across re-aggregation", a, moved.stableId)
+
+        // Another salt (a new pairing) gives unlinkable ids.
+        val other = reader(s = ByteArray(ContactIdSalt.BYTES) { 1 }).all(epoch)!!.single { it.displayName == "Test Person A" }
+        assertTrue(other.stableId.length == 32 && other.stableId != a)
+        // Another pairing epoch with the same salt (a salt regenerated after Unpair by a late read) is unlinkable too.
+        val later = reader().all("epoch-2")!!.single { it.displayName == "Test Person A" }
+        assertTrue(later.stableId.length == 32 && later.stableId != a && later.revision != moved.revision)
+    }
+
+    /**
+     * Fixed outputs of both formulas (computed independently, outside the app): dropping the domain tag, a 0x00 byte,
+     * the salt or the epoch, or reordering them, changes these values.
+     */
+    @Test fun idAndRevisionFormulasHaveFixedOutputs() {
+        val ids = ContactIds { salt }
+        assertEquals("47107838b85930ed11a3160bad21b7ba", ids.of("0r10-SYNTHETICLOOKUP", "epoch-1"))
+        assertEquals("576d2c369361b9bb186678ce356ad9bc", ids.of("0r10-SYNTHETICLOOKUP", "epoch-2"))
+        assertEquals("", ids.of(null, "epoch-1"))
+        assertEquals("", ids.of("", "epoch-1"))
+        assertEquals(3840182520079305171L, ids.revision(listOf(1L to 2L, 3L to 4L), "epoch-1"))
+        assertEquals("the raw contacts' order does not matter", 3840182520079305171L,
+            ids.revision(listOf(3L to 4L, 1L to 2L), "epoch-1"))
+        assertEquals(0L, ids.revision(emptyList(), "epoch-1"))
+    }
+
+    @Test fun revisionChangesWithTheContactOnly() {
+        val p = provider()
+        p.phone(1, "Test Person A", Synthetic.NUMBER_A, Phone.TYPE_MOBILE)
+        p.phone(2, "Test Person B", Synthetic.NUMBER_B, Phone.TYPE_MOBILE)
+        p.raw(1, contact = 1)
+        p.raw(2, contact = 2, version = 4)
+        fun revs() = reader().all(epoch)!!.associate { it.contactId to it.revision }
+        val r1 = revs()
+        assertTrue(r1.values.all { it > 0 })
+        p.db.execSQL("UPDATE raw_contacts SET version = 5 WHERE _id = 2")
+        val r2 = revs()
+        assertEquals("an edit of B leaves A's revision", r1[1L], r2[1L])
+        assertTrue(r1[2L] != r2[2L])
+        p.raw(3, contact = 1) // a second raw contact joined into A
+        assertTrue(revs()[1L] != r2[1L])
+        val otherSalt = reader(s = ByteArray(ContactIdSalt.BYTES) { 1 }).all(epoch)!!.associate { it.contactId to it.revision }
+        assertTrue("the revision is salted: another gateway's differs", otherSalt[2L] != revs()[2L])
+    }
+
+    @Test fun observerReportsProviderChangesUntilStopped() {
+        provider()
+        val reader = reader()
+        var changes = 0
+        assertTrue(reader.observe({ changes++ }))
+        assertTrue(reader.observing)
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        resolver.notifyChange(ContactsContract.Contacts.CONTENT_URI, null)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, changes)
+        reader.stop()
+        assertFalse(reader.observing)
+        resolver.notifyChange(ContactsContract.Contacts.CONTENT_URI, null)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, changes)
+    }
+
+    @Test fun aRefusedRegistrationIsNotKeptAndIsTriedAgain() {
+        provider()
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        var refuse = true
+        val reader = ContactsReader(resolver, RecordingLog(), ContactIds { salt }) {
+            if (refuse) throw SecurityException("no READ_CONTACTS (test)")
+            resolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, it)
+        }
+        var changes = 0
+        assertFalse(reader.observe({ changes++ }))
+        assertFalse("a refused registration is not kept", reader.observing)
+        refuse = false // READ_CONTACTS granted later
+        assertTrue(reader.observe({ changes++ }))
+        assertTrue(reader.observing)
+        resolver.notifyChange(ContactsContract.Contacts.CONTENT_URI, null)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, changes)
+        reader.stop()
+    }
+
+    @Test fun saltIsStoredOnceAndForgottenAtUnpair() {
+        val dir = File(RuntimeEnvironment.getApplication().noBackupFilesDir, "telephony-test")
+        val file = File(dir, ContactIdSalt.FILE_NAME)
+        file.delete()
+        val s1 = ContactIdSalt(file).get()
+        assertEquals(ContactIdSalt.BYTES, s1.size)
+        assertTrue(file.exists())
+        assertTrue("the same salt after a restart", s1.contentEquals(ContactIdSalt(file).get()))
+        val salt = ContactIdSalt(file)
+        salt.forget()
+        assertFalse(file.exists())
+        assertFalse("a new pairing gets a new salt", s1.contentEquals(salt.get()))
+        assertFalse(s1.contentEquals(ByteArray(ContactIdSalt.BYTES)))
     }
 }
 

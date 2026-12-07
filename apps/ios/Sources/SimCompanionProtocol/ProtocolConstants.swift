@@ -42,9 +42,13 @@ public enum BleIdentifiers {
 /// to arm the per-state timeout and to pace reconnect backoff.
 public enum LinkPolicy {
     public static let discoveryTimeoutMs = 30_000
+    /// An attempt's scan window while it only looks (LINK.md 5.1 "Reconnect pacing"); not the GATT setup limit.
     public static let connectTimeoutMs = 10_000
+    /// From link up (the central's `didConnect`, the peripheral's central connection): service discovery and
+    /// subscribing, bounded like the handshake; also the gateway's subscribe guard (LINK.md 5.1 "Transport guards").
+    public static let gattSetupTimeoutMs = 20_000
     public static let authenticateTimeoutMs = 15_000
-    public static let negotiateTimeoutMs = 5_000
+    public static let negotiateTimeoutMs = 15_000
     public static let degradedGraceMs = 20_000
 
     /// READY/DEGRADED liveness (no silence rule): a probe Ping's Pong is due within this long, else QualityDropped.
@@ -72,7 +76,8 @@ public enum LinkPolicy {
     public static let unansweredHintAfterInARow = 6
     public static let unansweredHintMinSpanMs = 120_000
 
-    /// The timeout the driver arms on entering a timed state, in milliseconds.
+    /// The limit of a timed phase, in milliseconds. `.connect` is the attempt's scan window (`connect`), not the limit
+    /// of CONNECTING after link up, which is `gattSetupTimeoutMs` (CONNECTING has no deadline before link up).
     public static func timeoutMs(for phase: LinkPhase) -> Int {
         switch phase {
         case .discovery: return discoveryTimeoutMs

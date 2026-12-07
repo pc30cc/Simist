@@ -24,10 +24,15 @@ public protocol ChannelStream: AnyObject {
     func close()
     /// Diagnostics only (e.g. the LE CoC MTU when the platform shows it); never key material.
     func describe() -> String?
+    /// Frames queued in the stream and not yet fully written, the one being written included (FRAMING.md 7.7: a media
+    /// sender waits while this is high instead of overflowing the stream). Bytes the platform already took are not
+    /// counted.
+    var pendingSends: Int { get }
 }
 
 public extension ChannelStream {
     func describe() -> String? { nil }
+    var pendingSends: Int { 0 }
 }
 
 /// Sends one envelope body on the GATT control session (`LinkDriver.send(.control, fill)`); false when not READY.
@@ -66,6 +71,12 @@ public protocol L2capChannel: AnyObject {
     @discardableResult func send(_ record: [UInt8]) -> Bool
     /// Ends the channel: `l2cap_release{NOT_NEEDED}` on control, then the stream closes. Idempotent.
     func release()
+    /// The stream's `pendingSends` while the channel is bound, else 0 (FRAMING.md 7.7).
+    var sendBacklog: Int { get }
+}
+
+public extension L2capChannel {
+    var sendBacklog: Int { 0 }
 }
 
 /// Callbacks of one channel, on the manager's context.
@@ -306,6 +317,7 @@ final class GatewayChannel: L2capChannel {
     var purpose: ChannelPurpose { offer.purpose }
     var offerId: [UInt8] { offer.offerId }
     var bound: Bool { state == .bound }
+    var sendBacklog: Int { state == .bound ? stream?.pendingSends ?? 0 : 0 }
     private var key: String { hexKey(offer.offerId) }
 
     fileprivate func accepted(_ s: ChannelStream) {
@@ -632,6 +644,7 @@ final class CompanionChannel: L2capChannel {
     var purpose: ChannelPurpose { offer.purpose }
     var offerId: [UInt8] { offer.offerId }
     var bound: Bool { state == .bound }
+    var sendBacklog: Int { state == .bound ? stream?.pendingSends ?? 0 : 0 }
     private var key: String { hexKey(offer.offerId) }
 
     fileprivate func connect() {

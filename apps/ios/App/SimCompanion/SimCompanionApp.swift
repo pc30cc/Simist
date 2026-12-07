@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 @main
@@ -23,6 +24,20 @@ struct SimCompanionApp: App {
                         CompanionLinkService.shared.sceneBecameActive()
                         #endif
                     }
+                    #if DEBUG
+                    if phase == .background { CompanionLinkService.shared.sceneEnteredBackground() }
+                    #endif
+                }
+                #if DEBUG
+                // NF-2: a tapped SMS or "Not sent" notice opens its conversation over the session tab.
+                .onReceive(NotificationCenter.default.publisher(for: SmsNoticeTap.name)) { _ in tab = 1 }
+                #endif
+                // D22 switch 2: a call started from the Phone app's Recents or a contact card (INStartCallIntent).
+                .onContinueUserActivity(CallIntentRoute.activityType) { activity in
+                    #if DEBUG
+                    tab = 1 // the session screens show the confirmation naming the Android SIM
+                    #endif
+                    CallIntentRoute.continueActivity(activity)
                 }
         }
     }

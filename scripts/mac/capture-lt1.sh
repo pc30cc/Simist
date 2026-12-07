@@ -1,8 +1,10 @@
 #!/bin/zsh
 # Capture LT1/LK1 link-test and DIAG1 diagnostics lines from both phones for at most $1 minutes
-# (default 90). Android: logcat tag SCLinkTest only. iPhone: lines of the SimCompanion process
-# that contain "LT1 ", "LK1 " or "DIAG1 " only; everything else (other processes, framework logs, and the
-# relay's own header, which names the device) is dropped before anything is written.
+# (default 90; a whole number of at least 1, else exit 2 before anything is stopped or started). Android: logcat tag
+# SCLinkTest only. iPhone: the SimCompanion app's own lines at Notice level whose
+# message starts with LT1, LK1 or DIAG1 only (lt1-ios-filter.awk, which must sit next to this script: exit 3 BLOCKED
+# without it; read once at the start, so every relay restart runs the same filter); everything else (other processes, framework logs, and the relay's own lines, which name the device) is
+# dropped before anything is written. Per-minute line counts (numbers only, no text) go to lt1-ios-$STAMP.counts.
 #
 # The first logcat prints the phone's whole log buffer (older runs too; the reports cut cases by time). A restarted
 # logcat must not do that again: on 2026-12-04 (capture 20261204-163527) the stream ended mid-run, the restart
@@ -24,21 +26,39 @@
 # `get-state` and the check. Notes go to lt1-ios-$STAMP.status.
 #
 # The iPhone relay is watched: on 2026-12-04 a long-running `idevicesyslog -p SimCompanion` kept
-# running but delivered nothing for 25 minutes. The relay now runs unfiltered into awk, which
+# running but delivered nothing for 25 minutes. The relay (libimobiledevice 1.4.0's idevicesyslog uses the iPhone's
+# os_trace_relay service on iOS 9 and later unless --syslog-relay is given) now runs unfiltered into awk, which
 # writes only our lines and refreshes a heartbeat; when the heartbeat is older than 30 s the relay
 # is restarted and the restart is noted in lt1-ios-$STAMP.status. On 2026-12-05 (B9, iPhone restart) the relay ended
 # with the iPhone's power-off and the heartbeat check alone noticed it only 30-40 s later, again and again while the
 # iPhone booted, so its lines up to 14:44:23 were lost (the relay has no history). The relay process is now checked
 # every second: an ended relay is started again after 2 s, as long as no iPhone answers, with one note when it ends and
 # one when it delivers again (not one per try). The heartbeat is refreshed at the first line and every 100 lines.
-# A relay that attaches to an iPhone that answers prints its first line at once (the iPhone's log never pauses). One
-# started while the iPhone is back on USB but not yet unlocked since its boot cannot start the log service, stays alive
-# and prints nothing, and does not try again by itself (libimobiledevice, from its source; not seen on a device): the
-# 30 s rule alone would leave up to about 33 s after the first unlock uncaptured, the window of finding F5 (process
-# start, early BLE lines, the CONNECTING timeout). So a new relay that has printed nothing after FIRST_LINE (4) s is
-# restarted 1 s later: once the iPhone is unlocked, at most about 6 s are lost. The 30 s rule stays for a relay that
-# has delivered. Neither restart adds a note while the relay is already noted as down.
+# A relay that attaches to an iPhone that answers prints its first line at once: its own "[connected:<udid>]" line on
+# stdout once the log service started (idevicesyslog.c, 1.4.0), which the filter drops but which refreshes the
+# heartbeat as the first line. One started while the iPhone is back on USB but not yet unlocked since its boot cannot
+# start the log service and prints nothing: 1.4.0 tries again every second while the iPhone answers that it is
+# passcode protected, and stays alive and silent without trying again when the lockdown handshake or a later step
+# fails (logging then starts only when the iPhone is attached again); which of the two happens on this iPhone has not
+# been seen (from the source only). Either way the 30 s rule alone would leave up to about 33 s after the first unlock
+# uncaptured, the window of finding F5 (process start, early BLE lines, the CONNECTING timeout). So a new relay that
+# has printed nothing after FIRST_LINE (4) s is restarted 1 s later: once the iPhone is unlocked, at most about 6 s
+# are lost. The 30 s rule stays for a relay that has delivered. Neither restart adds a note while the relay is already
+# noted as down.
+#
+# The heartbeat counts lines of any process, so it sees only whole-stream stalls. On 2026-12-06 (capture
+# 20261206-114230, finding F13 of EV-B04-BG-3) single app lines were missing from the capture while the heartbeat
+# stayed fresh; the cause is not known. The filter therefore also writes per-minute counts to lt1-ios-$STAMP.counts
+# (all relay lines, the app process's lines of any image or level, the lines kept; counts only): a diagnostic for
+# such minutes, not a recovery of the lines.
+#
+# EV-B04-BG-5 F17/F18: iOS's own runningboardd lines about the app's process (suspended, resumed, exited, terminated,
+# watchdog, jetsam, Bluetooth assertions) go to lt1-ios-$STAMP.sys, as time and message with UUIDs, address-like groups
+# and long hex runs replaced (lt1-ios-filter.awk). On the Mac only; an evidence import takes what it needs from it.
 MIN=${1:-90}
+# MIN goes into $(( )) in both watchdogs: anything else than a whole number would kill them or end them at once while
+# this script still reported a capture running (lt1-current written, exit 0), so lk1-background-start.sh went on.
+[[ $MIN == <1-> ]] || { print "usage: capture-lt1.sh [MINUTES]  (a whole number of at least 1; default 90)"; exit 2; }
 OUT=~/simist-work/logs
 ADB=~/Library/Android/sdk/platform-tools/adb
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -46,12 +66,24 @@ IOS_LOG=$OUT/lt1-ios-$STAMP.log
 STATUS=$OUT/lt1-ios-$STAMP.status
 HB=$OUT/.lt1-ios-heartbeat
 PIDS=$OUT/.lt1-capture.pids
+COUNTS=$OUT/lt1-ios-$STAMP.counts
+SYS_LOG=$OUT/lt1-ios-$STAMP.sys
 zmodload zsh/datetime   # EPOCHSECONDS: the watchdogs' clock without a `date` per second
 # Relay line format (checked 2026-12-04): "Mon DD HH:MM:SS.ffffff process(image)[pid] <Level>: text";
-# no field carries the device name.
-# Only the app's own image (SimCompanion or SimCompanion.debug.dylib) at Notice level, with the
+# no field carries the device name. 1.4.0 leaves "(image)" out when the image's name equals the process's: the main
+# binary logs as "SimCompanion[pid]", the debug build's code as "SimCompanion(SimCompanion.debug.dylib)[pid]".
+# Only the app's own image in one of these forms (or "SimCompanion(SimCompanion)[pid]") at Notice level, with the
 # message starting with a tag, is kept: framework debug lines that merely contain a tag (seen
-# 2026-12-04: CoreFoundation string-table lookups ending in "LK1 session") are dropped.
+# 2026-12-04: CoreFoundation string-table lookups ending in "LK1 session") are dropped. The filter is
+# lt1-ios-filter.awk (its own file, so the report's self-test runs it on fixture lines).
+FILTER=${0:A:h}/lt1-ios-filter.awk
+[[ -f $FILTER ]] || { print "BLOCKED: lt1-ios-filter.awk missing next to capture-lt1.sh (copy both)"; exit 3; }
+# Read once here and handed to each relay's awk as program text (review SH1): the watchdog restarts the relay many
+# times in a run, and a filter file changed or removed meanwhile (a checkout or a copy during the run) must not change
+# the filter of a later relay or stop it (awk -f on a missing file ends at once, and the watchdog would restart it every
+# 2 s with no line kept).
+PROG=$(<$FILTER)
+[[ -n $PROG ]] || { print "BLOCKED: lt1-ios-filter.awk next to capture-lt1.sh is empty"; exit 3; }
 
 # Stop an earlier capture: its watchdog loops first, then its streams.
 [[ -f $PIDS ]] && kill $(cat $PIDS) 2>/dev/null
@@ -60,6 +92,7 @@ pkill -f "idevicesyslog --no-colors" 2>/dev/null
 sleep 1
 : > $IOS_LOG
 : > $STATUS
+: > $SYS_LOG
 
 note() { print -r -- "$(date '+%b %e %H:%M:%S') capture: $1" >> $STATUS; }
 
@@ -166,9 +199,7 @@ WD_ANDROID=$!
   while (( SECONDS < END )); do
     S=$EPOCHSECONDS
     print -r -- $(( S - 1 )) > $HB   # older than any line of this relay: a heartbeat >= S means it delivered
-    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" '
-      / SimCompanion\(SimCompanion[.)]/ && /<Notice>: (LT1|LK1|DIAG1) / { print >> out; fflush(out) }
-      NR % 100 == 1 { system("date +%s > " hb) }' &
+    idevicesyslog --no-colors -x 2>/dev/null | awk -v out="$IOS_LOG" -v hb="$HB" -v cnt="$COUNTS" -v sys="$SYS_LOG" "$PROG" &
     RELAY=$!   # awk, the pipeline's last process: it ends when the relay ends (-x: also when the iPhone goes away)
     why=""
     while (( SECONDS < END )); do

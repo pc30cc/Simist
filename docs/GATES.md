@@ -78,11 +78,12 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   the core and G1"); since D21 (owner, 2026-12-06) a development-quality D17 preview in debug builds is allowed next to the
   unchanged development screens; Phase F; any claim of secure-link readiness to outside users (RA-001 limit)
 
-## G2-CONTROL / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
+## G2-CONTROL: **not decided** (evidence toward it since 2026-12-06) / G2-MEDIA / G2-LIFECYCLE: **BLOCKED**
 - implementation (corrected 2026-12-04, after the WS-T merge, TR #124, #125): C01 SMS and C02 call control are
   IMPLEMENTED on the gateway and host-tested only (Robolectric and fakes; nothing DEVICE_VERIFIED); their wiring to
-  the link's catalogue commands is in WS-C (not merged); C03 media and C04 lifecycle not started. The real-SIM
-  procedure for G2-CONTROL is prepared, not run: `docs/lab/SIM-001-real-sms-call-control.md`
+  the link's catalogue commands is in WS-C (not merged; merged since, TR #142); C03 media and C04 lifecycle not started. The real-SIM
+  procedure for G2-CONTROL is prepared, not run: `docs/lab/SIM-001-real-sms-call-control.md` (replaced by
+  `docs/lab/SIM-CONTROL-1.md`, which ran on 2026-12-06, below)
 - G2-LIFECYCLE input, 2026-12-05 (TR #173, `evidence/EV-B04-BG-1.json`; ADR-0009 on a8d9bec, synthetic events only,
   debug builds, USB power): **not a gate result**. Delivered on the locked iPhone after 60 s and 300 s of silence and
   after a gateway reboot; came back on its own after range loss, iPhone Bluetooth off/on and a debug process end; FAIL
@@ -90,7 +91,25 @@ interoperability/security tests; simulated transport alone cannot pass. Owner ru
   `evidence/EV-B04-BG-2.json`, PARTIAL, also not a gate result), iPhone restart (no READY before the owner opened the
   app: the background connect stayed pending without completing, the CONNECTING timeout did not end it,
   EV-B04-BG-1 corrections; why it did not complete is not known, follow-up host-tested only; its re-run passes only with three true B9 occurrences and a true B13, any false fails it, a null occurrence is repeated, never counted: LINK.md 5.1), force quit (needs the user), synthetic events in flight lost at a link drop (real SMS: cursor sync at the next session, host code only; a notification for a recovered message merged 06ab9e8, TR #185, host only), no battery run, no real SMS or call
-- devices: the gateway phone has **no SIM**; there is no third handset / consenting remote line
+- G2-CONTROL input, 2026-12-06 (TR #203–#206, `evidence/EV-SIM-CONTROL-1-1.json`, PARTIAL; procedure
+  `docs/lab/SIM-CONTROL-1.md`): **not a gate result**. One gateway phone, one SIM of carrier 1, the owner's own line
+  on a separate handset, debug builds ad99a58, the iPhone app in front, commands from its development command
+  screen. DEVICE_VERIFIED for that configuration only: C0, S1, X1, X2, S2, C3 (202314), C4, C5. Not counted: C1
+  (PASS in the report; dialled twice and the run not stopped, SC1-F11). FAIL in the report: S1 and X1 (193457), C2
+  and C3 (194102), C0 (202314); C2 has not passed. E1 HOST_ONLY. Open before a decision: an outgoing call (a clean
+  C1 and C2), the locked, suspended, terminated, reboot and offline variants (spec §07; all but offline wait for
+  C04), the product UI, findings SC1-F5 to SC1-F11
+- devices (2026-12-06): the gateway phone has one SIM of carrier 1 in its only slot; a consenting line on a
+  separate handset (the owner's own) was used for SIM-CONTROL-1
 - G2-MEDIA: no supported production path for genuine bidirectional cellular media has been
   established (ADR-0006 rev 2); LAB-001 requires D04
+- G2-MEDIA lab procedure (audio r2 U8, 2026-12-06; DOCUMENTED, its tooling host-checked only, **not run**):
+  `docs/lab/G2-MEDIA-procedure.md`. What a lab pass would mean: a `g2media` run meeting every criterion there (spec §19
+  three devices, a real call with a consenting line C both ways, incoming and outgoing, three separated locations,
+  public data paths off, mute honoured, the people's verdicts) is evidence for the **lab configuration only**: a
+  shell-uid helper started from the Mac over USB, debug builds, those phones and OS builds. What it would not mean: a
+  supported production route, a capability flag, sales copy or a payment promise; product G2-MEDIA stays **BLOCKED**
+  until a supported route exists (ADR-0006 rev 2, D04, D23/ADR-0011). An M-run (`lab-001-run.sh media`) is a LAB-001
+  feasibility record only; host tests, synthetic tones, loopback, detector scores and counters are never evidence on
+  their own
 ## G3–G7: not started

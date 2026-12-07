@@ -1,0 +1,11 @@
+Dec  7 08:31:51 capture: started for 240 min
+Dec  7 08:37:25 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  7 08:41:08 capture: iPhone relay back after 224 s (lines of that gap are not recoverable)
+Dec  7 09:12:53 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  7 09:16:29 capture: iPhone relay back after 215 s (lines of that gap are not recoverable)
+Dec  7 09:56:40 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  7 10:01:13 capture: iPhone relay back after 272 s (lines of that gap are not recoverable)
+Dec  7 10:29:53 capture: android: gateway not on adb (rebooting, unplugged or not yet connected), no logcat until it is back
+Dec  7 10:31:01 capture: iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers
+Dec  7 10:35:33 capture: iPhone relay back after 273 s (lines of that gap are not recoverable)
+Dec  7 10:37:52 capture: android: gateway rebooted or offline, logcat restarted (back on adb: lines since the last captured one)

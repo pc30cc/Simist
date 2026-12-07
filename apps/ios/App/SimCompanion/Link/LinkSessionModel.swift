@@ -240,6 +240,20 @@ final class LinkSessionModel {
     }
     #endif
 
+    #if DEBUG
+    /// "New test history (debug)" (BAT-1): a new history file that begins with this session's state.
+    func newTestHistory() {
+        SyntheticRunRecorder.shared.newHistory(state: state, authenticated: sessionAuthenticated, readySessions: readySessions)
+    }
+
+    /// "Dump test history to log (debug)" (BAT-1): the numbered `LK1 HIST` lines, with the delivered test notifications.
+    func dumpTestHistory() {
+        syntheticNotifier.delivered { delivered, oldForm in
+            SyntheticRunRecorder.shared.dump(delivered: delivered, oldForm: oldForm)
+        }
+    }
+    #endif
+
     /// Debug builds only, for the G1 device run (GATES.md G1 open items 1 and 2), read once per process:
     /// `-sc_replay_probe_after_pongs N` (N ≥ 1) sends the last sealed record once more after the N-th Pong of the first
     /// session (`LinkDriver.replayLastRecordForTest()`; the gateway must refuse it); `-sc_session_max_age_ms MS`
@@ -272,6 +286,12 @@ final class LinkSessionModel {
     }
 
     func start() {
+        #if DEBUG
+        // F17 (EV-B04-BG-5): every start request on a line of its own, before any return, so that a start that never
+        // came, one that returned at once, and one that took long (this line's time against the "LK1 start:" line's)
+        // can be told apart.
+        note("LK1 start requested\(running ? ": already running, nothing to do" : "")")
+        #endif
         guard !running else { return }
         if trustUnreadable {
             // Never "no pairing": an unreadable Keychain must not lead to an unauthenticated session or a new pairing.
@@ -325,7 +345,8 @@ final class LinkSessionModel {
         let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
         activeKeyring = keyring
         let authenticator: LinkAuthenticator = keyring.map { k in
-            NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k) { [weak self] l in
+            // With a clock: each handshake's steps on a line of their own (EV-B04-BG-3 F12 option E).
+            NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(k, clock: MainQueueLinkClock()) { [weak self] l in
                 MainActor.assumeIsolated { self?.note("LK1 \(l)") }
             })
         } ?? DevelopmentNoAuthentication()
@@ -470,6 +491,27 @@ final class LinkSessionModel {
         if let t = lostAt { line += String(format: " after %.0f ms", Double(now() - t) / 1e6) }
         lostAt = nil
         note(line)
+        // Once per process, at its first authenticated READY (EV-B04-BG-3 F12 option E): yes or no only; SharedCentral
+        // compares the identifiers in memory.
+        if authenticated && !Self.restartSummaryLogged {
+            Self.restartSummaryLogged = true
+            let f = central.restartFacts(readyOn: port?.linkedPeripheralIdentifier)
+            note("LK1 " + CentralLinkRules.restartSummary(restored: f.restored, readyOnRestored: f.readyOnRestored,
+                                                          restoredConnectsEnded: f.restoredConnectsEnded,
+                                                          cpuMs: Self.processCpuMs()))
+        }
+    }
+
+    /// The restart summary is logged once per process.
+    private static var restartSummaryLogged = false
+
+    /// This process's CPU time (user and system), for the restart summary; nil when it cannot be read.
+    private static func processCpuMs() -> Int64? {
+        var usage = rusage()
+        guard getrusage(RUSAGE_SELF, &usage) == 0 else { return nil }
+        let us = Int64(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1_000_000
+            + Int64(usage.ru_utime.tv_usec) + Int64(usage.ru_stime.tv_usec)
+        return us / 1_000
     }
 
     private func envelope(_ e: SCv1_Envelope) {
@@ -513,8 +555,11 @@ final class LinkSessionModel {
         } else {
             app = "background"
         }
-        note("LK1 SYNTH recv seq=\(ev.seq) state=\(state) authenticated=\(sessionAuthenticated) app=\(app) gw_session_ms=\(ev.sentSessionMs)")
-        syntheticNotifier.post(seq: ev.seq)
+        // BAT-1 (I1): the receipt is noted, and so in the test history, before its notification is asked for.
+        let line = SyntheticIntake.recvLine(seq: ev.seq, state: state, authenticated: sessionAuthenticated, app: app,
+                                            gwSessionMs: ev.sentSessionMs)
+        SyntheticIntake.receive(line: line, note: { note($0) },
+                                post: { syntheticNotifier.post(seq: ev.seq, gwSessionMs: ev.sentSessionMs) })
         #else
         _ = ev
         #endif
@@ -612,6 +657,9 @@ final class LinkSessionModel {
 
     func note(_ line: String) {
         logger.notice("\(line, privacy: .public)")
+        #if DEBUG
+        SyntheticRunRecorder.shared.tap(line) // BAT-1 test history: whitelisted lines become typed records
+        #endif
         log.append(line)
         if log.count > 120 { log.removeFirst(log.count - 120) }
     }

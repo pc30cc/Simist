@@ -52,13 +52,22 @@ struct LinkSessionView: View {
                     }
                 }
                 PairingSection(pairing: model.pairing, scan: { scanning = true }, cancel: model.cancelPairing,
-                               unpair: model.unpair)
+                               unpair: model.unpair, presentationsCleared: model.phone.presentationsCleared)
                 #if DEBUG
                 Section {
                     // ADR-0009 decision 8: asked only here, by the person, never at launch.
                     Button { model.syntheticNotifier.requestAuthorization() } label: {
                         Text(verbatim: "Allow test-event notifications (debug)")
                     }
+                    // BAT-1 battery run (docs/lab/BAT-1-design.md 4.3): the test history of typed records.
+                    Button { model.newTestHistory() } label: {
+                        Text(verbatim: "New test history (debug)")
+                    }
+                    Button { model.dumpTestHistory() } label: {
+                        Text(verbatim: "Dump test history to log (debug)")
+                    }
+                    .disabled(SyntheticRunRecorder.shared.dumping)
+                    Text(verbatim: SyntheticRunRecorder.shared.status).font(.footnote)
                 }
                 #endif
                 Section {
@@ -103,11 +112,13 @@ struct LinkSessionView: View {
             .navigationTitle(Text("linksession.title"))
         }
         .modifier(CallScreenPresenter(phone: model.phone)) // WS-I: the full-screen call view and its return banner
+        .modifier(ThreadTargetPresenter(phone: model.phone)) // NF-2: a tapped SMS or "Not sent" notice's conversation
         .sheet(isPresented: $scanning) {
             PairingScannerView(onText: { text in
                 scanning = false
                 model.pair(with: text)
             }, onClose: { scanning = false })
+            .heldInput(model.phone, holds: false, close: { scanning = false }) // NF-2: a tapped notice closes it
         }
     }
 }
@@ -119,6 +130,8 @@ private struct PairingSection: View {
     let scan: () -> Void
     let cancel: () -> Void
     let unpair: () -> Void
+    /// NF-2: bumped by a tap on a notice; the Unpair dialog closes (unpairing nothing).
+    let presentationsCleared: Int
 
     var body: some View {
         let state = pairing?.state ?? .unpaired
@@ -130,7 +143,7 @@ private struct PairingSection: View {
                 Countdown(deadline: pairing?.deadline)
                 Button("pairing.cancel", action: cancel)
             case .paired:
-                UnpairButton(unpair: unpair)
+                UnpairButton(unpair: unpair, presentationsCleared: presentationsCleared)
             default:
                 Button("pairing.scan", action: scan)
             }
@@ -148,6 +161,7 @@ private struct PairingSection: View {
 /// launch argument `-sc_pairing_unpair` (LinkSessionModel) does not come here.
 private struct UnpairButton: View {
     let unpair: () -> Void
+    let presentationsCleared: Int
     @State private var confirming = false
 
     var body: some View {
@@ -158,6 +172,7 @@ private struct UnpairButton: View {
             } message: {
                 Text("pairing.unpair.body")
             }
+            .onChange(of: presentationsCleared) { confirming = false }
     }
 }
 

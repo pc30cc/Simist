@@ -84,6 +84,9 @@ class GatewayLinkSession(
 
     private var current: ConnectionUnits? = null
 
+    /** Whether the driver was told of the central's link up, and whether it subscribed (EV-B04-BG-3 F12). */
+    private val centralLinkUp = CentralLinkUp()
+
     /** READY (or DEGRADED) with an authenticated session: the only time a debug synthetic event may be sent. */
     private var authenticatedReady = false
 
@@ -94,6 +97,7 @@ class GatewayLinkSession(
         override fun closeConnection() {
             current?.detach()
             current = null
+            centralLinkUp.closed() // nothing more is reported for this connection (LINK.md 5.1 "Gateway link up")
             server.disconnectCentral() // the drop of a refused central too (LINK.md section 6): cancel, service change
         }
         override fun eraseTrust() = events.onLine("revoke: no pairing material is stored by this development session")
@@ -177,7 +181,17 @@ class GatewayLinkSession(
      * thread only.
      */
     fun sendSyntheticEvents(count: Int, debugBuild: Boolean) {
-        val s = synthetic ?: SyntheticEventSender(
+        syntheticSender(debugBuild).start(count)
+    }
+
+    /**
+     * Debug builds only: one event of the BAT-1 timed series with the series' [seq] (SyntheticEventSender.sendOne: the
+     * same checks, record, probe and lines as one event of [sendSyntheticEvents], never chained). Link thread only.
+     */
+    fun sendOneSyntheticEvent(seq: Int, debugBuild: Boolean): Boolean = syntheticSender(debugBuild).sendOne(seq)
+
+    private fun syntheticSender(debugBuild: Boolean): SyntheticEventSender =
+        synthetic ?: SyntheticEventSender(
             debugBuild = debugBuild,
             nowMs = { SystemClock.elapsedRealtime() },
             schedule = { delay, task -> handler.postDelayed(task, delay) },
@@ -185,8 +199,6 @@ class GatewayLinkSession(
             sendAcknowledged = { fill, onOutcome -> driver.sendAcknowledged(LinkFraming.Channel.CONTROL, fill, onOutcome) },
             log = events::onLine,
         ).also { synthetic = it }
-        s.start(count)
-    }
 
     private var synthetic: SyntheticEventSender? = null
 
@@ -194,19 +206,34 @@ class GatewayLinkSession(
 
     // ---- GattServerTransport events (same thread) ----
 
+    /**
+     * A central connected, before it subscribes: the driver's link up (EV-B04-BG-3 F12, LINK.md 5.1 "Gateway link up").
+     * While RECONNECTING it starts or bounds the driver's attempt from now; in any other state it changes nothing.
+     */
+    fun onCentralConnected() {
+        if (centralLinkUp.connected()) driver.onLinkUp()
+    }
+
     /** The central enabled notifications: units can flow both ways now. */
     fun onSubscribed(enabled: Boolean) {
         if (!enabled) return lost()
         current?.let { lost() }
         val u = ConnectionUnits()
         current = u
-        // Link up and the connection together (LINK.md 5.1 "Pending work"): the peripheral learns of the central only
-        // here, so its states and timers are as before.
-        driver.onLinkUp()
+        // Link up was told at the central's connection; a subscription whose connection was not seen tells it here. A
+        // connection the driver closed is no link up: the driver gets it as is and closes it in its back-off.
+        if (centralLinkUp.subscribed()) driver.onLinkUp()
         driver.onConnected(u)
     }
 
-    fun onCentralDisconnected() = lost()
+    /**
+     * The central disconnected: a lost link once it subscribed, else a failed connect if its link up was told (and the
+     * driver did not close the connection itself).
+     */
+    fun onCentralDisconnected() {
+        val failedBeforeSubscribing = centralLinkUp.disconnected()
+        if (current != null) lost() else if (failedBeforeSubscribing) driver.onConnectFailed()
+    }
 
     /**
      * End the current connection's session now (the pairing's CLOSE_SESSION): Close(SHUTDOWN) to the iPhone, then the

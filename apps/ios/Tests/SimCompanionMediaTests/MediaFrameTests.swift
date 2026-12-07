@@ -41,6 +41,17 @@ import Testing
                       "max_target_frames": c.maxTargetFrames, "capacity_frames": c.capacityFrames,
                       "max_conceal_frames": c.maxConcealFrames, "drift_slack_frames": c.driftSlackFrames,
                       "drift_window_pulls": c.driftWindowPulls, "shrink_after_pulls": c.shrinkAfterPulls])
+        let s = try #require(m["send"] as? [String: Any])
+        #expect(Set(s.keys) == ["$comment", "max_queued_frames", "max_age_ms", "max_backlog_frames"])
+        #expect(s["max_queued_frames"] as? Int == MediaConstants.sendMaxQueuedFrames)
+        #expect(s["max_age_ms"] as? Int == Int(MediaConstants.sendMaxAgeMs))
+        #expect(s["max_backlog_frames"] as? Int == MediaConstants.sendMaxBacklogFrames)
+        // The vector file was generated from these same constants.
+        let v = try #require(try loadMediaJSON("packages/test-vectors/media/media-v1.json")["constants"] as? [String: Any])
+        let vs = try #require((v["media"] as? [String: Any])?["send"] as? [String: Any])
+        #expect(vs["max_queued_frames"] as? Int == MediaConstants.sendMaxQueuedFrames)
+        #expect(vs["max_age_ms"] as? Int == Int(MediaConstants.sendMaxAgeMs))
+        #expect(vs["max_backlog_frames"] as? Int == MediaConstants.sendMaxBacklogFrames)
     }
 
     @Test(arguments: namedCases("encode")) func encodeVector(_ nc: NamedCase) throws {

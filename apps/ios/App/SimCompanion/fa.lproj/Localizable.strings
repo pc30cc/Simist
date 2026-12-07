@@ -103,6 +103,9 @@
 "calls.log.blocked" = "مسدود";
 "calls.log.other" = "تماس";
 "calls.notification.missed" = "تماس بی‌پاسخ";
+"calls.notification.incoming" = "تماس ورودی روی گوشی اندروید شما";
+"calls.notification.answered_on_android" = "روی گوشی اندروید شما پاسخ داده شد: برای صحبت آن را بردارید";
+"calls.notification.connected_on_android" = "روی گوشی اندروید شما وصل شد: برای صحبت آن را بردارید";
 "calls.ussd.open" = "کد USSD";
 "calls.ussd.title" = "کد USSD";
 "calls.ussd.notice" = "کد با هر لمس یک بار از راه گوشی اندروید فرستاده می‌شود. ممکن است کدی بسته بخرد یا تنظیمی را تغییر دهد؛ هرگز خودبه‌خود دوباره فرستاده نمی‌شود. منوهایی که پاسخ می‌خواهند پشتیبانی نمی‌شوند.";
@@ -145,6 +148,10 @@
 "calls.action.call" = "تماس";
 "calls.contacts.empty" = "هنوز مخاطبی دریافت نشده است.";
 "calls.contacts.not_served" = "گوشی اندروید اکنون مخاطبانش را به اشتراک نمی‌گذارد (مجوز خاموش است).";
+"calls.contacts.provider.toggle" = "نمایش در برنامهٔ Contacts (آزمایشی)";
+"calls.contacts.provider.note" = "فهرستی جدا و فقط‌خواندنی در برنامهٔ Contacts آیفون که روی همین آیفون ذخیره می‌شود. برنامه‌هایی که به مخاطبان شما دسترسی دارند، و Phone و Mail، این نام‌ها و شماره‌ها را می‌بینند. با خاموش کردن این گزینه یا لغو جفت‌سازی، فهرست پاک می‌شود.";
+"calls.contacts.provider.denied" = "روشن نشد. وقتی iOS می‌پرسد، اجازه دهید.";
+"calls.contacts.provider.failed" = "فهرست در برنامهٔ Contacts تغییر نکرد. دوباره تلاش کنید.";
 "calls.copy" = "کپی";
 "calls.delete" = "حذف";
 "calls.filter" = "صافی";
@@ -166,6 +173,12 @@
 "calls.return_to_call" = "برای بازگشت به تماس لمس کنید";
 "calls.search" = "جست‌وجوی نام یا شماره";
 "calls.setting.recents" = "نمایش تماس‌ها در برنامهٔ Phone";
+"calls.setting.system_screen" = "زنگ روی صفحهٔ تماس آیفون";
+"calls.setting.system_screen.unavailable" = "صفحهٔ تماس آیفون: در دسترس نیست";
+"calls.intent.title %@" = "با %@ تماس گرفته شود؟";
+"calls.intent.call_with %@" = "تماس با سیم‌کارت %@";
+"calls.intent.message" = "تماس روی گوشی اندروید شما برقرار می‌شود و صدای آن همان‌جا می‌ماند.";
+"calls.intent.cancel" = "لغو";
 "calls.status.calling" = "در حال تماس…";
 "messages.copy" = "کپی";
 "messages.copy_code %@" = "کپی کد %@";
@@ -179,3 +192,25 @@
 "messages.show_earlier" = "نمایش پیام‌های قدیمی‌تر";
 "messages.time.today" = "امروز";
 "messages.time.yesterday" = "دیروز";
+
+/* NF-2: Reply on a text notification and the "Not sent" notice (debug builds).
+   Persian: DRAFT, marked for native review (DECISIONS D21 (4)); not reviewed yet. */
+"messages.notification.reply" = "پاسخ";
+"messages.reply.not_sent.title %@" = "پاسخ به %@ ارسال نشد";
+"messages.reply.not_sent.title_unknown" = "پاسخ ارسال نشد";
+"messages.reply.not_sent.subtitle" = "چیزی فرستاده نشد. برای باز کردن آن در گفت‌وگو و ارسال دوباره ضربه بزنید.";
+"messages.reply.unconfirmed.title %@" = "ارسال پاسخ به %@ تأیید نشد";
+"messages.reply.unconfirmed.title_unknown" = "ارسال پاسخ تأیید نشد";
+"messages.reply.unconfirmed.subtitle" = "ممکن است فرستاده شده باشد. پیش از ارسال دوباره، گفت‌وگو را بررسی کنید.";
+"messages.open_thread.waiting" = "این گفت‌وگو وقتی نمایش داده می‌شود که گوشی اندروید آن را از راه لینک امن بفرستد. پاسخی که ارسال نشد در پایین آمده است.";
+"messages.open_thread.unmatched" = "این گفت‌وگو با شماره‌ای که پیامک از آن آمده بود تطبیق داده نشد، پس پاسخی از اینجا به آن نشانی فرستاده نمی‌شود. متن شما در پایین است: آن را کپی کنید تا از گفت‌وگوی درست بفرستید.";
+"messages.open_thread.unconfirmed" = "ممکن است این پاسخ فرستاده شده باشد، پس در جای نوشتن پیام گذاشته نمی‌شود. اول گفت‌وگو را بررسی کنید؛ برای ارسال دوباره، پیام تازه‌ای بنویسید. متن شما در پایین است.";
+/* NF-2, owner decision D27: "Reply from the Lock Screen without unlocking" (development toggle in PhoneView).
+   Persian: DRAFT, marked for native review (DECISIONS D21 (4)); not reviewed yet. */
+"messages.setting.lock_screen_reply" = "پاسخ از صفحهٔ قفل بدون باز کردن قفل";
+"messages.setting.lock_screen_reply.off" = "خاموش: پیش از فرستادن پاسخی که از اعلان پیامک می‌دهید، iOS از شما می‌خواهد قفل این آیفون را باز کنید.";
+"messages.setting.lock_screen_reply.on" = "روشن: پاسخی که از اعلان پیامک می‌دهید حتی وقتی این آیفون قفل است فرستاده می‌شود.";
+"messages.setting.lock_screen_reply.confirm.title" = "پاسخ بدون باز کردن قفل؟";
+"messages.setting.lock_screen_reply.confirm.message" = "در این صورت هر کسی که آیفون قفل‌شدهٔ شما را در دست داشته باشد می‌تواند با پاسخ دادن به یک اعلان، از سیم‌کارت گوشی اندروید شما پیامک بفرستد. فقط اگر این را می‌پذیرید آن را روشن کنید.";
+"messages.setting.lock_screen_reply.confirm.turn_on" = "روشن شود";
+"messages.setting.lock_screen_reply.confirm.cancel" = "لغو";

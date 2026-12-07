@@ -36,6 +36,10 @@ An **offer** is the negotiation part of a `Hello`:
 
 `app_version` is informational (diagnostics only) and never affects the outcome.
 
+`max_protocol_minor` 1 does not name a frozen set until the first public release: additive optional fields that a peer
+can ignore are still added to minor 1 (MESSAGES.md §9, "Pre-release exception", which lists the cases). Negotiation is
+unchanged by them.
+
 ## 3. Compatibility policy C1 (rolling mobile updates)
 
 - A build that accepts an older major implements **every minor** of that major.

@@ -73,6 +73,11 @@ class MediaFrameVectorTest {
         assertEquals(j.num("drift_slack_frames"), c.driftSlackFrames)
         assertEquals(j.num("drift_window_pulls"), c.driftWindowPulls)
         assertEquals(j.num("shrink_after_pulls"), c.shrinkAfterPulls)
+        val send = m["send"]!!.jsonObject
+        assertEquals(setOf("\$comment", "max_queued_frames", "max_age_ms", "max_backlog_frames"), send.keys)
+        assertEquals(send.num("max_queued_frames"), MediaConstants.SEND_MAX_QUEUED_FRAMES)
+        assertEquals(send["max_age_ms"]!!.jsonPrimitive.long, MediaConstants.SEND_MAX_AGE_MS)
+        assertEquals(send.num("max_backlog_frames"), MediaConstants.SEND_MAX_BACKLOG_FRAMES)
         // The vector file was generated from these same constants.
         assertEquals(m, mediaVectors["constants"]!!.jsonObject["media"])
     }

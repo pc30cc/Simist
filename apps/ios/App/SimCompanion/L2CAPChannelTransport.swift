@@ -82,6 +82,9 @@ final class L2CAPChannelTransport: NSObject, StreamDelegate, ChannelStream {
     /// Diagnostics: CoreBluetooth does not show the LE CoC MTU; the PSM only.
     func describe() -> String? { channel.map { "psm=\($0.psm)" } }
 
+    /// Frames waiting in the send queue plus the one partly written (FRAMING.md 7.7); on the Bluetooth queue.
+    var pendingSends: Int { sendQueue.count + (writing == nil ? 0 : 1) }
+
     /// The channel handshake finished: LS1 accepts records up to max_record_bytes from now on (both directions).
     func handshakeFinished() { deframer.handshakeFinished() }
 

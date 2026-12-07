@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
@@ -14,6 +15,7 @@ import com.example.simcompanion.gateway.command.CommandHost
 import com.example.simcompanion.gateway.media.CallMediaController
 import com.example.simcompanion.gateway.media.FlavorCallAudioPorts
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.gateway.synthrun.SyntheticRunFactory
 import com.example.simcompanion.gateway.telephony.calls.CallObserver
 import com.example.simcompanion.gateway.telephony.TelephonyGraph
 import com.example.simcompanion.protocol.ControlChannelKeyring
@@ -128,10 +130,31 @@ class LinkTestController private constructor(private val context: Context) {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /**
+     * BAT-1 (docs/lab/BAT-1-design.md 4.2): the debug build's history of typed records, fed from [log]; null in a release
+     * build (`SyntheticRunFactory` in src/release). Made before anything here can log. Host tests replace it.
+     */
+    @Volatile
+    internal var syntheticRun: SyntheticRun? = SyntheticRunFactory.create(
+        context,
+        object : SyntheticRunHost {
+            override fun linkSnapshot(): LinkSnapshot {
+                val s = _state.value
+                return LinkSnapshot(s.phase, s.linkState, s.readySessions, s.auth, handler != null && s.mode == Mode.SESSION)
+            }
+
+            override fun sendOneSyntheticEvent(seq: Int, done: () -> Unit): Boolean =
+                this@LinkTestController.sendOneSyntheticEvent(seq, done)
+        },
+    )
+
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
     private var transport: GattServerTransport? = null
     private var echo: LinkEchoResponder? = null
+
+    /** When the current central connected (elapsedRealtime), for the subscribe time in the notifications line. */
+    private var centralConnectedAtMs: Long? = null
     private var session: GatewayLinkSession? = null
 
     /** Debug fixture keys for the B02 spike (NoiseFixture); kept for the process, so a pairing pin survives stop/start. */
@@ -306,7 +329,8 @@ class LinkTestController private constructor(private val context: Context) {
                     h, tr, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     capabilities = { LocalCapabilityReports.build(AndroidCapabilityEvaluator.evaluate(PlatformFactsCollector(context).collect())) },
                     events = sessionEvents,
-                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k) { log("LK1 $it") }) }
+                    // With a clock: each handshake's steps on a line of their own (EV-B04-BG-3 F12 option E).
+                    authenticator = keyring?.let { k -> NoiseLinkAuthenticator(ReportingNoiseKeyring(k, HandlerLinkClock(h)) { log("LK1 $it") }) }
                         ?: DevelopmentNoAuthentication,
                     // Commands only for the stored pairing's sessions: never debug fixture keys, never unauthenticated.
                     commands = if (keyring != null && fixture == null && keyring === pairing?.keyring) {
@@ -355,6 +379,27 @@ class LinkTestController private constructor(private val context: Context) {
         h.post { session?.sendSyntheticEvents(count, BuildConfig.DEBUG) ?: log("SYNTH refused: no LK1 session running") }
     }
 
+    /**
+     * Debug builds only: one event of the BAT-1 timed series (its alarm's receiver, main thread; owner decision D26),
+     * with the series' seq (1000·id + k). Posted to the link thread, where the running LK1 session sends it like one
+     * event of [sendSyntheticEvents] or refuses it (`SYNTH not sent seq=N: …`; never sent again). [done] runs there once
+     * that returned, also when it threw: the series then releases the alarm's wake (never waiting for the probe's Pong).
+     * False when no link thread runs (nothing posted, [done] never runs). Starts, stops and restarts nothing.
+     */
+    private fun sendOneSyntheticEvent(seq: Int, done: () -> Unit): Boolean {
+        // A release build has no series (and so never gets here); the constant lets R8 drop the path altogether.
+        if (!BuildConfig.DEBUG) return false
+        val h = handler ?: return false
+        return h.post {
+            try {
+                val s = session
+                if (s == null) log("SYNTH not sent seq=$seq: no LK1 session running") else s.sendOneSyntheticEvent(seq, BuildConfig.DEBUG)
+            } finally {
+                done()
+            }
+        }
+    }
+
     /** Stops the test; [then] runs on the main thread once the link thread has closed the transport. */
     fun stop(then: (() -> Unit)? = null) {
         val h = handler ?: return
@@ -393,9 +438,12 @@ class LinkTestController private constructor(private val context: Context) {
 
         override fun onCentralConnected() {
             val tr = transport ?: return
-            if (session != null) {
+            centralConnectedAtMs = SystemClock.elapsedRealtime()
+            val s = session
+            if (s != null) {
                 log("central connected (connection ${state.value.connections + 1})")
                 set { it.copy(phase = Phase.CONNECTED, connections = it.connections + 1, mtu = GattServerTransport.DEFAULT_ATT_MTU, maxUnitBytes = tr.maxUnitBytes) }
+                s.onCentralConnected() // the driver's link up (EV-B04-BG-3 F12)
                 return
             }
             // A new session: new RecordLink, so LF1 record sequence numbers restart at 0.
@@ -411,7 +459,7 @@ class LinkTestController private constructor(private val context: Context) {
         }
 
         override fun onSubscribed(enabled: Boolean) {
-            log(if (enabled) "notifications enabled" else "notifications disabled")
+            log(CentralLinkUp.notificationsLine(enabled, centralConnectedAtMs?.let { SystemClock.elapsedRealtime() - it }))
             set { it.copy(phase = if (enabled) Phase.SUBSCRIBED else Phase.CONNECTED) }
             session?.onSubscribed(enabled)
         }
@@ -423,6 +471,7 @@ class LinkTestController private constructor(private val context: Context) {
         }
 
         override fun onCentralDisconnected() {
+            centralConnectedAtMs = null
             session?.let {
                 log("central disconnected")
                 it.onCentralDisconnected()
@@ -486,6 +535,7 @@ class LinkTestController private constructor(private val context: Context) {
 
     private fun log(line: String) {
         Log.i(TAG, line)
+        syntheticRun?.onLogLine(line)
         set { it.copy(log = (it.log + line).takeLast(MAX_LOG_LINES)) }
     }
 

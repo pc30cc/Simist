@@ -210,8 +210,12 @@ private final class World {
     var coOpens = 0
     /// The gateway advertises, but every connect to it fails (a GATT server in a bad state, a disconnect at once).
     var connectsFail = false
-    /// The gateway reports link up right before each connection, as GatewayLinkSession does.
+    /// The gateway reports link up at the central's connection, before the central subscribes, as GatewayLinkSession
+    /// does since EV-B04-BG-3 F12 (here: at the companion's link up, else right before the connection), and a central
+    /// that goes before subscribing after that as a failed connect.
     var gatewayReportsLinkUp = false
+    /// The gateway was told of the pending connect's link up (it has not subscribed yet).
+    private var gwLinkUpTold = false
     /// Instead of the gateway's driver, the LT1 echo test answers each connect: every unit comes back as it was sent
     /// (EV-B04-BG-2 B12), so a companion's Noise handshake reads its own message 1 and rejects it.
     var echoGateway = false
@@ -247,6 +251,14 @@ private final class World {
     /// `CentralLinkRules.scanResult` says (a newer report replaces a held peer or a pending connect, which keeps the rest
     /// of its start delay). Otherwise a scan reports one peer and ends with the driver's `stopDiscovery`.
     var portScanRules = false
+    /// Peripherals iOS restored with a connect pending (ADR-0009 decision 3), each to a peripheral that is gone: the port
+    /// takes the first over when it starts looking, and each such connect fails at once. The port carries out
+    /// `CentralLinkRules.restoredConnectEnded` as the iPhone's transport does (EV-B04-BG-3 F12).
+    var restoredFailing = 0
+    /// The restored connects that ended before link up.
+    private(set) var restoredEnded = 0
+    /// The pending connect is a restored one (`restoredFailing`).
+    private var restoredConnect = false
     /// The Bluetooth stack ignores connect start delays: a connect issued with one starts at once.
     var startDelaysIgnored = false
     let gwRec = Recorder()
@@ -278,7 +290,16 @@ private final class World {
         gwPort.onStop = { [unowned self] in self.advertising = false }
         gwPort.onClose = { [unowned self] in
             self.gwCloseAt.append(self.gwRec.diagnostics.count)
-            if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) }
+            guard !self.gatewayDisconnectIgnored else { return }
+            if self.gwLinkUpTold { // the gateway drops a central that has not subscribed: the companion's link goes
+                self.gwLinkUpTold = false
+                self.connectPending = false
+                self.linkUpPending = false
+                self.connectToken += 1
+                self.scanning = false // the iPhone's transport ends its scan with a failed connect
+                self.net.pending.append { [unowned self] in self.companion.connectFailed() }
+            }
+            self.breakLink(fromGateway: true)
         }
         // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
         coPort.onStart = { [unowned self] in
@@ -286,12 +307,17 @@ private final class World {
             self.reportedThisScan = false
             self.connectAsked = false
             self.reportedIDs = []
+            if self.restoredFailing > 0 { self.adoptRestored() } // the iPhone's transport takes one over at once
         }
         // As the iPhone's port with `portScanRules`: a transport that holds a peer or connects keeps its scan.
         coPort.onStop = { [unowned self] in if !(self.portScanRules && (self.reportedThisScan || self.connectPending)) { self.scanning = false } }
         coPort.onOpen = { [unowned self] delay in self.issueConnect(delay) }
         coPort.onClose = { [unowned self] in
             self.coCloses += 1
+            if self.gwLinkUpTold { // the central goes before it subscribed: a failed connect for the gateway
+                self.gwLinkUpTold = false
+                self.net.pending.append { [unowned self] in self.gateway.connectFailed() }
+            }
             self.connectToken += 1
             self.connectPending = false // a pending connect is cancelled, a link that is up is dropped
             self.connectAsked = false
@@ -397,6 +423,10 @@ private final class World {
         let stray = target.stray
         guard stray ? strayAdvertising : (reachable && advertising), !connectsFail else {
             scanning = false // the iPhone's transport ends its scan with a failed connect
+            if gwLinkUpTold {
+                gwLinkUpTold = false
+                gateway.connectFailed()
+            }
             companion.connectFailed()
             return
         }
@@ -413,7 +443,10 @@ private final class World {
             companion.connected(c)
             return
         }
-        if gatewayReportsLinkUp { gateway.linkUp() }
+        // The gateway is told of the central's connection (if not at its link up), then of its subscription, just before
+        // the central is told.
+        if gatewayReportsLinkUp && !gwLinkUpTold { gateway.linkUp() }
+        gwLinkUpTold = false
         gwEnds.append(g)
         gateway.connected(g)
         companion.connected(c)
@@ -422,11 +455,48 @@ private final class World {
     /// The port holds a connect the driver did not ask for (on the iPhone: a restored pending connect taken over).
     func portConnectsByItself() { connectPending = true }
 
+    /// The port takes a restored pending connect over (`restoredFailing`): reported as found while the driver has not
+    /// asked for a connect, else as issued (`CentralLinkPort.phase`). It fails at once.
+    private func adoptRestored() {
+        restoredFailing -= 1
+        restoredConnect = true
+        connectPending = true
+        connectToken += 1
+        let token = connectToken
+        if connectAsked { companion.connectStarted(startDelayMs: 0) } else { companion.peerFound() }
+        net.pending.append { [unowned self] in self.restoredConnectFails(token) }
+    }
+
+    /// As `BLECentralTransport.restoredConnectEnded`: the next restored peripheral, or a new scan whose report the
+    /// driver's pending ask connects to at once; only `.fail` reports a failed connect.
+    private func restoredConnectFails(_ token: Int) {
+        guard token == connectToken, connectPending, restoredConnect else { return }
+        connectPending = false
+        restoredConnect = false
+        switch CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: false, anotherRestored: restoredFailing > 0) {
+        case .adoptNextRestored:
+            restoredEnded += 1
+            adoptRestored()
+        case .rescan:
+            restoredEnded += 1
+            scanning = true // a new scan: it reports the gateway again
+            reportedThisScan = false
+            reportedIDs = []
+        case .fail:
+            scanning = false
+            companion.connectFailed()
+        }
+    }
+
     /// The pending connect's link comes up (CoreBluetooth `didConnect`); service discovery has not finished.
     func linkUpNow() {
         guard connectPending else { Issue.record("no pending connect"); return } // a failure, not a crash
         linkUpPending = true
         companion.linkUp()
+        if gatewayReportsLinkUp && !target.stray && !echoGateway && !silentGateway && !gwLinkUpTold {
+            gwLinkUpTold = true // the gateway sees the central's connection now (GattServerTransport STATE_CONNECTED)
+            gateway.linkUp()
+        }
     }
 
     /// The gateway answers the pending connect: link up (unless `linkUpFirst` is false), then the connection.
@@ -923,7 +993,7 @@ struct LinkDriverTests {
         w.settle()
         w.linkUpNow() // the link is up; service discovery never finishes
         w.settle()
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(w.companion.state == .connecting)
         w.reachable = false // the back-off's scan finds nothing at first
         w.advance(1)
@@ -945,10 +1015,11 @@ struct LinkDriverTests {
         // In an attempt the limit is bounded too, and a late limit is not extended: it bounds an exchange in flight.
         w.linkUpNow()
         w.settle()
-        w.clock.jump(Int64(LinkPolicy.connectTimeoutMs) + 10_000)
+        w.clock.jump(Int64(LinkPolicy.gattSetupTimeoutMs) + 10_000)
         w.reachable = false
         w.advance(0)
         #expect(w.coRec.diagnostics.contains { $0.hasSuffix(": service discovery and subscribing timed out") })
+        #expect(w.coRec.diagnostics.contains("reconnect attempt 1: GATT setup limit fired 10000 ms late"), "said once (option E)")
         #expect(w.companion.state == .reconnecting)
         #expect(!w.connectPending && !w.linkUpPending && w.coCloses == 2)
         #expect(w.scanning)
@@ -985,7 +1056,7 @@ struct LinkDriverTests {
         run(5 * 60_000, "connect pending")
         // Link up, then service discovery stalls: the connect limit ends it; the paced back-off's attempt connects.
         w.linkUpNow()
-        run(Int64(LinkPolicy.connectTimeoutMs) + 1_000, "gatt stall")
+        run(Int64(LinkPolicy.gattSetupTimeoutMs) + 1_000, "gatt stall")
         #expect(w.companion.state == .reconnecting)
         // A connect that fails (the gateway went out of range at that moment).
         w.reachable = false
@@ -1249,7 +1320,7 @@ struct LinkDriverTests {
         w.linkUpNow()
         w.settle()
         w.companion.refreshPendingConnect()
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(w.coCloses == 2)
         w.answerConnect()
         w.settle()
@@ -1402,8 +1473,8 @@ struct LinkDriverTests {
         w.portConnectsByItself()
         w.linkUpNow()
         #expect(w.coRec.diagnostics.contains("reconnect attempt 1: link up during the back-off, the attempt starts now"))
-        #expect(w.coRec.diagnostics.last == "link up: service discovery and subscribing within \(LinkPolicy.connectTimeoutMs) ms")
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        #expect(w.coRec.diagnostics.last == "link up: service discovery and subscribing within \(LinkPolicy.gattSetupTimeoutMs) ms")
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(!w.coRec.diagnostics.contains { $0.hasSuffix("timed out") }, "the back-off timer began nothing")
         w.advance(1)
         #expect(w.coRec.diagnostics.contains("reconnect attempt 1: service discovery and subscribing timed out"))
@@ -1412,7 +1483,7 @@ struct LinkDriverTests {
         w.advance(2_000) // attempt 2's back-off is at most 1 250 ms
         w.portConnectsByItself()
         w.linkUpNow()
-        w.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt 2: ") })
         w.advance(1)
         #expect(w.coRec.diagnostics.contains("reconnect attempt 2: service discovery and subscribing timed out"))
@@ -1472,7 +1543,7 @@ struct LinkDriverTests {
         v.portConnectsByItself()
         v.linkUpNow()
         #expect(v.companion.state == .connecting)
-        v.advance(Int64(LinkPolicy.connectTimeoutMs) - 1)
+        v.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
         #expect(v.companion.state == .connecting)
         v.advance(1)
         #expect(v.coRec.diagnostics.contains("CONNECTING -> RECONNECTING on timeout"))
@@ -1499,12 +1570,18 @@ struct LinkDriverTests {
         #expect(w.coRec.readyCount == 2)
     }
 
-    @Test func aPeripheralReportsLinkUpTogetherWithPeerFound() {
-        // The gateway reports link up right before the connection (GatewayLinkSession): its states, timers and logs are
-        // as before, with nothing of the central's wording.
+    @Test func aPeripheralReportsLinkUpAtTheCentralsConnection() {
+        // The gateway reports link up at the central's connection, before it subscribes (GatewayLinkSession, EV-B04-BG-3
+        // F12). While DISCOVERING it changes nothing: peerFound comes with the subscription, as before, with nothing of
+        // the central's wording.
         let w = World()
         w.gatewayReportsLinkUp = true
         w.gateway.start()
+        let before = w.gwRec.diagnostics.count
+        w.gateway.linkUp() // a central connected and went before subscribing, while DISCOVERING
+        w.gateway.connectFailed()
+        #expect(w.gwRec.states == [.discovering])
+        #expect(w.gwRec.diagnostics.count == before, "nothing logged while DISCOVERING")
         w.companion.start()
         w.settle()
         #expect(w.gwRec.states == [.discovering, .connecting, .authenticating, .negotiating, .ready])
@@ -1512,16 +1589,112 @@ struct LinkDriverTests {
         w.radioLoss()
         w.advance(1_000)
         #expect(w.gateway.state == .ready && w.companion.state == .ready)
-        // During the gateway's back-off a link up changes nothing and logs nothing (no connection is accepted there).
+        // During the gateway's back-off a central's connection starts the attempt at once; the attempt then waits at
+        // most gatt_setup for the subscription.
         w.radioLoss()
         #expect(w.gateway.state == .reconnecting)
-        let lines = w.gwRec.diagnostics.count
         w.gateway.linkUp()
-        #expect(w.gateway.state == .reconnecting)
-        #expect(w.gwRec.diagnostics.count == lines)
+        #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: central connected during the back-off, the attempt starts now"))
+        #expect(w.gwRec.diagnostics.contains("central connected: it must subscribe within 20000 ms"))
+        w.gateway.linkUp()
+        #expect(w.gwRec.diagnostics.last == "central connected again in RECONNECTING: ignored")
+        w.reachable = false // this central never subscribes, and the companion cannot reach the gateway meanwhile
+        w.advance(Int64(LinkPolicy.gattSetupTimeoutMs) - 1)
+        #expect(!w.gwRec.diagnostics.contains { $0.hasSuffix("the central did not subscribe in time") })
+        w.advance(1)
+        #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
+        // A subscription that comes after its attempt ended is closed (B(4): only an attempt takes a connection). The
+        // gateway session gives it without a new link up: the driver closed that connection itself (CentralLinkUp).
+        let (late, _) = PipeEnd.pair(w.net)
+        w.gateway.connected(late)
+        #expect(w.gwRec.diagnostics.last == "connection in RECONNECTING: closed")
+        w.reachable = true
         w.advance(30_000)
         #expect(w.gateway.state == .ready && w.companion.state == .ready)
         #expect(!w.gwRec.diagnostics.contains { $0.contains("link up") }, "no central wording on the peripheral")
+    }
+
+    @Test func aCentralThatConnectsDuringThePeripheralsBackOffIsUsed() {
+        // EV-B04-BG-3 B9 #1 connection 8: the iPhone's connection reached the gateway during its back-off and was closed
+        // at the subscription ("connection in RECONNECTING: closed"). Now its link up starts the attempt at once.
+        let w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        w.radioLoss()
+        #expect(w.gateway.state == .reconnecting)
+        w.advertising = true // a connect that reaches the gateway in its back-off (no time passes)
+        w.settle()
+        #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        #expect(w.gwRec.diagnostics.contains("reconnect attempt 1: central connected during the back-off, the attempt starts now"))
+        #expect(w.gwRec.diagnostics.contains("RECONNECTING -> AUTHENTICATING on reconnectSucceeded"))
+        #expect(!w.gwRec.diagnostics.contains { $0.hasPrefix("connection in RECONNECTING") })
+    }
+
+    @Test func thePeripheralsAttemptCountsFromTheCentralsConnection() {
+        // EV-B04-BG-3 B9 #1 connections 5 and 6: the gateway's attempt window ran from the attempt's start, so a slow
+        // central had 3.5 s and 2.0 s left after it connected. Now the central's connection bounds it by gatt_setup.
+        let w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000) // the gateway's back-off (at most 625 ms) is over: it advertises; the companion's connect waits
+        #expect(w.connectPending)
+        w.advance(7_000) // 9 s: just inside the gateway's 10 s scan window
+        w.linkUpNow()
+        #expect(w.gwRec.diagnostics.contains("central connected: it must subscribe within 20000 ms"))
+        w.advance(15_000) // slow service discovery and subscribing, inside gatt_setup
+        w.answerConnect()
+        w.settle()
+        #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        #expect(!w.gwRec.diagnostics.contains { $0.hasSuffix("attempt timed out") || $0.hasSuffix("did not subscribe in time") })
+    }
+
+    @Test func aCentralThatGoesBeforeSubscribingEndsThePeripheralsAttempt() {
+        let w = World()
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        w.connectsWait = true
+        w.radioLoss()
+        w.advance(2_000)
+        w.linkUpNow()
+        let attempt = w.gwRec.diagnostics.last { $0.hasPrefix("reconnect attempt ") && $0.hasSuffix(" ms") }
+        w.companion.stop() // the companion drops its connect after the link came up: the central goes
+        w.settle()
+        #expect(w.gwRec.diagnostics.contains { $0.hasSuffix(": the central disconnected before subscribing") })
+        #expect(w.gateway.state == .reconnecting)
+        #expect(w.gwRec.diagnostics.last { $0.hasPrefix("reconnect attempt ") } != attempt, "the gateway backs off for its next attempt")
+    }
+
+    @Test func aRestoredPendingConnectThatEndsBeforeLinkUpIsNotAFailedConnection() {
+        // The rule (CentralLinkRules.restoredConnectEnded; iOS only).
+        #expect(CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: false, anotherRestored: true) == .adoptNextRestored)
+        #expect(CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: false, anotherRestored: false) == .rescan)
+        for another in [true, false] {
+            #expect(CentralLinkRules.restoredConnectEnded(restored: true, linkWasUp: true, anotherRestored: another) == .fail)
+            #expect(CentralLinkRules.restoredConnectEnded(restored: false, linkWasUp: false, anotherRestored: another) == .fail)
+            #expect(CentralLinkRules.restoredConnectEnded(restored: false, linkWasUp: true, anotherRestored: another) == .fail)
+        }
+        // EV-B04-BG-3 B9 #1: after the iPhone restart the restored pending connects failed and each counted as a failed
+        // connection, so later connects went out paced, with start delays iOS refused. Now the driver stays in
+        // CONNECTING: both restored connects end, a new scan reports the gateway, and its connect goes out at once.
+        let w = World()
+        w.restoredFailing = 2
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.restoredEnded == 2)
+        #expect(w.companion.state == .ready && w.gateway.state == .ready)
+        #expect(w.coRec.states == [.discovering, .connecting, .authenticating, .negotiating, .ready])
+        #expect(w.startDelays.isEmpty, "no paced connect")
+        #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("reconnect attempt") })
     }
 
     @Test func aRestoredPendingConnectIsKeptAndAConnectionIsDropped() {
@@ -1762,9 +1935,10 @@ struct LinkDriverNegotiationTests {
     /// leaves the gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the
     /// authenticator part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens,
     /// Kotlin :securesession), and if the replayer then sends nothing, the gateway, run as the app runs it, leaves
-    /// NEGOTIATING at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle pause
-    /// (LINK.md 6). Not covered here: any further replayed or forged record fails to open, a definitive NEGOTIATE
-    /// failure (the sealed Close(PROTOCOL_ERROR), then the idle pause). Mirrors the Kotlin test.
+    /// NEGOTIATING at exactly the negotiate timeout (15 000 ms since EV-B04-BG-3 F12, 5 000 ms before) for RECONNECTING,
+    /// drops the connection once and does not announce its idle pause (LINK.md 6). Not covered here: any further
+    /// replayed or forged record fails to open, a definitive NEGOTIATE failure (the sealed Close(PROTOCOL_ERROR), then
+    /// the idle pause). Mirrors the Kotlin test.
     @Test func silentPeerTimesOutIntoReconnect() {
         let s = Scripted(restartDiscoveryWhenIdle: true)
         s.clock.advance(Int64(LinkPolicy.negotiateTimeoutMs) - 1)
@@ -1779,6 +1953,41 @@ struct LinkDriverNegotiationTests {
                 "\(s.rec.diagnostics.last ?? "")")
         s.clock.advance(10 * 60_000) // the reconnect back-off, its exhaustion and the discovery that follows
         #expect(!s.rec.diagnostics.contains { $0.hasPrefix("waiting for a new connection in ") }, "no idle pause: \(s.rec.diagnostics)")
+    }
+
+    @Test func boundedTimersThatFireLateSayHowLateOncePerFiring() {
+        // EV-B04-BG-3 F12 option E: a bounded exchange timer (here NEGOTIATING and an attempt's GATT setup limit) and the
+        // back-off timer say how late they fired, once per firing, from 1 s late on. What they do is unchanged (a late
+        // limit still ends its exchange), and the pause rule's words are not used.
+        let s = Scripted()
+        s.clock.jump(Int64(LinkPolicy.negotiateTimeoutMs) + 3_000)
+        s.clock.advance(0)
+        #expect(s.driver.state == .reconnecting, "a late limit still ends the exchange")
+        #expect(s.rec.diagnostics.filter { $0 == "NEGOTIATING limit fired 3000 ms late" }.count == 1, "\(s.rec.diagnostics)")
+        s.clock.jump(10_000) // attempt 1's back-off is at most 625 ms
+        s.clock.advance(0)
+        let prefix = "reconnect attempt 1: back-off timer fired "
+        let backoff = s.rec.diagnostics.filter { $0.hasPrefix(prefix) }
+        #expect(backoff.count == 1, "\(s.rec.diagnostics)")
+        let backoffLate = backoff.first.flatMap { Int64($0.dropFirst(prefix.count).dropLast(" ms late".count)) } ?? -1
+        #expect((9_375...10_000).contains(backoffLate), "\(backoff)")
+        s.driver.linkUp() // a central connected: the attempt's GATT setup limit runs
+        s.clock.jump(Int64(LinkPolicy.gattSetupTimeoutMs) + 2_000)
+        s.clock.advance(0)
+        #expect(s.rec.diagnostics.filter { $0 == "reconnect attempt 1: GATT setup limit fired 2000 ms late" }.count == 1)
+        #expect(s.rec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
+        #expect(s.rec.diagnostics.filter { $0.contains(" fired ") && $0.hasSuffix(" ms late") }.count == 3, "\(s.rec.diagnostics)")
+        #expect(!s.rec.diagnostics.contains { $0.contains("this side was paused") })
+        // On time, or less than 1 s late: no line.
+        let t = Scripted()
+        t.clock.jump(Int64(LinkPolicy.negotiateTimeoutMs) + 999)
+        t.clock.advance(0)
+        #expect(t.driver.state == .reconnecting)
+        t.clock.advance(1_000)
+        t.driver.linkUp()
+        t.clock.advance(Int64(LinkPolicy.gattSetupTimeoutMs))
+        #expect(t.rec.diagnostics.contains("reconnect attempt 1: the central did not subscribe in time"))
+        #expect(!t.rec.diagnostics.contains { $0.contains(" fired ") }, "\(t.rec.diagnostics)")
     }
 
     @Test func ev1MessageRejectionAfterReadyIsIgnored() {
@@ -2163,6 +2372,60 @@ struct NoiseLinkDriverTests {
         let none = ReportingNoiseKeyring(NoKeys()) { lines.append($0) }
         #expect(try none.newHandshake(mode: .reconnect, initiator: false, prologue: []) == nil)
         #expect(lines.last == "Noise RECONNECT as responder: no keys for it")
+    }
+
+    @Test func theReportingKeyringTimesEachHandshakesStepsOnALineOfItsOwn() {
+        // EV-B04-BG-3 F12 option E: with a clock, each handshake's steps get one line of their own when the handshake
+        // finishes or ends (never appended to the `$`-anchored "Noise X as Y" line): how long the keyring took to give
+        // the engine (keys read per handshake), and when each message was sent or read, from the handshake's start.
+        final class SlowKeys: NoiseKeyring {
+            let inner: ToyNoiseKeyring
+            let clock: FakeClock
+            init(_ inner: ToyNoiseKeyring, _ clock: FakeClock) { self.inner = inner; self.clock = clock }
+            func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+            func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+                clock.jump(40) // reading the keys takes 40 ms
+                return try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
+            }
+            func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+        }
+        let clock = FakeClock()
+        var lines: [String] = []
+        let co = ReportingNoiseKeyring(SlowKeys(ToyNoiseKeyring(secret: 7), clock), clock: clock) { lines.append("co \($0)") }
+        let gw = ReportingNoiseKeyring(ToyNoiseKeyring(secret: 7), clock: clock) { lines.append("gw \($0)") }
+        var toGw: [[UInt8]] = []
+        var toCo: [[UInt8]] = []
+        var results: [String] = []
+        let coRun = NoiseLinkAuthenticator(keyring: co).start(localRole: .iosCompanion, send: { _, b in toGw.append(b) },
+                                                              done: { results.append("co \($0)") })
+        let gwRun = NoiseLinkAuthenticator(keyring: gw).start(localRole: .androidGateway, send: { _, b in toCo.append(b) },
+                                                              done: { results.append("gw \($0)") })
+        clock.jump(100)
+        gwRun.onRecord(.control, toGw.removeFirst())
+        clock.jump(200)
+        coRun.onRecord(.control, toCo.removeFirst())
+        clock.jump(300)
+        gwRun.onRecord(.control, toGw.removeFirst())
+        #expect(results.count == 2, "\(results)")
+        #expect(lines == [
+            "co Noise PAIRING as initiator",
+            "gw Noise PAIRING as responder",
+            "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, message 2 read at 340 ms, "
+                + "message 3 sent at 340 ms, finished at 340 ms",
+            "gw Noise PAIRING handshake steps as responder: keys 0 ms, message 1 read at 0 ms, message 2 sent at 0 ms, "
+                + "message 3 read at 500 ms, finished at 500 ms",
+        ])
+        // A handshake that ends before it finished (the link was lost): one line when it is dropped.
+        lines.removeAll()
+        let lost = NoiseLinkAuthenticator(keyring: co).start(localRole: .iosCompanion, send: { _, _ in }, done: { _ in })
+        clock.jump(5_000)
+        lost.cancel()
+        lost.cancel()
+        #expect(lines == ["co Noise PAIRING as initiator",
+                          "co Noise PAIRING handshake steps as initiator: keys 40 ms, message 1 sent at 40 ms, "
+                              + "ended at 5040 ms before it finished"])
+        let mode = try! Regex("^Noise (PAIRING|RECONNECT) as (initiator|responder)$")
+        #expect(lines.filter { $0.dropFirst(3).wholeMatch(of: mode) != nil }.count == 1, "only the mode line matches its pattern")
     }
 
     @Test func aFailedNoiseHandshakeIsDefinitiveAndNeverReachesReady() {
@@ -3387,6 +3650,89 @@ struct UnansweredHandshakeTests {
         #expect(co.failures.isEmpty)
     }
 
+    /// Where the refusal work and EV-B04-BG-3 F12 meet on the central (the merge of both): the AUTHENTICATING timer's
+    /// firing. A refused RECONNECT whose drop does not reach the companion, with the companion's process suspended past
+    /// the limit: the limit still ends the handshake (bounded, not extended), it says how late it fired (F12 option E),
+    /// and the handshake is still an unanswered one, with the time since this side's first record (refusal step 3); the
+    /// late line comes first. Never a rejection, never the waits' pause rule.
+    @Test func aLateAuthenticateTimeoutSaysHowLateAndIsStillAnUnansweredHandshake() {
+        let co = pinnedKeyring()
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9)), coAuth: NoiseLinkAuthenticator(keyring: co))
+        w.gatewayDisconnectIgnored = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gwCloseAt.count == 1)
+        #expect(w.companion.state == .authenticating)
+        w.clock.jump(Int64(LinkPolicy.authenticateTimeoutMs) + 3_000) // the companion's process was suspended meanwhile
+        w.advance(0)
+        let c = w.coRec.diagnostics
+        let late = "AUTHENTICATING limit fired 3000 ms late"
+        let unanswered = unansweredLine("authenticate timeout", afterMs: 18_000, 1)
+        #expect(c.contains("AUTHENTICATING -> RECONNECTING on timeout"), "\(c.suffix(5))")
+        #expect(c.filter { $0 == late }.count == 1, "\(c)")
+        #expect(unansweredLines(w.coRec) == [unanswered])
+        let lateAt = c.firstIndex(of: late), unansweredAt = c.firstIndex(of: unanswered)
+        let timeoutAt = c.firstIndex(of: "AUTHENTICATING -> RECONNECTING on timeout")
+        #expect(lateAt != nil && unansweredAt != nil && timeoutAt != nil)
+        if let lateAt, let unansweredAt, let timeoutAt {
+            #expect(lateAt < unansweredAt)
+            #expect(unansweredAt < timeoutAt)
+        }
+        #expect(w.companion.unansweredHandshakesSinceReady == 1)
+        #expect(!c.contains { $0.contains("this side was paused") }, "\(c)")
+        #expect(rejectionLines(w).isEmpty)
+        #expect(w.companion.rejectedHandshakesInARow == 0)
+        #expect(co.failures.isEmpty)
+    }
+
+    /// Where the refusal work and EV-B04-BG-3 F12 meet on the gateway (the merge of both): a central that connects
+    /// during the gateway's back-off starts its attempt at once (F12 option B), and a gateway that lost the companion's
+    /// keys meanwhile refuses that central's RECONNECT. The refusal is unchanged by the attempt: the drop in the failure's
+    /// driver turn, before the idle pause is logged, one drop only; then the idle pause (not the reconnect back-off, and
+    /// the subscribed central's going is no failed connect for the attempt). The companion sees a lost link in
+    /// AUTHENTICATING: an unanswered handshake, never a rejection. With the keys back, both reach READY again.
+    @Test func aRefusedCentralThatStartsThePeripheralsAttemptIsDroppedAndTheGatewayPausesIdle() {
+        let gw = ToyNoiseKeyring(secret: 7)
+        let co = pinnedKeyring()
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: gw), coAuth: NoiseLinkAuthenticator(keyring: co))
+        w.gatewayReportsLinkUp = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        gw.secret = 9 // the gateway no longer holds the companion's keys
+        w.radioLoss()
+        #expect(w.gateway.state == .reconnecting)
+        let gwFrom = w.gwRec.diagnostics.count
+        w.advertising = true // a connect that reaches the gateway in its back-off (no time passes)
+        w.settle()
+        let g = Array(w.gwRec.diagnostics.dropFirst(gwFrom))
+        #expect(g.contains("reconnect attempt 1: central connected during the back-off, the attempt starts now"), "\(g)")
+        #expect(g.contains("RECONNECTING -> AUTHENTICATING on reconnectSucceeded"), "\(g)")
+        #expect(gw.failures == ["RECONNECT responder"], "\(gw.failures)")
+        let drops = w.gwCloseAt.filter { $0 >= gwFrom } // the link loss's cleanup closed the old connection before
+        #expect(drops.count == 1, "one drop: \(w.gwCloseAt)")
+        let pause = w.gwRec.diagnostics.firstIndex { $0.hasPrefix("waiting for a new connection in ") }
+        #expect(pause != nil && pause! >= gwFrom, "\(w.gwRec.diagnostics)")
+        if let pause, let drop = drops.first {
+            #expect(drop <= pause, "the drop comes before the pause is logged")
+            #expect(w.gwRec.diagnostics[pause] == "waiting for a new connection in 500 ms (failure 1 in a row)")
+        }
+        #expect(w.gateway.state == .disconnected)
+        #expect(!g.contains { $0.hasSuffix("the central disconnected before subscribing") }, "\(g)")
+        #expect(!g.contains { $0.hasPrefix("reconnect attempt 2/") }, "no reconnect back-off after the refusal")
+        let c = w.coRec.diagnostics
+        #expect(c.contains("AUTHENTICATING -> RECONNECTING on linkLost"), "\(c.suffix(5))")
+        #expect(w.companion.unansweredHandshakesSinceReady == 1)
+        #expect(rejectionLines(w).isEmpty)
+        #expect(w.companion.rejectedHandshakesInARow == 0)
+        gw.secret = 7 // the keys are back: the next handshake after the pause succeeds
+        w.advance(30_000)
+        #expect(w.gateway.state == .ready && w.companion.state == .ready)
+        #expect(w.companion.unansweredHandshakesSinceReady == 0, "an authenticated READY resets the count")
+    }
+
     /// The threshold (constants.json link.unanswered_hint): at least six unanswered handshakes since the last
     /// authenticated READY, the first at least two minutes ago, on the driver's clock when read. The line saying so is
     /// logged once, at the first unanswered handshake at which it holds: no timer is armed for it.
@@ -3611,7 +3957,7 @@ struct UnansweredHandshakeTests {
         // Link up, then service discovery and subscribing time out.
         let gatt = silentWorld()
         gatt.linkUpNow()
-        gatt.advance(Int64(LinkPolicy.connectTimeoutMs))
+        gatt.advance(Int64(LinkPolicy.gattSetupTimeoutMs)) // the GATT setup limit from link up (EV-B04-BG-3 F12)
         #expect(gatt.coRec.diagnostics.contains { $0.hasPrefix("CONNECTING -> ") && $0.hasSuffix(" on timeout") }, "\(gatt.coRec.diagnostics.suffix(5))")
         #expect(gatt.companion.unansweredHandshakesSinceReady == 0)
 

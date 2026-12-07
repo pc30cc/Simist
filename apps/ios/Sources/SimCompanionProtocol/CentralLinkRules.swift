@@ -164,4 +164,40 @@ public enum CentralLinkRules {
         if sessionWillRun { return true }
         return transportScanning
     }
+
+    public enum RestoredConnectEnded: Equatable, Sendable {
+        /// Another peripheral iOS restored waits: connect to it next, as the first was (the scan runs next to it).
+        case adoptNextRestored
+        /// No other restored peripheral: start a new scan and look again (iOS reports a peripheral once per scan, and
+        /// the running scan may have reported the gateway while the restored connect was pending).
+        case rescan
+        /// Not a restored connect, or its link was up: the transport fails as before, and the driver counts a failed
+        /// connection.
+        case fail
+    }
+
+    /// What ends a transport's pending connect before its link is up (a failed connect, or a disconnect before
+    /// `didConnect`). A connect to a peripheral iOS restored (ADR-0009 decision 3: the old process's pending connect,
+    /// taken over at launch; `restored`) is no connect the driver paced or asked for: its end is no failed connection, so
+    /// the driver neither leaves CONNECTING nor paces its next connects with a start delay (EV-B04-BG-3 F12: after an
+    /// iPhone restart the restored connects failed and each counted, so later connects went out with start delays that
+    /// iOS refused). The transport goes on with the next restored peripheral (`anotherRestored`), or else with a new
+    /// scan, whose report the driver's pending ask connects to at once. Any other connect, and a link that was up, fails.
+    public static func restoredConnectEnded(restored: Bool, linkWasUp: Bool, anotherRestored: Bool) -> RestoredConnectEnded {
+        guard restored, !linkWasUp else { return .fail }
+        return anotherRestored ? .adoptNextRestored : .rescan
+    }
+
+    /// The restart summary (EV-B04-BG-3 F12 option E): one line per process, at its first authenticated READY. Yes or no
+    /// only: whether iOS restored this process's Bluetooth state, and whether the READY's peripheral is one iOS restored
+    /// (`SharedCentral` compares the identifiers in memory; none is ever logged; nil: no peripheral to compare with), with
+    /// how many restored connects ended before link up (`restoredConnectEnded`) and, when known, the process's CPU time.
+    public static func restartSummary(restored: Bool, readyOnRestored: Bool?, restoredConnectsEnded: Int, cpuMs: Int64?) -> String {
+        func yesNo(_ b: Bool) -> String { b ? "yes" : "no" }
+        var parts = ["iOS restored Bluetooth state \(yesNo(restored))",
+                     "READY on a restored peripheral \(readyOnRestored.map(yesNo) ?? "unknown")",
+                     "restored connects ended before link up \(restoredConnectsEnded)"]
+        if let cpuMs { parts.append("process CPU \(cpuMs) ms") }
+        return "restart summary (first authenticated READY of this process): " + parts.joined(separator: ", ")
+    }
 }

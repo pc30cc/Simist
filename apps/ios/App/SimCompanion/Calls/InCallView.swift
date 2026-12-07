@@ -229,7 +229,24 @@ struct CallScreenPresenter: ViewModifier {
                 }
             }
             .fullScreenCover(isPresented: Binding(get: { phone.showCallScreen && live }, set: { phone.showCallScreen = $0 })) {
-                InCallView(phone: phone)
+                // NF-2: a tapped notice closes it (nothing typed here; the call goes on, its banner brings it back).
+                InCallView(phone: phone).heldInput(phone, holds: false, close: { phone.showCallScreen = false })
+            }
+            // D22: a call started from the Phone app's Recents or a contact card names the Android SIM before dialling.
+            // The number comes with the dialog (`presenting:`): SwiftUI clears the binding, so `phoneAppCall`, before a
+            // button's action runs (review of D22, finding 3).
+            .confirmationDialog(Text("calls.intent.title \(phone.phoneAppCall.map { phone.displayName($0) } ?? "")"),
+                                isPresented: Binding(get: { phone.phoneAppCall != nil },
+                                                     set: { if !$0 { phone.cancelPhoneAppCall() } }),
+                                titleVisibility: .visible, presenting: phone.phoneAppCall) { number in
+                ForEach(Array(phone.sims.enumerated()), id: \.offset) { i, sim in
+                    Button(String(localized: "calls.intent.call_with \(CallLabels.simName(sim, index: i))")) {
+                        phone.confirmPhoneAppCall(number, sim: sim.simRef)
+                    }
+                }
+                Button("calls.intent.cancel", role: .cancel) { phone.cancelPhoneAppCall() }
+            } message: { _ in
+                Text(LocalizedStringKey(phone.commands.connected ? "calls.intent.message" : "calls.not_connected"))
             }
     }
 }

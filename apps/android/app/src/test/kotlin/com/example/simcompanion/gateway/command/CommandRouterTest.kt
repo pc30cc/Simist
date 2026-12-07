@@ -607,6 +607,228 @@ class CommandRouterTest {
         assertEquals(Synthetic.NUMBER_B, e.number)
     }
 
+    @Test fun contactsCarryTheirStableIdAndRevision() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        val phone = listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null))
+        data.contacts += ContactRecord(4, "Synthetic Contact A", phone, false, stableId = "5c".repeat(16), revision = 77)
+        data.contacts += ContactRecord(5, "Synthetic Contact B", phone, false, stableId = "", revision = 0)
+        data.contacts += ContactRecord(6, "Synthetic Contact C", phone, false, stableId = "5c0d", revision = -3) // malformed
+        ready()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        val page = out.last().contactsPage.contactsList.associateBy { it.id }
+        assertEquals(ByteString.copyFrom(ByteArray(16) { 0x5c }), page.getValue(4).stableId)
+        assertEquals(77L, page.getValue(4).revision)
+        assertTrue("no lookup key: no stable id", page.getValue(5).stableId.isEmpty)
+        assertTrue("never a malformed id on the wire", page.getValue(6).stableId.isEmpty)
+        assertEquals(0L, page.getValue(6).revision)
+    }
+
+    @Test fun aRefusedContactsReadIsAnsweredAsRefusedNeverAsEmpty() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        data.contacts += ContactRecord(4, "Synthetic Contact", listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null)), false)
+        data.contactsReadable = false // granted, but the provider refuses (revoked meanwhile)
+        ready()
+        out.clear()
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        router.onEnvelope(cmd { it.setReconcileRequest(ReconcileRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS)
+            .setWindow(IdRange.newBuilder().setFirst(1).setLast(100)).addHeld(IdRange.newBuilder().setFirst(4).setLast(4))) })
+        assertTrue("no empty page", out.none { it.hasContactsPage() })
+        assertTrue("no reconcile result that removes everything", out.none { it.hasReconcileResult() })
+        assertEquals(listOf(ErrorCode.ERROR_CODE_PERMISSION_REVOKED, ErrorCode.ERROR_CODE_PERMISSION_REVOKED), errors().map { it.code })
+    }
+
+    /** Two aggregates sharing one lookup key (review M1): a repeated stable id would make the iPhone reject the page. */
+    @Test fun aStableIdTwoAggregatesShareIsSentForTheLowestRowIdOnly() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        val phone = listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null))
+        data.contacts += ContactRecord(7, "Synthetic Contact B", phone, false, stableId = "5c".repeat(16), revision = 2)
+        data.contacts += ContactRecord(4, "Synthetic Contact A", phone, false, stableId = "5c".repeat(16), revision = 1)
+        data.contacts += ContactRecord(9, "Synthetic Contact C", phone, false, stableId = "5C".repeat(16), revision = 3)
+        data.contacts += ContactRecord(5, "Synthetic Contact D", phone, false, stableId = "5d".repeat(16), revision = 4)
+        ready()
+        // One page: the companion's validator (in attach) rejects a page that repeats a stable id.
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(10)) })
+        val page = out.last().contactsPage.contactsList.associateBy { it.id }
+        assertEquals(ByteString.copyFrom(ByteArray(16) { 0x5c }), page.getValue(4).stableId)
+        assertTrue("a later row repeating it is sent without one", page.getValue(7).stableId.isEmpty)
+        assertTrue("compared as bytes, not as text", page.getValue(9).stableId.isEmpty)
+        assertEquals(ByteString.copyFrom(ByteArray(16) { 0x5d }), page.getValue(5).stableId)
+        assertEquals("the contact itself is still sent", 2L, page.getValue(7).revision)
+        // Across pages of one read too: only the lowest row id ever carries it.
+        val ids = HashMap<Long, ByteString>()
+        var cursor = ByteString.EMPTY
+        do {
+            val p = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 1, 0, cursor).contactsPage
+            p.contactsList.forEach { ids[it.id] = it.stableId }
+            cursor = p.nextCursor
+        } while (p.hasMore)
+        assertEquals(listOf(4L, 5L), ids.filterValues { !it.isEmpty }.keys.sorted())
+    }
+
+    /** One fetch series (pages of 50) reads the address book once per version (review m7). */
+    @Test fun aFetchSeriesReadsTheAddressBookOncePerVersion() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        val phone = listOf(ContactPhone(Synthetic.NUMBER_A, PhoneKind.MOBILE, null))
+        for (i in 1L..5L) data.contacts += ContactRecord(i, "Synthetic Contact $i", phone, false, stableId = "%032x".format(i), revision = i)
+        ready()
+        val epoch = epochs.id()!!
+        val p1 = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY).contactsPage
+        val p2 = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, p1.nextCursor).contactsPage
+        assertEquals("the second page comes from the kept read", listOf(epoch), data.contactsReads)
+        data.contactsVersion = "book-2" // an edit between pages: a new read
+        val p3 = syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, p2.nextCursor).contactsPage
+        assertFalse(p3.hasMore)
+        assertEquals(2, data.contactsReads.size)
+        // The series ended: the next one reads again.
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals(3, data.contactsReads.size)
+        // Bounded in time ...
+        clock.advance(CommandRouter.CONTACTS_READ_KEEP_MS)
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals(4, data.contactsReads.size)
+        // ... dropped at the session's end ...
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals(5, data.contactsReads.size)
+        // ... and never served to another pairing (Unpair, then a new pairing).
+        unpair()
+        auth = PairingAuthorization.Authorized("peer-key-hash-2")
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        val next = epochs.id()!!
+        assertTrue(next != epoch)
+        syncRequest(SyncDataset.SYNC_DATASET_CONTACTS, 2, 0, ByteString.EMPTY)
+        assertEquals("keyed for the new pairing's epoch", next, data.contactsReads.last())
+        // A permission revoked mid-series: the version is unreadable too, so the kept read is not served.
+        data.contactsReadable = false
+        data.contactsVersion = ""
+        router.onEnvelope(cmd { it.setSyncRequest(SyncRequest.newBuilder().setDataset(SyncDataset.SYNC_DATASET_CONTACTS).setPageSize(2)) })
+        assertEquals(ErrorCode.ERROR_CODE_PERMISSION_REVOKED, errors().last().code)
+    }
+
+    private fun contactsChanges() = out.filter { it.hasDatasetChanged() && it.datasetChanged.dataset == SyncDataset.SYNC_DATASET_CONTACTS }
+
+    @Test fun contactsDebounceBoundariesArePinned() {
+        assertEquals(3_000L, CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(30_000L, CommandRouter.CONTACTS_MAX_DELAY_MS)
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        data.contactsVersion = "book-2"
+        // A change every second from t = 0 to t = 29 s: the check runs at exactly t = 30 s, not a millisecond earlier.
+        for (i in 0 until 29) {
+            data.sink!!.onContactsChanged()
+            scheduler.advance(1_000)
+        }
+        data.sink!!.onContactsChanged()
+        scheduler.advance(999)
+        assertEquals(0, contactsChanges().size)
+        scheduler.advance(1)
+        assertEquals(1, contactsChanges().size)
+        // A single change: checked at exactly 3 s.
+        data.contactsVersion = "book-3"
+        data.sink!!.onContactsChanged()
+        scheduler.advance(2_999)
+        assertEquals(1, contactsChanges().size)
+        scheduler.advance(1)
+        assertEquals(2, contactsChanges().size)
+    }
+
+    /** Events have no acknowledgement: a change whose event could not be handed to the link is sent again (review m1). */
+    @Test fun aContactsChangeThatCouldNotBeSentIsSentAgainAtTheNextCheck() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        val key = EventSequence.contactsKeyFor(epochs.id()!!)
+        data.contactsVersion = "book-2"
+        linkUp = false
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(0, contactsChanges().size)
+        assertEquals("not recorded as seen", setOf("book-1"), store.strings[key])
+        linkUp = true
+        data.sink!!.onContactsChanged() // provider noise or the next edit: the version still differs
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(1, contactsChanges().size)
+        assertEquals(setOf("book-2"), store.strings[key])
+        // Also at the next activation when nothing else changes.
+        data.contactsVersion = "book-3"
+        linkUp = false
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        linkUp = true
+        router.onLinkState(LinkState.RECONNECTING)
+        ready()
+        assertEquals(2, contactsChanges().size)
+        assertEquals(setOf("book-3"), store.strings[key])
+    }
+
+    @Test fun contactsChangesAreDebouncedAndSentOnlyWhenTheBookMoved() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        assertEquals("the pairing's first session only records the version", 0, contactsChanges().size)
+        // Provider noise that changes no version (usage counters, sync state): nothing.
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(0, contactsChanges().size)
+        // An edit reported as a burst: one event once the provider has been quiet for CONTACTS_QUIET_MS.
+        data.contactsVersion = "book-2"
+        data.sink!!.onContactsChanged()
+        scheduler.advance(1_000)
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS - 1)
+        assertEquals("still settling", 0, contactsChanges().size)
+        scheduler.advance(1)
+        assertEquals(1, contactsChanges().size)
+        val first = contactsChanges().single().datasetChanged.eventSeq
+        // A long account sync: changes every 2 s for 40 s still give a check at most CONTACTS_MAX_DELAY_MS after its start.
+        data.contactsVersion = "book-3"
+        for (i in 0 until 20) {
+            data.sink!!.onContactsChanged()
+            scheduler.advance(2_000)
+        }
+        assertEquals(2, contactsChanges().size)
+        assertEquals(first + 1, contactsChanges().last().datasetChanged.eventSeq)
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals("the same version is not reported twice", 2, contactsChanges().size)
+        // An unreadable book (permission off) reports and records nothing.
+        data.contactsVersion = ""
+        data.sink!!.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_QUIET_MS)
+        assertEquals(2, contactsChanges().size)
+        assertTrue(cmdLog.all.contains("DATASET_CHANGED"))
+        assertFalse("counts and enums only", cmdLog.all.contains("Synthetic") || cmdLog.all.contains("book-"))
+    }
+
+    @Test fun contactsEditedWhileNoSessionRanAreReportedAtTheNextActivation() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        router.onLinkState(LinkState.RECONNECTING)
+        data.contactsVersion = "book-2" // edited while the iPhone was away (no observer runs without a session)
+        scheduler.advance(60_000)
+        assertEquals(0, contactsChanges().size)
+        ready()
+        assertEquals(1, contactsChanges().size)
+        // Kept per pairing on disk, so a restarted process compares with what the pairing saw.
+        assertEquals(setOf("book-2"), store.strings[EventSequence.contactsKeyFor(epochs.id()!!)])
+        assertTrue(epochKeys().any { it.startsWith(EventSequence.CONTACTS_KEY_PREFIX) })
+        unpair()
+        router.onLinkState(LinkState.RECONNECTING)
+        assertEquals("removed with the pairing", emptyList<String>(), epochKeys())
+    }
+
+    @Test fun aChangeReportedAfterTheSessionEndedIsDropped() {
+        access.permissions += TelephonyPermission.READ_CONTACTS
+        ready()
+        val sink = data.sink!!
+        data.contactsVersion = "book-2"
+        sink.onContactsChanged()
+        router.onLinkState(LinkState.RECONNECTING)
+        scheduler.advance(CommandRouter.CONTACTS_MAX_DELAY_MS)
+        sink.onContactsChanged()
+        scheduler.advance(CommandRouter.CONTACTS_MAX_DELAY_MS)
+        assertEquals(0, contactsChanges().size)
+    }
+
     // ---- sync window (min_timestamp_ms): applied in the provider query, before the page limit ----
 
     @Test fun aWindowedFirstSyncStartsAtTheFirstRowInsideTheWindow() {
@@ -1011,13 +1233,14 @@ class CommandRouterTest {
         val epoch = epochs.id()!!
         assertTrue(store.strings.containsKey(SimRefs.keyFor(epoch)))
         assertTrue(store.longs.containsKey(EventSequence.keyFor(epoch)))
+        assertTrue("the contacts version the pairing saw", store.strings.containsKey(EventSequence.contactsKeyFor(epoch)))
         // Unpair (GatewayPairing FORGET_PEER: the pin goes, then CommandHost.forgetPairing revokes).
         auth = PairingAuthorization.None
         epochs.revoke()
         assertEquals(null, epochs.id())
         assertFalse(store.strings.containsKey(AuthorizationEpochs.KEY))
         assertTrue("no pairing-linked key is left", (store.strings.keys + store.longs.keys).none { it.startsWith("cmd_") })
-        assertTrue(cmdLog.all.contains("EPOCH_REVOKED removed=2"))
+        assertTrue(cmdLog.all.contains("EPOCH_REVOKED removed=3"))
         // A command of the closing session runs nothing and writes nothing back.
         out.clear()
         router.onEnvelope(cmd { it.setStatusRequest(StatusRequest.getDefaultInstance()) })
@@ -1157,7 +1380,17 @@ class CommandRouterTest {
                 .also { afterNewestRead?.invoke() }
         override fun callLogMaxId() = callLog.maxOfOrNull { it.providerId } ?: 0L
         override fun callLogIds() = callLog.map { it.providerId }
-        override fun contacts() = contacts
+        /** False: the provider refuses the read (permission revoked): null, never an empty address book. */
+        var contactsReadable = true
+        /** Full address-book reads, and the pairing epoch each was keyed for. */
+        val contactsReads = ArrayList<String>()
+        override fun contacts(epoch: String): List<ContactRecord>? {
+            contactsReads += epoch
+            return if (contactsReadable) contacts.toList() else null
+        }
+        /** The address book's version (`ContactsReader.version`); empty = unreadable. */
+        var contactsVersion = "book-1"
+        override fun contactsVersion() = contactsVersion
         override fun ussdConsent() = consent
         var boundaries = 0
         /** The order of pairing boundaries and subscriptions. */

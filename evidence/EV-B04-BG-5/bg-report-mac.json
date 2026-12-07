@@ -1,0 +1,1498 @@
+{
+ "report_version": 2,
+ "report_version_note": "version 2 (version 1 had no report_version field): an acknowledged event without a captured 'LK1 SYNTH recv' is received null with received_basis (was false); iphone_restart.first_authenticated_ready is the first iPhone READY the gateway also reached (was the first iPhone READY), and the restart timings follow it, while ready_before_restore_step still judges the first iPhone READY (verdict_ready_two_sided); new fields: events_capture_lost, capture_checks, capture_line_gaps (each gap with since and at; with capture_line_gaps_basis and the top-level capture_line_gaps_outside_states), and in iphone_restart first_authenticated_ready.two_sided, first_one_sided_ready, first_event_acked, verdict_ready_two_sided, capture_line_gaps_before_ready; iphone_restart_pass.ready_judged",
+ "stamp": "20261207-083150",
+ "clock_basis": "raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH queued' (two device clocks, network time); baseline-corrected = raw - median raw delay of B0 (app on screen)",
+ "capture_line_gaps_basis": "lines the iPhone app logged that the capture lacks, inferred per iPhone process from the app's own lines: a link state transition whose from-state is not the last captured to-state, a reconnect attempt line while the last captured state is not RECONNECTING, an attempt number more than one above the last captured one (a whole attempt lost; after_state 'RECONNECTING (attempt M)'), or an attempt line other than the back-off's own ('reconnect attempt N/6 in ...') whose number is not the last captured one (that attempt's back-off line lost; the same after_state), the number 0 after a transition into or out of READY or DISCONNECTED (the app logs every accepted transition, attempt lines only in RECONNECTING, moves the number only with the back-off's own line and numbers its attempts from 1 after READY and DISCONNECTED). 'at' is the next captured transition or attempt line after the loss and 'since' the last captured line of that process before it that still shows the chain's state (for a lost attempt: the last transition or attempt line; else also its 'LK1 state' line); the lost lines lie between the two (iPhone clock), and a state's list holds every gap whose stretch from 'since' to 'at' overlaps it (from its SETUP step to its end), so one gap can be listed in two states; capture_line_gaps_outside_states holds those that overlap no state. A lower bound: lost lines that leave the chain whole, such as an attempt's outcome before the next attempt's line, are not seen. A diagnostic, never part of a verdict",
+ "baseline_delay_ms": null,
+ "states": [
+  {
+   "state": "B9",
+   "key": "B9",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "state restored by iOS: 8 peripheral(s), 0 connected, scan=no, 8 pending connect(s) kept",
+     "WAITING_FOR_BLUETOOTH",
+     "state restored by iOS: 8 peripheral(s), 0 connected, scan=no, 8 pending connect(s) kept",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; a new scan",
+     "SCANNING",
+     "CONNECTING (RSSI -58 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)",
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "FOUND (RSSI -52 dBm)",
+     "CONNECTING (RSSI -52 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [
+     "RECONNECTING"
+    ],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "CONNECTING -> AUTHENTICATING on connected",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated",
+     "READY -> RECONNECTING on linkLost",
+     "RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 2,
+    "new_sessions_epochs": [
+     1,
+     2
+    ],
+    "handshakes": [
+     "RECONNECT",
+     "RECONNECT"
+    ],
+    "app": [
+     "background",
+     "front"
+    ],
+    "process_starts": [
+     "app=background protected_data=no",
+     "app=background protected_data=no"
+    ],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected",
+     "disconnected",
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DEGRADED",
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 2,
+    "new_sessions_epochs": [
+     2,
+     3
+    ],
+    "handshakes": [
+     "RECONNECT",
+     "RECONNECT"
+    ],
+    "probe_misses": 1,
+    "boot_starts": [],
+    "synthetic_refusals": [
+     "SYNTH refused: no authenticated READY session"
+    ]
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "gateway_ack": null,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 75 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -15,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "not acknowledged: no Pong by the probe deadline, after 10057 ms",
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n",
+     "seq": 1
+    }
+   ],
+   "events_received": 1,
+   "events_sent": 2,
+   "events_capture_lost": 0,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 44 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": -50,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 188.8,
+    "iphone_ble": [],
+    "iphone_down_states": [],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "08:37:25.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "08:41:08.000 iPhone relay back after 224 s (lines of that gap are not recoverable)"
+   ],
+   "capture_checks": [],
+   "capture_line_gaps": [],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time)",
+    "lock_screen_after_boot": "08:38:32.817",
+    "first_unlock": "08:41:14.940",
+    "lock_screen_to_first_unlock_s": 162.1,
+    "restore_step_shown": "09:10:37.379",
+    "restore_step_basis": "logged",
+    "first_process_start": {
+     "at": "08:41:19.515",
+     "app": "background",
+     "protected_data": "no",
+     "after_lock_screen_s": 166.7,
+     "after_first_unlock_s": 4.6,
+     "after_restore_step_s": -1757.9
+    },
+    "first_authenticated_ready": {
+     "at": "08:45:38.009",
+     "session": 1,
+     "app": "background",
+     "two_sided": true,
+     "after_lock_screen_s": 425.2,
+     "after_first_unlock_s": 263.1,
+     "after_restore_step_s": -1499.4
+    },
+    "first_one_sided_ready": null,
+    "verdict_ready_two_sided": true,
+    "first_event_received": {
+     "at": "08:48:43.989",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 611.2,
+     "after_first_unlock_s": 449.0,
+     "after_restore_step_s": -1313.4
+    },
+    "first_event_acked": {
+     "at": "08:48:44.079",
+     "clock": "gateway",
+     "after_ms": 75,
+     "after_lock_screen_s": 611.3,
+     "after_first_unlock_s": 449.1,
+     "after_restore_step_s": -1313.3
+    },
+    "scans": [
+     {
+      "at": "08:45:34.660",
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "first_report": "CONNECTING (RSSI -58 dBm)",
+      "first_report_after_s": 1.3
+     },
+     {
+      "at": "09:06:41.312",
+      "after_lock_screen_s": 1688.5,
+      "after_first_unlock_s": 1526.4,
+      "after_restore_step_s": -236.1,
+      "first_report": "FOUND (RSSI -52 dBm)",
+      "first_report_after_s": 0.4
+     }
+    ],
+    "first_found": {
+     "at": "09:06:41.750",
+     "detail": "RSSI -52 dBm",
+     "after_lock_screen_s": 1688.9,
+     "after_first_unlock_s": 1526.8,
+     "after_restore_step_s": -235.6
+    },
+    "connects": [
+     {
+      "at": "08:45:34.650",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.657",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.657",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.658",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.658",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.659",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.659",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:34.659",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 421.8,
+      "after_first_unlock_s": 259.7,
+      "after_restore_step_s": -1502.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "08:45:35.954",
+      "detail": "RSSI -58 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 423.1,
+      "after_first_unlock_s": 261.0,
+      "after_restore_step_s": -1501.4,
+      "outcome": "link up",
+      "outcome_after_s": 0.9
+     },
+     {
+      "at": "09:06:41.751",
+      "detail": "RSSI -52 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 1688.9,
+      "after_first_unlock_s": 1526.8,
+      "after_restore_step_s": -235.6,
+      "outcome": "link up",
+      "outcome_after_s": 0.6
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "08:38:33.748",
+      "after_lock_screen_s": 0.9,
+      "after_first_unlock_s": -161.2,
+      "after_restore_step_s": -1923.6
+     },
+     {
+      "at": "08:38:43.797",
+      "after_lock_screen_s": 11.0,
+      "after_first_unlock_s": -151.1,
+      "after_restore_step_s": -1913.6
+     },
+     {
+      "at": "08:39:13.840",
+      "after_lock_screen_s": 41.0,
+      "after_first_unlock_s": -121.1,
+      "after_restore_step_s": -1883.5
+     },
+     {
+      "at": "08:39:43.885",
+      "after_lock_screen_s": 71.1,
+      "after_first_unlock_s": -91.1,
+      "after_restore_step_s": -1853.5
+     },
+     {
+      "at": "08:40:13.941",
+      "after_lock_screen_s": 101.1,
+      "after_first_unlock_s": -61.0,
+      "after_restore_step_s": -1823.4
+     },
+     {
+      "at": "08:40:44.144",
+      "after_lock_screen_s": 131.3,
+      "after_first_unlock_s": -30.8,
+      "after_restore_step_s": -1793.2
+     },
+     {
+      "at": "08:41:14.134",
+      "after_lock_screen_s": 161.3,
+      "after_first_unlock_s": -0.8,
+      "after_restore_step_s": -1763.2
+     },
+     {
+      "at": "08:41:44.198",
+      "after_lock_screen_s": 191.4,
+      "after_first_unlock_s": 29.3,
+      "after_restore_step_s": -1733.2
+     },
+     {
+      "at": "08:42:14.164",
+      "after_lock_screen_s": 221.3,
+      "after_first_unlock_s": 59.2,
+      "after_restore_step_s": -1703.2
+     },
+     {
+      "at": "08:42:44.235",
+      "after_lock_screen_s": 251.4,
+      "after_first_unlock_s": 89.3,
+      "after_restore_step_s": -1673.1
+     },
+     {
+      "at": "08:43:14.326",
+      "after_lock_screen_s": 281.5,
+      "after_first_unlock_s": 119.4,
+      "after_restore_step_s": -1643.1
+     },
+     {
+      "at": "08:43:44.397",
+      "after_lock_screen_s": 311.6,
+      "after_first_unlock_s": 149.5,
+      "after_restore_step_s": -1613.0
+     },
+     {
+      "at": "08:44:14.439",
+      "after_lock_screen_s": 341.6,
+      "after_first_unlock_s": 179.5,
+      "after_restore_step_s": -1582.9
+     },
+     {
+      "at": "08:44:44.522",
+      "after_lock_screen_s": 371.7,
+      "after_first_unlock_s": 209.6,
+      "after_restore_step_s": -1552.9
+     },
+     {
+      "at": "08:45:14.578",
+      "after_lock_screen_s": 401.8,
+      "after_first_unlock_s": 239.6,
+      "after_restore_step_s": -1522.8
+     },
+     {
+      "at": "09:06:41.453",
+      "after_lock_screen_s": 1688.6,
+      "after_first_unlock_s": 1526.5,
+      "after_restore_step_s": -235.9
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "08:45:36.855",
+     "line": "DISCOVERING_GATT",
+     "after_lock_screen_s": 424.0,
+     "after_first_unlock_s": 261.9,
+     "after_restore_step_s": -1500.5
+    },
+    "connect_timeouts": [],
+    "capture_line_gaps_before_ready": {
+     "gaps": [],
+     "basis": "the capture_line_gaps whose stretch from 'since' to 'at' overlaps the restart's own lines (from the lock-screen step; older logs: the first process start, else the state's start), where first_link_up, scans and connects start too, up to first_authenticated_ready (none: to the RESTORE step or the end): those fields may miss lines there. Only the link state chain is checked, so a single lost line of another kind, such as 'LK1 app front', is not seen. A diagnostic: ready_before_restore_step does not use it"
+    },
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  },
+  {
+   "state": "B9",
+   "key": "B9#2",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "state restored by iOS: 9 peripheral(s), 0 connected, scan=no, 9 pending connect(s) kept",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; a new scan",
+     "SCANNING",
+     "CONNECTING (RSSI -61 dBm)",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "CONNECTING -> AUTHENTICATING on connected",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [
+     "background"
+    ],
+    "process_starts": [
+     "app=background protected_data=no"
+    ],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     4
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "gateway_ack": "acked after 218 ms",
+     "received": true,
+     "notification": null,
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -14,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 71 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -14,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 481 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 368,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 3,
+   "events_sent": 3,
+   "events_capture_lost": 0,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 40 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": -44,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 105.9,
+    "iphone_ble": [],
+    "iphone_down_states": [],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "09:12:53.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "09:16:29.000 iPhone relay back after 215 s (lines of that gap are not recoverable)"
+   ],
+   "capture_checks": [],
+   "capture_line_gaps": [],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time)",
+    "lock_screen_after_boot": "09:14:02.070",
+    "first_unlock": "09:16:37.214",
+    "lock_screen_to_first_unlock_s": 155.1,
+    "restore_step_shown": "09:54:41.340",
+    "restore_step_basis": "logged",
+    "first_process_start": {
+     "at": "09:16:43.777",
+     "app": "background",
+     "protected_data": "no",
+     "after_lock_screen_s": 161.7,
+     "after_first_unlock_s": 6.6,
+     "after_restore_step_s": -2277.6
+    },
+    "first_authenticated_ready": {
+     "at": "09:16:51.761",
+     "session": 1,
+     "app": "background",
+     "two_sided": true,
+     "after_lock_screen_s": 169.7,
+     "after_first_unlock_s": 14.5,
+     "after_restore_step_s": -2269.6
+    },
+    "first_one_sided_ready": null,
+    "verdict_ready_two_sided": true,
+    "first_event_received": {
+     "at": "09:17:37.828",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 215.8,
+     "after_first_unlock_s": 60.6,
+     "after_restore_step_s": -2223.5
+    },
+    "first_event_acked": {
+     "at": "09:17:38.061",
+     "clock": "gateway",
+     "after_ms": 218,
+     "after_lock_screen_s": 216.0,
+     "after_first_unlock_s": 60.8,
+     "after_restore_step_s": -2223.3
+    },
+    "scans": [
+     {
+      "at": "09:16:49.776",
+      "after_lock_screen_s": 167.7,
+      "after_first_unlock_s": 12.6,
+      "after_restore_step_s": -2271.6,
+      "first_report": "CONNECTING (RSSI -61 dBm)",
+      "first_report_after_s": 0.0
+     }
+    ],
+    "first_found": null,
+    "connects": [
+     {
+      "at": "09:16:49.133",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.1,
+      "after_first_unlock_s": 11.9,
+      "after_restore_step_s": -2272.2,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.1
+     },
+     {
+      "at": "09:16:49.192",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.1,
+      "after_first_unlock_s": 12.0,
+      "after_restore_step_s": -2272.1,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.1
+     },
+     {
+      "at": "09:16:49.330",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.3,
+      "after_first_unlock_s": 12.1,
+      "after_restore_step_s": -2272.0,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.3
+     },
+     {
+      "at": "09:16:49.640",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.6,
+      "after_first_unlock_s": 12.4,
+      "after_restore_step_s": -2271.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "09:16:49.640",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.6,
+      "after_first_unlock_s": 12.4,
+      "after_restore_step_s": -2271.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "09:16:49.640",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.6,
+      "after_first_unlock_s": 12.4,
+      "after_restore_step_s": -2271.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "09:16:49.640",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.6,
+      "after_first_unlock_s": 12.4,
+      "after_restore_step_s": -2271.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "09:16:49.641",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.6,
+      "after_first_unlock_s": 12.4,
+      "after_restore_step_s": -2271.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "09:16:49.641",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.6,
+      "after_first_unlock_s": 12.4,
+      "after_restore_step_s": -2271.7,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "09:16:49.776",
+      "detail": "RSSI -61 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 167.7,
+      "after_first_unlock_s": 12.6,
+      "after_restore_step_s": -2271.6,
+      "outcome": "link up",
+      "outcome_after_s": 1.6
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "09:14:12.021",
+      "after_lock_screen_s": 10.0,
+      "after_first_unlock_s": -145.2,
+      "after_restore_step_s": -2429.3
+     },
+     {
+      "at": "09:14:42.098",
+      "after_lock_screen_s": 40.0,
+      "after_first_unlock_s": -115.1,
+      "after_restore_step_s": -2399.2
+     },
+     {
+      "at": "09:15:12.151",
+      "after_lock_screen_s": 70.1,
+      "after_first_unlock_s": -85.1,
+      "after_restore_step_s": -2369.2
+     },
+     {
+      "at": "09:15:42.228",
+      "after_lock_screen_s": 100.2,
+      "after_first_unlock_s": -55.0,
+      "after_restore_step_s": -2339.1
+     },
+     {
+      "at": "09:16:12.318",
+      "after_lock_screen_s": 130.2,
+      "after_first_unlock_s": -24.9,
+      "after_restore_step_s": -2309.0
+     },
+     {
+      "at": "09:16:42.327",
+      "after_lock_screen_s": 160.3,
+      "after_first_unlock_s": 5.1,
+      "after_restore_step_s": -2279.0
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "09:16:51.404",
+     "line": "SUBSCRIBING",
+     "after_lock_screen_s": 169.3,
+     "after_first_unlock_s": 14.2,
+     "after_restore_step_s": -2269.9
+    },
+    "connect_timeouts": [],
+    "capture_line_gaps_before_ready": {
+     "gaps": [],
+     "basis": "the capture_line_gaps whose stretch from 'since' to 'at' overlaps the restart's own lines (from the lock-screen step; older logs: the first process start, else the state's start), where first_link_up, scans and connects start too, up to first_authenticated_ready (none: to the RESTORE step or the end): those fields may miss lines there. Only the link state chain is checked, so a single lost line of another kind, such as 'LK1 app front', is not seen. A diagnostic: ready_before_restore_step does not use it"
+    },
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  },
+  {
+   "state": "B9",
+   "key": "B9#3",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "CONNECTING (RSSI -56 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING"
+    ],
+    "down_states": [],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "AUTHENTICATING -> NEGOTIATING on authenticated"
+    ],
+    "authenticated_ready": 0,
+    "new_sessions_epochs": [],
+    "handshakes": [],
+    "app": [
+     "front"
+    ],
+    "process_starts": [],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     5
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "gateway_ack": "acked after 408 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 308,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 86 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 10,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 75 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -2,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 3,
+   "events_sent": 3,
+   "events_capture_lost": 0,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 57 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": -30,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 81.7,
+    "iphone_ble": [],
+    "iphone_down_states": [],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "09:56:40.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "10:01:13.000 iPhone relay back after 272 s (lines of that gap are not recoverable)"
+   ],
+   "capture_checks": [],
+   "capture_line_gaps": [
+    {
+     "since": "10:01:30.916",
+     "at": "10:01:39.956",
+     "after_state": "DISCOVERING",
+     "next": "AUTHENTICATING -> NEGOTIATING on authenticated"
+    },
+    {
+     "since": "10:01:39.957",
+     "at": "10:30:13.916",
+     "after_state": "NEGOTIATING",
+     "next": "READY -> RECONNECTING on linkLost"
+    }
+   ],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time)",
+    "lock_screen_after_boot": "09:57:29.203",
+    "first_unlock": "10:01:21.724",
+    "lock_screen_to_first_unlock_s": 232.5,
+    "restore_step_shown": "10:27:59.432",
+    "restore_step_basis": "logged",
+    "first_process_start": null,
+    "first_authenticated_ready": null,
+    "first_one_sided_ready": null,
+    "verdict_ready_two_sided": null,
+    "first_event_received": {
+     "at": "10:02:22.577",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 293.4,
+     "after_first_unlock_s": 60.9,
+     "after_restore_step_s": -1536.9
+    },
+    "first_event_acked": {
+     "at": "10:02:22.676",
+     "clock": "gateway",
+     "after_ms": 408,
+     "after_lock_screen_s": 293.5,
+     "after_first_unlock_s": 61.0,
+     "after_restore_step_s": -1536.8
+    },
+    "scans": [],
+    "first_found": null,
+    "connects": [
+     {
+      "at": "10:01:38.127",
+      "detail": "RSSI -56 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 248.9,
+      "after_first_unlock_s": 16.4,
+      "after_restore_step_s": -1581.3,
+      "outcome": "link up",
+      "outcome_after_s": 1.3
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "09:57:53.441",
+      "after_lock_screen_s": 24.2,
+      "after_first_unlock_s": -208.3,
+      "after_restore_step_s": -1806.0
+     },
+     {
+      "at": "09:58:03.508",
+      "after_lock_screen_s": 34.3,
+      "after_first_unlock_s": -198.2,
+      "after_restore_step_s": -1795.9
+     },
+     {
+      "at": "09:58:33.571",
+      "after_lock_screen_s": 64.4,
+      "after_first_unlock_s": -168.2,
+      "after_restore_step_s": -1765.9
+     },
+     {
+      "at": "09:59:03.647",
+      "after_lock_screen_s": 94.4,
+      "after_first_unlock_s": -138.1,
+      "after_restore_step_s": -1735.8
+     },
+     {
+      "at": "09:59:33.711",
+      "after_lock_screen_s": 124.5,
+      "after_first_unlock_s": -108.0,
+      "after_restore_step_s": -1705.7
+     },
+     {
+      "at": "10:00:03.754",
+      "after_lock_screen_s": 154.6,
+      "after_first_unlock_s": -78.0,
+      "after_restore_step_s": -1675.7
+     },
+     {
+      "at": "10:00:33.831",
+      "after_lock_screen_s": 184.6,
+      "after_first_unlock_s": -47.9,
+      "after_restore_step_s": -1645.6
+     },
+     {
+      "at": "10:01:03.927",
+      "after_lock_screen_s": 214.7,
+      "after_first_unlock_s": -17.8,
+      "after_restore_step_s": -1615.5
+     },
+     {
+      "at": "10:01:33.976",
+      "after_lock_screen_s": 244.8,
+      "after_first_unlock_s": 12.3,
+      "after_restore_step_s": -1585.5
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "10:01:39.476",
+     "line": "DISCOVERING_GATT",
+     "after_lock_screen_s": 250.3,
+     "after_first_unlock_s": 17.8,
+     "after_restore_step_s": -1580.0
+    },
+    "connect_timeouts": [],
+    "capture_line_gaps_before_ready": {
+     "gaps": [
+      {
+       "since": "10:01:30.916",
+       "at": "10:01:39.956",
+       "after_state": "DISCOVERING",
+       "next": "AUTHENTICATING -> NEGOTIATING on authenticated"
+      },
+      {
+       "since": "10:01:39.957",
+       "at": "10:30:13.916",
+       "after_state": "NEGOTIATING",
+       "next": "READY -> RECONNECTING on linkLost"
+      }
+     ],
+     "basis": "the capture_line_gaps whose stretch from 'since' to 'at' overlaps the restart's own lines (from the lock-screen step; older logs: the first process start, else the state's start), where first_link_up, scans and connects start too, up to first_authenticated_ready (none: to the RESTORE step or the end): those fields may miss lines there. Only the link state chain is checked, so a single lost line of another kind, such as 'LK1 app front', is not seen. A diagnostic: ready_before_restore_step does not use it"
+    },
+    "ready_before_restore_step": null,
+    "ready_before_restore_step_reason": "no iPhone READY line (a capture gap?), but the gateway's authenticated READY at 10:01:40.043 (gateway clock), before the RESTORE step",
+    "first_event_before_restore_step": true
+   }
+  },
+  {
+   "state": "B13",
+   "key": "B13",
+   "title": "iPhone restart with the gateway out of range; gateway back after the first unlock",
+   "iphone": {
+    "ble": [
+     "state restored by iOS: 11 peripheral(s), 0 connected, scan=yes, 11 pending connect(s) kept",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "restored peripheral's pending connect ended before link up (connect failed: Device is invalid. (CBErrorDomain 12)): not a failed connection; the next restored peripheral",
+     "CONNECTING (restored peripheral, pending connect)",
+     "SCANNING",
+     "CONNECTING (RSSI -79 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [],
+    "transitions": [
+     "CONNECTING -> AUTHENTICATING on connected",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [
+     "background",
+     "front"
+    ],
+    "process_starts": [
+     "app=background protected_data=no"
+    ],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     6
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "gateway_ack": "acked after 70 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -22,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 60 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": -8,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 91 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 2,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 3,
+   "events_sent": 3,
+   "events_capture_lost": 0,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 67 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": -51,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 165.5,
+    "iphone_ble": [
+     "DISCONNECTED (The connection has timed out unexpectedly. (CBErrorDomain 6))",
+     "SCANNING"
+    ],
+    "iphone_down_states": [
+     "RECONNECTING"
+    ],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "10:29:53.000 android: gateway not on adb (rebooting, unplugged or not yet connected), no logcat until it is back",
+    "10:31:01.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "10:35:33.000 iPhone relay back after 273 s (lines of that gap are not recoverable)",
+    "10:37:52.000 android: gateway rebooted or offline, logcat restarted (back on adb: lines since the last captured one)"
+   ],
+   "capture_checks": [],
+   "capture_line_gaps": [
+    {
+     "since": "10:01:39.957",
+     "at": "10:30:13.916",
+     "after_state": "NEGOTIATING",
+     "next": "READY -> RECONNECTING on linkLost"
+    }
+   ],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time); B13: gateway back = the owner's Enter with the gateway next to the iPhone (its arrival, not its return into radio range: it may reconnect on the way, so after_gateway_back_s can be negative); gateway_first_central (the gateway's first 'central connected' after the first unlock, the gateway's clock) marks the reconnect",
+    "lock_screen_after_boot": "10:31:45.080",
+    "first_unlock": "10:35:40.461",
+    "lock_screen_to_first_unlock_s": 235.4,
+    "gateway_back": "10:38:08.077",
+    "restore_step_shown": "11:02:03.111",
+    "restore_step_basis": "logged",
+    "first_process_start": {
+     "at": "10:35:46.312",
+     "app": "background",
+     "protected_data": "no",
+     "after_lock_screen_s": 241.2,
+     "after_first_unlock_s": 5.9,
+     "after_restore_step_s": -1576.8,
+     "after_gateway_back_s": -141.8
+    },
+    "first_authenticated_ready": {
+     "at": "10:37:47.663",
+     "session": 1,
+     "app": "background",
+     "two_sided": true,
+     "after_lock_screen_s": 362.6,
+     "after_first_unlock_s": 127.2,
+     "after_restore_step_s": -1455.4,
+     "after_gateway_back_s": -20.4
+    },
+    "first_one_sided_ready": null,
+    "verdict_ready_two_sided": true,
+    "first_event_received": {
+     "at": "10:39:08.608",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 443.5,
+     "after_first_unlock_s": 208.1,
+     "after_restore_step_s": -1374.5,
+     "after_gateway_back_s": 60.5
+    },
+    "first_event_acked": {
+     "at": "10:39:08.700",
+     "clock": "gateway",
+     "after_ms": 70,
+     "after_lock_screen_s": 443.6,
+     "after_first_unlock_s": 208.2,
+     "after_restore_step_s": -1374.4,
+     "after_gateway_back_s": 60.6
+    },
+    "gateway_first_central": {
+     "at": "10:37:43.918",
+     "after_lock_screen_s": 358.8,
+     "after_first_unlock_s": 123.5,
+     "after_restore_step_s": -1459.2,
+     "after_gateway_back_s": -24.2,
+     "iphone_ready_after_it_s": 3.7
+    },
+    "scans": [
+     {
+      "at": "10:35:53.397",
+      "after_lock_screen_s": 248.3,
+      "after_first_unlock_s": 12.9,
+      "after_restore_step_s": -1569.7,
+      "after_gateway_back_s": -134.7,
+      "first_report": "CONNECTING (RSSI -79 dBm)",
+      "first_report_after_s": 109.9
+     }
+    ],
+    "first_found": null,
+    "connects": [
+     {
+      "at": "10:35:52.725",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.6,
+      "after_first_unlock_s": 12.3,
+      "after_restore_step_s": -1570.4,
+      "after_gateway_back_s": -135.4,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "10:35:52.726",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.6,
+      "after_first_unlock_s": 12.3,
+      "after_restore_step_s": -1570.4,
+      "after_gateway_back_s": -135.4,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "10:35:52.726",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.6,
+      "after_first_unlock_s": 12.3,
+      "after_restore_step_s": -1570.4,
+      "after_gateway_back_s": -135.4,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "10:35:52.726",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.6,
+      "after_first_unlock_s": 12.3,
+      "after_restore_step_s": -1570.4,
+      "after_gateway_back_s": -135.4,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "10:35:52.726",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.6,
+      "after_first_unlock_s": 12.3,
+      "after_restore_step_s": -1570.4,
+      "after_gateway_back_s": -135.4,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.2
+     },
+     {
+      "at": "10:35:52.973",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.9,
+      "after_first_unlock_s": 12.5,
+      "after_restore_step_s": -1570.1,
+      "after_gateway_back_s": -135.1,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "10:35:52.973",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 247.9,
+      "after_first_unlock_s": 12.5,
+      "after_restore_step_s": -1570.1,
+      "after_gateway_back_s": -135.1,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.1
+     },
+     {
+      "at": "10:35:53.082",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 248.0,
+      "after_first_unlock_s": 12.6,
+      "after_restore_step_s": -1570.0,
+      "after_gateway_back_s": -135.0,
+      "outcome": "restored ended",
+      "outcome_after_s": 0.2
+     },
+     {
+      "at": "10:35:53.300",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 248.2,
+      "after_first_unlock_s": 12.8,
+      "after_restore_step_s": -1569.8,
+      "after_gateway_back_s": -134.8,
+      "outcome": "replaced",
+      "outcome_after_s": 110.0
+     },
+     {
+      "at": "10:37:43.289",
+      "detail": "RSSI -79 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 358.2,
+      "after_first_unlock_s": 122.8,
+      "after_restore_step_s": -1459.8,
+      "after_gateway_back_s": -24.8,
+      "outcome": "link up",
+      "outcome_after_s": 0.6
+     }
+    ],
+    "gateway_advertising": [],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "10:37:43.915",
+     "line": "DISCOVERING_GATT",
+     "after_lock_screen_s": 358.8,
+     "after_first_unlock_s": 123.5,
+     "after_restore_step_s": -1459.2,
+     "after_gateway_back_s": -24.2
+    },
+    "connect_timeouts": [],
+    "capture_line_gaps_before_ready": {
+     "gaps": [],
+     "basis": "the capture_line_gaps whose stretch from 'since' to 'at' overlaps the restart's own lines (from the lock-screen step; older logs: the first process start, else the state's start), where first_link_up, scans and connects start too, up to first_authenticated_ready (none: to the RESTORE step or the end): those fields may miss lines there. Only the link state chain is checked, so a single lost line of another kind, such as 'LK1 app front', is not seen. A diagnostic: ready_before_restore_step does not use it"
+    },
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  }
+ ],
+ "checks": {
+  "no_unauthenticated_session": true,
+  "events_only_over_authenticated_sessions": true,
+  "no_event_received_twice": true
+ },
+ "capture_line_gaps_outside_states": [
+  {
+   "since": "08:32:29.409",
+   "at": "08:32:31.198",
+   "after_state": "DISCOVERING",
+   "next": "AUTHENTICATING -> NEGOTIATING on authenticated"
+  }
+ ],
+ "iphone_restart_pass": {
+  "criterion": "an authenticated READY on the iPhone before the run showed the RESTORE step, where the owner is asked to open the app (ready_before_restore_step; finding F5 of run 20261205-125741 as corrected in review), with the app not opened before it (else null, with ready_before_restore_step_reason, as when only the gateway's READY or SYNTH lines show the session before the step, or a relay gap after the first unlock may hide an opening); true also when read through the restart gap (the reason then states it); not the absence of a CONNECTING timeout. Reported, not a check; a run's B9 passes only with every B9 occurrence and B13 true, any false fails it, and a null occurrence is repeated, never counted (LINK.md 5.1)",
+  "ready_judged": "ready_before_restore_step judges the first iPhone authenticated READY after the restart, whether the gateway also reached it or not (verdict_ready_two_sided per occurrence); first_authenticated_ready and the restart timings use the first READY both phones reached",
+  "occurrences": {
+   "B9": true,
+   "B9#2": true,
+   "B9#3": null,
+   "B13": true
+  }
+ }
+}

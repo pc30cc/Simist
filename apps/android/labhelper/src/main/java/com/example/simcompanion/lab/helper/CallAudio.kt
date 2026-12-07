@@ -7,6 +7,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Build
@@ -52,6 +53,13 @@ object CallAudio {
     interface Capture {
         val name: String
         fun read(buf: ShortArray): Int
+        /**
+         * Samples captured but not read yet, from the AudioRecord's timestamp (audio r2 U5); negative when there is no
+         * usable timestamp. See [CaptureBacklogGuard.backlog].
+         */
+        fun backlogFrames(): Int
+        /** Discards up to [max] buffered samples with non-blocking reads; returns how many (audio r2 U5). */
+        fun drain(max: Int): Int
         fun stop()
     }
 
@@ -88,11 +96,22 @@ object CallAudio {
         if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); error("AudioRecord not initialized") }
         rec.startRecording()
         if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) { rec.release(); error("startRecording failed") }
-        return object : Capture {
-            override val name = method
-            override fun read(buf: ShortArray) = rec.read(buf, 0, buf.size, AudioRecord.READ_BLOCKING)
-            override fun stop() { runCatching { rec.stop() }; runCatching { rec.release() } }
-        }
+        // The read counting and the backlog estimate are CaptureReader's (host-tested); here only the AudioRecord calls.
+        val ts = AudioTimestamp()
+        return CaptureReader(
+            name = method,
+            rate = rec.sampleRate,
+            bufferFrames = rec.bufferSizeInFrames,
+            readBlocking = { b -> rec.read(b, 0, b.size, AudioRecord.READ_BLOCKING) },
+            readNonBlocking = { b, n -> rec.read(b, 0, n, AudioRecord.READ_NON_BLOCKING) },
+            timestamp = { out ->
+                (rec.getTimestamp(ts, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS).also {
+                    out[0] = ts.framePosition
+                    out[1] = ts.nanoTime
+                }
+            },
+            onStop = { runCatching { rec.stop() }; runCatching { rec.release() } },
+        )
     }
 
     private fun buildRecord(source: Int, rate: Int): AudioRecord {
@@ -108,7 +127,7 @@ object CallAudio {
     interface Inject {
         val name: String
         fun write(buf: ShortArray, n: Int = buf.size)
-        fun routedTo(): String
+        /** The routed device's type only (AudioDeviceInfo.TYPE_*; -1 for none), never its product name. */
         fun routedType(): Int
         fun stop()
     }
@@ -129,7 +148,6 @@ object CallAudio {
         return object : Inject {
             override val name = method
             override fun write(buf: ShortArray, n: Int) { track.write(buf, 0, n, AudioTrack.WRITE_BLOCKING) }
-            override fun routedTo(): String = track.routedDevice?.let { "${it.type}:${it.productName}" } ?: "none"
             override fun routedType(): Int = track.routedDevice?.type ?: -1
             override fun stop() { runCatching { track.stop() }; runCatching { track.release() } }
         }
@@ -194,7 +212,10 @@ object CallAudio {
 
     // ---- H4: inject the synthetic phrase into the uplink -------------------
 
-    /** Opens [method] injection and plays [phrase] [repeat] times; returns what Android routed the track to. */
+    /**
+     * Opens [method] injection and plays [phrase] [repeat] times; returns the type of the device Android routed the
+     * track to, never its product name (a Bluetooth headset's name is the owner's; audio r2 U8 review).
+     */
     fun injectPhrase(method: String, phrase: SynthPhrase, repeat: Int): JSONObject {
         val rate = phrase.sampleRate
         val r = JSONObject().put("method", method)
@@ -211,7 +232,7 @@ object CallAudio {
                     off += n
                 }
             }
-            r.put("ok", true).put("routed", inj.routedTo()).put("routedToCall", routedToCall(inj.routedType()))
+            r.put("ok", true).put("routedType", inj.routedType()).put("routedToCall", routedToCall(inj.routedType()))
         } catch (t: Throwable) {
             r.put("ok", false).put("error", describe(t))
         } finally {

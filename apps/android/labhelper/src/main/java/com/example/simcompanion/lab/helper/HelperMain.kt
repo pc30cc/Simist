@@ -25,6 +25,41 @@ import kotlin.system.exitProcess
  */
 object HelperMain {
     const val VERSION = 1
+    /** The thread that reads the downlink capture and sends it (one per START). */
+    const val DOWNLINK_THREAD = "lab-downlink"
+
+    /**
+     * Starts [body] on a new daemon thread [name] at THREAD_PRIORITY_URGENT_AUDIO (audio r2 U5 review round 1: the
+     * downlink capture thread, as the app's bridge reader). A refused priority is logged with its class only.
+     */
+    fun startAudioThread(name: String, body: () -> Unit): Thread =
+        Thread({ urgentAudio(name); body() }, name).apply { isDaemon = true; start() }
+
+    private fun urgentAudio(name: String) {
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+        } catch (t: Throwable) {
+            ShellEnv.log("$name thread priority not set: ${t.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * One START's downlink (audio r2 U5): blocking reads of one frame, each sent with [send] (false: stop). Each read's
+     * backlog is measured right after that read, when the AudioRecord holds least, so time spent sending is not counted
+     * as backlog; it goes to [guard], and what the guard asks for (trimming only) is drained before the frame is sent.
+     * Ends when [keepGoing] is false, a read returns nothing, or a send fails.
+     */
+    fun downlinkLoop(c: CallAudio.Capture, guard: CaptureBacklogGuard, keepGoing: () -> Boolean, send: (ShortArray, Int) -> Boolean) {
+        val frame = ShortArray(guard.frameSamples)
+        while (keepGoing()) {
+            // One line, so the order cannot drift: the read, then its backlog (none after a failed read).
+            val n = c.read(frame); val backlog = if (n > 0) c.backlogFrames() else CaptureBacklogGuard.UNKNOWN
+            if (n <= 0) break
+            val trim = guard.onRead(backlog)
+            if (trim > 0) guard.noteTrimmed(c.drain(trim))
+            if (!send(frame, n)) break
+        }
+    }
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -71,6 +106,8 @@ object HelperMain {
         @Volatile private var running = false
         @Volatile private var current: Socket? = null
         @Volatile private var rate = 16000
+        /** Numbers the STARTs of this helper; both INFOs of a START carry it (audio r2 U5 review round 1). */
+        private var startSeq = 0L
         private val lock = Any()
 
         fun serveForever() {
@@ -132,26 +169,44 @@ object HelperMain {
 
         private fun start(cfg: JSONObject) = synchronized(lock) {
             stop()
+            val seq = ++startSeq
             rate = cfg.optInt("rate", 16000)
             val capMethod = cfg.optString("capture", CallAudio.captureMethods.firstOrNull() ?: "voice_downlink")
             val injMethod = cfg.optString("inject", CallAudio.injectMethods.firstOrNull() ?: "telephony_tx")
-            val errors = org.json.JSONArray()
-            val cap = runCatching { CallAudio.openCapture(capMethod, rate) }.onFailure { errors.put("capture:$capMethod ${CallAudio.describe(it)}") }.getOrNull()
-            val inj = runCatching { CallAudio.openInject(injMethod, rate) }.onFailure { errors.put("inject:$injMethod ${CallAudio.describe(it)}") }.getOrNull()
+            val capRes = runCatching { CallAudio.openCapture(capMethod, rate) }
+            val injRes = runCatching { CallAudio.openInject(injMethod, rate) }
+            val cap = capRes.getOrNull()
+            val inj = injRes.getOrNull()
             capture = cap; inject = inj; running = true
-            info(JSONObject().put("started", true).put("capture", cap?.name ?: JSONObject.NULL)
-                .put("inject", inj?.name ?: JSONObject.NULL).put("routed", inj?.routedTo() ?: JSONObject.NULL)
-                .put("routedToCall", inj?.let { CallAudio.routedToCall(it.routedType()) } ?: JSONObject.NULL)
-                .put("rate", rate).put("errors", errors))
-            cap?.let { c ->
-                Thread({
-                    val frame = ShortArray(rate / 50)
-                    while (running && current != null) {
-                        val n = c.read(frame)
-                        if (n <= 0) break
-                        runCatching { send(Frames.DOWN, Frames.bytes(frame, n)) }.onFailure { break }
-                    }
-                }, "lab-downlink").apply { isDaemon = true }.start()
+            // Audio r2 U5: what the capture buffered while the inject side was still opening is stale; up to 1 s of it
+            // is drained (non-blocking reads) before the first frame goes out. After that the guard only measures,
+            // unless the config asks for trimming (`trimBacklog: true`; U5 review round 1).
+            val guard = cap?.let { c ->
+                CaptureBacklogGuard(rate, trimming = CaptureBacklogGuard.trimmingFrom(cfg)).also { g -> g.noteOpenDrained(c.drain(g.openDrainMax)) }
+            }
+            // Honest answer (audio r2 U2): `started` only when capture opened; each direction's state and error class.
+            val answer = StartReport.build(rate, capMethod, capRes.exceptionOrNull(), injMethod, injRes.exceptionOrNull(),
+                inj?.let { CallAudio.routedToCall(it.routedType()) }).put("startSeq", seq)
+            guard?.let { answer.put("backlogGuard", it.toJson()) }
+            info(answer)
+            if (cap != null && guard != null) {
+                val session = current
+                startAudioThread(DOWNLINK_THREAD) { downlink(cap, guard, seq, session) }
+            }
+        }
+
+        /**
+         * The downlink thread of START [seq]: 20 ms reads sent as DOWN frames ([downlinkLoop]). At the end the guard's
+         * counts go to the stop line and, while the same connection lasts, to an INFO that carries [seq].
+         */
+        private fun downlink(c: CallAudio.Capture, guard: CaptureBacklogGuard, seq: Long, session: Socket?) {
+            downlinkLoop(c, guard, { running && current != null }) { frame, n ->
+                runCatching { send(Frames.DOWN, Frames.bytes(frame, n)) }.isSuccess
+            }
+            ShellEnv.log("downlink stopped start_seq=$seq | ${guard.line()}")
+            // Under the lock: the connection cannot change between the check and the send.
+            synchronized(lock) {
+                if (current === session) info(JSONObject().put("startSeq", seq).put("downlinkStopped", guard.toJson()))
             }
         }
 

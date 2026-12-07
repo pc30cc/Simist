@@ -1,8 +1,10 @@
+import CryptoKit
 import Foundation
 import Observation
 import SimCompanionCommands
 import SimCompanionPhone
 import SimCompanionProtocol
+import UIKit
 
 /// One line of the USSD conversation (Tether's UssdSheet design): the code this iPhone sent, or the network's answer
 /// (or why there is none). Memory only, never logged.
@@ -14,10 +16,62 @@ struct UssdLine: Identifiable, Equatable {
     var rightToLeft: Bool { MessageText.isRightToLeft(text) }
 }
 
+/// NF-2: the conversation a tapped SMS, "Not sent" or "Not confirmed" notice opens (`ThreadTargetPresenter`), with a
+/// "Not sent" / "Not confirmed" notice's draft for the composer, and that notice's title and subtitle, so that a draft
+/// whose sheet never came up can be posted again as the same notice (`PhoneCenter.sceneEnteredBackground`). Memory only.
+struct ThreadTarget: Identifiable, Sendable {
+    let id = UUID()
+    let route: SmsNoticeRoute
+    /// The one identifier its draft notice has (`sms-reply-…`): the tapped reply notice's own, else a new one.
+    let noticeID: String
+    let draft: String
+    let title: String
+    let subtitle: String
+}
+
+/// NF-2: counts the expiry's notices handed to Notification Center; [done] runs once all are there.
+@MainActor
+private final class NoticeCountdown {
+    private var left: Int
+    private let done: @MainActor () -> Void
+
+    init(_ count: Int, done: @escaping @MainActor () -> Void) {
+        left = count
+        self.done = done
+    }
+
+    func tick() {
+        left -= 1
+        if left == 0 { done() }
+    }
+}
+
+/// NF-2: one reply under way (`PhoneCenter.reply`): its plan, what it sends, and the answer to its one-row fetch.
+@MainActor
+private final class ReplyRun {
+    var plan: ReplyPlan
+    let route: SmsNoticeRoute
+    let text: String
+    /// The correlation id of the one-row fetch for the text replied to, once asked.
+    var fetch: Data?
+    /// The gateway answered that fetch: with the row (`fetchedRow`), or without it (its word that the row is gone).
+    var fetchAnswered = false
+    var fetchedRow: SCv1_SmsMessage?
+    /// Ended by `PhoneCenter.expireReplies`, which logged it and handed its notice to Notification Center.
+    var endedByExpiry = false
+
+    init(plan: ReplyPlan, route: SmsNoticeRoute, text: String) {
+        self.plan = plan
+        self.route = route
+        self.text = text
+    }
+}
+
 /// The iPhone's calls and messages (WS-I): glue between the command client (WS-C), the conversation store, the
 /// CallKit plan, local notifications and sync pacing. The decisions live in SimCompanionPhone (host-tested); this
 /// class only wires them. `LinkSessionModel` hands it every gateway envelope before the client and tells it when the
-/// client's model changed.
+/// client's model changed. Calls follow D22 (ADR-0010 Recommendation A): switch 1 off, a call rings as a notification;
+/// on, it rings on the system call screen for the ring only and continues on the app's own call screen.
 @MainActor
 @Observable
 final class PhoneCenter {
@@ -25,18 +79,29 @@ final class PhoneCenter {
     /// The SMS notice mark (gateway ids only) is kept in a file so that a relaunch's sync can still notify a message
     /// whose event was lost (MESSAGES.md §5.3, companion behaviour); everything else in the store is memory only.
     @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
-    @ObservationIgnored private var planner = CallKitPlanner()
+    /// The D22 call switches (UserDefaults; PRIVACY_DATA_MAP C3), read again until they can be read (`followSwitches`).
+    @ObservationIgnored private let integrations: IntegrationSettings
+    /// NF-2 (D27): the "Reply from the Lock Screen without unlocking" value the SMS category was last set with.
+    @ObservationIgnored private var appliedLockScreenReply: Bool?
+    @ObservationIgnored private var switches = SwitchFollower()
+    /// The session's call snapshot is in (`CommandClient.callsKnown`): stale call notices are removed when it arrives.
+    @ObservationIgnored private var wasCallsKnown = false
+    @ObservationIgnored private var planner: CallKitPlanner
     @ObservationIgnored private var pacer = SyncPacer()
-    @ObservationIgnored private let callKit = CallController()
+    @ObservationIgnored private let callKit: CallController
     /// The call's audio over the MEDIA channel (WS-G); held here, CallKit's `audio` hook is weak.
     @ObservationIgnored let media = MediaCallAudio()
     @ObservationIgnored private let notifier = LocalNotifier()
+    /// Switch 3 (D22): the Android phone's contacts as a list in the Contacts app (off unless turned on; iOS 18+, and only
+    /// in a build from `project-contacts.yml`). Its own state is observed by the view.
+    @ObservationIgnored let contactsProvider: ContactsProviderSwitch
     /// Diagnostic lines: kinds, states and counts only (never a number, a text, a name or a digit).
     @ObservationIgnored var onLog: ((String) -> Void)?
     @ObservationIgnored private var wasConnected = false
     @ObservationIgnored private var applying = false
     @ObservationIgnored private var again = false
-    @ObservationIgnored private var ownDials: Set<UUID> = []
+    /// Inside `commands.dial`: the client reports its change before the plan knows the dial; it is applied right after.
+    @ObservationIgnored private var holdingChanges = false
     @ObservationIgnored private var callTick: Task<Void, Never>?
 
     /// Changes whenever the store or the client changed, so SwiftUI redraws.
@@ -54,12 +119,129 @@ final class PhoneCenter {
     /// USSD operations whose answer is not shown yet (one is dropped once its line is shown or the client let it go).
     @ObservationIgnored private var ussdOps: [Data] = []
     var showUssd = false
-    /// "Show calls in the Phone app" (CallKit Recents), off unless the person turns it on (RC1).
-    var callsInPhoneRecents: Bool = CallController.callsInPhoneRecents {
-        didSet {
-            CallController.callsInPhoneRecents = callsInPhoneRecents
-            callKit.applyRecentsSetting()
+    /// A call started from the Phone app (`INStartCallIntent`) waiting for the person to confirm the SIM: its number
+    /// (memory only, never logged).
+    private(set) var phoneAppCall: String?
+
+    /// NF-2: tapped SMS, "Not sent" and "Not confirmed" notices, oldest first, each with its draft, from the tap until
+    /// its sheet has been shown and closed. A later tap never replaces one (review round 3, N4): it waits behind it.
+    private(set) var pendingThreads = PendingThreads<ThreadTarget>()
+    /// The head's sheet is asked for (`ThreadTargetPresenter`): once no other sheet of these screens is open.
+    private(set) var threadTargetPresented = false
+    /// The target whose sheet is asked for or shown.
+    var threadTarget: ThreadTarget? { threadTargetPresented ? pendingThreads.head : nil }
+    /// The target whose sheet appeared (only then may closing the sheet drop it and its draft).
+    @ObservationIgnored private var threadTargetShown: UUID?
+    /// Bumped by a tap on a notice: every open sheet of these screens that holds none of the person's input closes
+    /// (`View.heldInput`); one that holds input stays, and the thread waits until it has closed (review round 3, N3).
+    private(set) var presentationsCleared = 0
+    /// The open sheets of these screens (`View.heldInput`) and whether each holds the person's input.
+    @ObservationIgnored private var presentations: [UUID: Bool] = [:]
+    /// How long closing presentations get before the thread's sheet is asked for (their animation), and before a request
+    /// that did not show the sheet is checked; how many requests one wait makes at most.
+    static let threadTargetDelayMs = 600
+    static let threadTargetAttempts = 3
+    /// The latest scheduled request or check (an earlier one that fires later does nothing).
+    @ObservationIgnored private var threadRequest = 0
+    /// Targets whose text's row was asked for (the text was not held: iOS ended the app since).
+    @ObservationIgnored private var threadRowsAsked: Set<UUID> = []
+    /// The shown sheet's text (its composer, or its draft shown as text), posted as its draft notice at the background.
+    @ObservationIgnored private var shownText = ""
+    /// The shown sheet's content disappeared while its sheet was still asked for: its close comes next (a swipe), or a
+    /// child sheet covers it. Settled by whichever comes next: the close, or its appearing again.
+    @ObservationIgnored private var threadSheetGone: UUID?
+    /// NF-2: the key of the conversation tokens (`NoticeKeyFile`; PRIVACY_DATA_MAP C25), read once, deleted at Unpair.
+    @ObservationIgnored private let noticeKeyFile = NoticeKeyFile.applicationSupport()
+    @ObservationIgnored private var noticeKey: Data?
+    @ObservationIgnored private var replyDedupe = ReplyDedupe()
+    /// Replies waiting for a change of the client or the store, or for their plan's bound (`waitForChange`).
+    @ObservationIgnored private var replyWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Replies under way (`expireReplies` ends them all).
+    @ObservationIgnored private var replyRuns: [ReplyRun] = []
+    /// The replies' clock counts the time the device sleeps (`ContinuousClock`), unlike `nowMs()`: a wait cut short by
+    /// iOS stopping the app finds its bound passed when the app runs again, and never sends then.
+    @ObservationIgnored private let replyClockOrigin = ContinuousClock.now
+    /// Counts Unpair and new pairings: a reply that began before one ends without a notice.
+    @ObservationIgnored private var pairingGeneration = 0
+
+    /// D22 switch 1: incoming calls ring on the iPhone's call screen (CallKit) for the ring only. Off unless the person
+    /// turns it on (here, or when setup offers it once). A change applies to calls that ring after it.
+    var systemCallScreen: Bool {
+        get { _ = version; return integrations.systemCallScreen }
+        set {
+            integrations.systemCallScreen = newValue
+            switchesChanged()
         }
+    }
+
+    /// D22 switch 2: "Show calls in the Phone app" (CallKit Recents), off unless the person turns it on, and in effect only
+    /// while switch 1 is on (PRIVACY_DATA_MAP C3, C16).
+    var callsInPhoneRecents: Bool {
+        get { _ = version; return integrations.phoneRecents }
+        set {
+            integrations.phoneRecents = newValue
+            switchesChanged()
+        }
+    }
+
+    /// NF-2, owner decision D27 (NATIVE-FEEL §9 Q1): "Reply from the Lock Screen without unlocking", off unless the
+    /// person turns it on after the warning (`PhoneView`). Kept like switches 1 and 2 (not reset at Unpair). A change sets
+    /// the SMS category again, so the Reply action asks for an unlock again, or no longer does.
+    var lockScreenReply: Bool {
+        get { _ = version; return integrations.lockScreenReply }
+        set {
+            integrations.lockScreenReply = newValue
+            switchesChanged()
+        }
+    }
+
+    /// Calls started from the Phone app's Recents or a contact card are handled (switches 1 and 2 on).
+    var callsFromPhoneApp: Bool { integrations.callsFromPhoneApp }
+
+    /// NF-1 (e): false once CallKit refused this app with `missingVoIPBackgroundMode`; switch 1 then shows "Not
+    /// available" and calls ring as notifications (no `voip` mode is ever added, ADR-0010). Learnt again after a relaunch.
+    var systemCallScreenAvailable: Bool {
+        _ = version
+        return !planner.callKitUnavailable
+    }
+
+    /// ADR-0010 Amendment 1: a call's audio can run on this iPhone. Only a debug build launched with `-sc_lab_media YES`
+    /// (a lab gateway with a MEDIA port, LAB-001) says so; every other build is ring only. Read from the launch
+    /// arguments, never stored.
+    static var labMediaRoute: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "sc_lab_media")
+        #else
+        return false
+        #endif
+    }
+
+    private func switchesChanged() {
+        followSwitches()
+        version += 1
+    }
+
+    /// Reads the switches again and applies a change (review of D22, finding 1): at launch, at every change of the
+    /// command client, when protected data becomes available (a Bluetooth relaunch before the first unlock reads
+    /// nothing from UserDefaults) and when the person changes one. The pre-RC1 value is removed only once protected data
+    /// is available, never by a write before the first unlock.
+    private func followSwitches() {
+        followLockScreenReply()
+        guard let s = switches.refresh(integrations, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
+                                       mediaRoute: Self.labMediaRoute) else { return }
+        planner.policy = s.policy
+        callKit.applyRecentsSetting(s.recents)
+        onLog?("PHONE switches system_call_screen=\(s.policy.systemCallScreen) recents=\(s.recents)")
+    }
+
+    /// NF-2 (D27): the SMS category follows the setting, read at the same moments as the switches (a launch before the
+    /// first unlock read it as off); only a change is applied.
+    private func followLockScreenReply() {
+        let now = integrations.lockScreenReply
+        guard now != appliedLockScreenReply else { return }
+        appliedLockScreenReply = now
+        NoticeSetup.registerCategories(lockScreenReply: now)
+        onLog?("NOTIFY lock_screen_reply=\(now)")
     }
 
     /// The cursor sync's 90-day window (`SyncWindow`, WS-I §8.11): SMS keep it until a page brings a row; the call log
@@ -68,8 +250,24 @@ final class PhoneCenter {
 
     init(commands: CommandClient) {
         self.commands = commands
+        // The switches start at the privacy default (off) and are read by `followSwitches` below and again later: the
+        // value of builds before D22 goes there, once protected data is available, and never counts as consent (C3).
+        integrations = IntegrationSettings(store: UserDefaults.standard)
+        planner = CallKitPlanner(policy: .off)
+        callKit = CallController(recents: false)
+        // Switch 3 is kept in the same settings (C23); the switch decides only once protected data is available.
+        contactsProvider = ContactsProviderSwitch(client: commands, settings: integrations)
         callKit.onAction = { [weak self] action, uuid in self?.perform(action, uuid) ?? false }
+        callKit.onAnswered = { [weak self] uuid in self?.answered(uuid) }
+        callKit.onReportRefused = { [weak self] uuid, refusal in self?.reportRefused(uuid, refusal) }
+        callKit.onActionRefused = { [weak self] action, uuid in self?.screenTapRefused(action, uuid) }
+        callKit.onCallKitUnavailable = { [weak self] in
+            self?.planner.markCallKitUnavailable()
+            self?.commandsChanged()
+        }
         callKit.startCall = { [weak self] uuid, number in self?.placeCall(uuid, number) ?? false }
+        callKit.onStartRefused = { [weak self] _, number in self?.dialWithoutCallKit(number) }
+        callKit.mediaRoute = { Self.labMediaRoute }
         callKit.onReset = { [weak self] in
             self?.planner.callKitReset()
             self?.commandsChanged()
@@ -78,8 +276,40 @@ final class PhoneCenter {
         callKit.hasCalls = { [weak self] in self?.planner.hasCalls ?? false }
         callKit.onLog = { [weak self] l in self?.onLog?(l) }
         callKit.audio = media
-        media.onLog = { [weak self] l in self?.onLog?(l) }
+        media.onLog = { [weak self] l in
+            self?.onLog?(l)
+            self?.mediaLine(l)
+        }
         notifier.onLog = { [weak self] l in self?.onLog?(l) }
+        contactsProvider.onLog = { [weak self] l in self?.onLog?(l) }
+        // A tap on a call notification opens the app's call screen.
+        NotificationCenter.default.addObserver(forName: CallNoticeTap.name, object: nil, queue: .main) { [weak self] n in
+            let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String
+            MainActor.assumeIsolated { self?.openCall(hex: ref) }
+        }
+        // NF-2: a tap on an SMS, "Not sent" or "Not confirmed" notice opens its conversation (with the draft).
+        NotificationCenter.default.addObserver(forName: SmsNoticeTap.name, object: nil, queue: .main) { [weak self] n in
+            let route = n.userInfo?[SmsNoticeTap.routeKey] as? SmsNoticeRoute
+            let draft = n.userInfo?[SmsNoticeTap.draftKey] as? String ?? ""
+            let identifier = n.userInfo?[SmsNoticeTap.identifierKey] as? String ?? ""
+            let title = n.userInfo?[SmsNoticeTap.titleKey] as? String ?? ""
+            let subtitle = n.userInfo?[SmsNoticeTap.subtitleKey] as? String ?? ""
+            MainActor.assumeIsolated {
+                if let route {
+                    self?.openThread(route, identifier: identifier, draft: draft, title: title, subtitle: subtitle)
+                }
+            }
+        }
+        // Review of D22: the switches can be read once protected data is available (findings 1), and a session lost
+        // while the app goes to the background ends its ring and notices at once (finding 2: iOS suspends the app,
+        // the call tick stops).
+        for name in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didEnterBackgroundNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.commandsChanged() }
+            }
+        }
+        followSwitches()
+        removeStaleCallNotices() // notices of an earlier process (finding 8)
     }
 
     var language: CommandLanguage { Locale.current.language.languageCode?.identifier == "fa" ? .fa : .en }
@@ -118,13 +348,14 @@ final class PhoneCenter {
     /// A gateway envelope, before the command client applies it.
     func observe(_ e: SCv1_Envelope) {
         let authenticated = commands.connected
+        noteReplyFetch(e) // NF-2: before the client forgets which request a page answers
         window.observe(e, client: commands) // before the client: which cursor request a page answers
         switch e.body {
         case .callState(let c)? where authenticated && c.status == .ended:
             planner.noteEnded(c.callRef, cause: c.endCause) // the client drops ENDED states; keep the cause for CallKit
         case .smsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.sms) // not a gap fetch page
         case .callLogPage?: pacer.answered(.callLog)
-        case .contactsPage?: pacer.answered(.contacts)
+        case .contactsPage? where commands.fetchDataset(answering: e.correlationID) == nil: pacer.answered(.contacts)
         // A cursor refused (CURSOR_INVALID; also the earlier pairing's cursor at a new one): the client starts that dataset
         // again from an empty cursor. Asked again at once, not after the pacer's time-out, which nothing may come to
         // check on a quiet link (WS-I §8.13). Other errors keep the time-out: the same request would only be refused again.
@@ -133,13 +364,22 @@ final class PhoneCenter {
         default: break
         }
         // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
+        contactsProvider.observe(e) // switch 3's re-read (explicit fetches) and dataset_changed(CONTACTS)
         let notices = store.observe(e, client: commands)
-        for n in notices { notifier.post(n, title: title(for: n)) }
+        for n in notices { notify(n) }
         if case .smsPage? = e.body, !notices.isEmpty { onLog?("PHONE sms sync notices=\(notices.count)") }
         switch e.body {
         case .smsPage?, .smsEvent?, .callLogPage?, .contactsPage?, .missedCall?: version += 1
         default: break
         }
+    }
+
+    /// A notice to Notification Center; for a received SMS (NF-2) with its route and, when its sender can get a reply,
+    /// the Reply action.
+    private func notify(_ n: PhoneNotice) {
+        var canReply = false
+        if case .message(_, let address, _) = n { canReply = NumberShape.canReply(to: address) }
+        notifier.post(n, title: title(for: n), route: route(for: n), canReply: canReply)
     }
 
     private func title(for n: PhoneNotice) -> String {
@@ -155,26 +395,34 @@ final class PhoneCenter {
 
     /// The command client's model changed (also on session READY and loss).
     func commandsChanged() {
+        wakeReplies() // NF-2: a reply waiting for the session, the text's row or its answer looks again
+        if holdingChanges { return } // inside commands.dial: applied once the plan knows the dial
         if applying { again = true; return } // a command sent below changes the client again: handled in this loop
         applying = true
         defer { applying = false }
         repeat {
             again = false
             version += 1
+            followSwitches()
             let connected = commands.connected
             if connected != wasConnected {
                 wasConnected = connected
                 pacer.reset()
                 onLog?("PHONE session connected=\(connected)")
+                contactsProvider.sessionChanged(connected: connected)
             }
+            // A session lost in the background ends at once: iOS suspends the app, no tick runs through the grace.
             let steps = connected
-                ? planner.update(calls: commands.calls, dialPhase: { [commands] in commands.operations[$0]?.phase }, nowMs: nowMs())
-                : planner.sessionLost()
+                ? planner.update(calls: commands.calls, dialPhase: { [commands] in commands.operations[$0]?.phase },
+                                 nowMs: nowMs(), callsKnown: commands.callsKnown)
+                : planner.sessionLost(nowMs: nowMs(), canWait: UIApplication.shared.applicationState != .background)
             apply(steps)
+            if commands.callsKnown && !wasCallsKnown { removeStaleCallNotices() } // the session's snapshot is in
+            wasCallsKnown = commands.callsKnown
             followMedia()
             followScreen()
             collectUssd()
-            if connected { syncIfDue() }
+            if connected { syncIfDue(); contactsProvider.startIfDue(); askThreadTargetRows() }
         } while again
         armCallTick()
     }
@@ -186,16 +434,89 @@ final class PhoneCenter {
             guard let self else { return handle }
             let sim = calls.values.first { $0.number == handle }?.simRef ?? Data()
             return self.callerName(handle, simRef: sim)
-        }, send: { [weak self] req in _ = self?.send(req) }, ownDial: { [weak self] uuid in self?.ownDials.contains(uuid) == true })
-        for case .reportEnded(let uuid, _) in steps { ownDials.remove(uuid) }
+        }, send: { [weak self] req in _ = self?.send(req) })
+        for step in steps {
+            switch step {
+            case .dialBound(_, let ref):
+                // The call dialled here became a call on the Android phone: the call screen shows it.
+                screenCall = ref
+                dialingNumber = nil
+            case .dialFailed:
+                onLog?("PHONE dial failed")
+            case .postNotice(let kind, let ref, _):
+                postCallNotice(kind, ref)
+            case .removeNotice(let kind, let ref):
+                notifier.removeCall(kind, ref: ref)
+            default:
+                break
+            }
+        }
+    }
+
+    /// Switch 1 off or a refused report: the ring as a notification (normal interruption level; Time Sensitive needs its
+    /// entitlement, an owner action). The honest-limit notices only while the app is not in front: in front the call
+    /// screen already says that the call's audio stays on the Android phone (ADR-0010 "The honest limit" (3)).
+    private func postCallNotice(_ kind: CallNoticeKind, _ ref: Data) {
+        if !kind.postsWhileAppInFront, UIApplication.shared.applicationState == .active { return }
+        notifier.postCall(kind, ref: ref, title: callTitle(ref))
+    }
+
+    /// Call notices this plan does not hold go from Notification Center: those of an earlier process (a notice
+    /// outlives it) and of calls that are over (review of D22, finding 8). Read when the list arrives.
+    private func removeStaleCallNotices() {
+        notifier.removeStaleCalls { [weak self] in self?.planner.postedNoticeIdentifiers ?? [] }
+    }
+
+    /// A call's title: the contact's name or the formatted number, with the SIM's name when there are several.
+    private func callTitle(_ ref: Data) -> String {
+        guard let c = commands.calls[ref] else { return String(localized: "calls.unknown_number") }
+        return [displayName(c.number, presentation: c.presentation), simName(c.simRef)].compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    /// CallKit's answer was fulfilled: ring only, its CallKit call ends by a report and the call goes on the app's screen.
+    private func answered(_ uuid: UUID) {
+        apply(planner.answerPerformed(uuid, nowMs: nowMs()))
+        commandsChanged()
+    }
+
+    /// CallKit refused to report a ringing call (NF-1 (c)): it falls back to the notification, for that call only (not
+    /// for the person's block list); `missingVoIPBackgroundMode` makes switch 1 "Not available".
+    private func reportRefused(_ uuid: UUID, _ refusal: CallKitRefusal) {
+        apply(planner.reportRefused(uuid, refusal))
+        if refusal == .missingVoIPBackgroundMode { onLog?("PHONE system call screen not available; calls ring as notifications") }
+        commandsChanged()
+    }
+
+    /// Amendment 1: the call audio's engine lines (`MediaCallAudio`, whose code stays as it is) tell whether a call's
+    /// audio runs on this iPhone; a call kept for it falls back to ring only when it never starts or stops.
+    private func mediaLine(_ line: String) {
+        let running: Bool
+        if line == "MEDIA engine started" {
+            running = true
+        } else if line.hasPrefix("MEDIA engine stopped") || line.hasPrefix("MEDIA engine not started") {
+            running = false
+        } else {
+            return
+        }
+        let steps = planner.mediaChanged(running: running)
+        apply(steps)
+        if !steps.isEmpty { commandsChanged() }
+    }
+
+    /// A tap on a call notification: the app's call screen, with that call if it is still up.
+    private func openCall(hex: String?) {
+        if let hex, let ref = commands.calls.keys.first(where: { CallNoticeTap.hex($0) == hex }) { screenCall = ref }
+        if screenCall != nil || dialingNumber != nil { showCallScreen = true }
     }
 
     /// The media follows CallKit: a MEDIA channel only while a call is up.
     private func followMedia() { media.setCallUp(planner.hasCalls) }
 
-    /// While a call is up, the plan is checked every second (the dial watchdog); nothing is sent by this tick.
+    /// While the plan needs the clock (a dial's watchdog, the media wait, the reconnect grace), it is checked every
+    /// second; nothing is sent by this tick.
     private func armCallTick() {
-        guard planner.hasCalls else {
+        guard planner.needsClock else {
             callTick?.cancel()
             callTick = nil
             return
@@ -210,16 +531,11 @@ final class PhoneCenter {
         }
     }
 
-    /// The call screen follows the calls: the dialled one once bound, else the first live one; closed when none is left.
+    /// The call screen follows the calls: the dialled one once bound (`dialBound`), else the first live one; closed when
+    /// none is left.
     private func followScreen() {
         if let ref = screenCall, commands.calls[ref] != nil { return }
-        let own = planner.activeUUIDs.filter { ownDials.contains($0) }
-        if let ref = own.compactMap({ planner.callRef(for: $0) }).first(where: { commands.calls[$0] != nil }) {
-            screenCall = ref
-            dialingNumber = nil
-            return
-        }
-        if dialingNumber != nil && own.contains(where: { planner.callRef(for: $0) == nil }) { return } // still dialling
+        if dialingNumber != nil && planner.hasUnboundDial { return } // still dialling
         dialingNumber = nil
         screenCall = commands.calls.values.sorted { $0.callRef.lexicographicallyPrecedes($1.callRef) }.first?.callRef
         if screenCall == nil { showCallScreen = false }
@@ -238,6 +554,21 @@ final class PhoneCenter {
         // Its operations (destinations, texts, dialled numbers, digits, USSD codes and answers), their stored copies and
         // debug bodies, recent messages and missed calls. Its change reaches `commandsChanged` at once.
         commands.forgetPairing()
+        contactsProvider.forgetPairing() // disable() and the file in the App Group container (PRIVACY_DATA_MAP C23)
+        // NF-2: a reply under way ends without a notice (the next wake sees the new generation); a tapped notice's target,
+        // the responses claimed and the tokens' key go with the pairing (its notices went above).
+        pairingGeneration += 1
+        wakeReplies()
+        replyDedupe.forgetAll()
+        pendingThreads.clear()
+        threadTargetPresented = false
+        threadTargetShown = nil
+        threadRowsAsked.removeAll()
+        shownText = ""
+        threadSheetGone = nil
+        threadRequest += 1
+        noticeKey = nil
+        noticeKeyFile.clear()
         version += 1
     }
 
@@ -254,20 +585,25 @@ final class PhoneCenter {
     /// The SIM for the call placed by the next `CXStartCallAction` (chosen on the keypad).
     @ObservationIgnored private var nextCallSim: Data?
 
-    /// Dial from the app (keypad, recents, contacts, a number in a message): a service code goes to the USSD sheet
-    /// (Tether, owner 2026-12-01); a number is placed through CallKit (`placeCall`) and the call screen opens.
+    /// Dial from the app (keypad, recents, contacts, a number in a message, a call from the Phone app): a service code
+    /// goes to the USSD sheet (Tether, owner 2026-12-01); a number opens the call screen and is dialled through CallKit's
+    /// start action only with a media route (`placeCall`, ADR-0010 Amendment 1), else straight with `call_dial`.
     func dial(_ typed: String, sim: Data? = nil) {
         switch NumberShape.of(typed) {
         case .dialable(let n):
             guard commands.connected else { lastIssue = .notConnected; return }
             guard serves(.callDial) else { lastIssue = .featureNotServed; return }
             guard let simRef = sim ?? SimChoice.preferred(sims, for: .calls)?.simRef else { lastIssue = .simUnavailable; return }
-            nextCallSim = simRef
             lastIssue = nil
             dialingNumber = n
             screenCall = nil
             showCallScreen = true
-            callKit.startOutgoing(number: n, name: name(for: n))
+            if planner.dialsThroughCallKit {
+                nextCallSim = simRef
+                callKit.startOutgoing(number: n)
+            } else {
+                _ = placeDial(UUID(), n, simRef: simRef, callKit: false)
+            }
         case .serviceCode(let code):
             showUssd = true
             sendUssd(code, sim: sim)
@@ -276,23 +612,39 @@ final class PhoneCenter {
         }
     }
 
+    /// CallKit's start action (a dial from the app with a media route).
     private func placeCall(_ uuid: UUID, _ number: String) -> Bool {
-        if planner.isMirroredStart(uuid) {
-            apply(planner.startPerformed(uuid)) // a call already up on the Android phone: nothing is dialled
-            return true
-        }
         guard let simRef = nextCallSim ?? SimChoice.preferred(sims, for: .calls)?.simRef else {
             lastIssue = .simUnavailable
             dialingNumber = nil
             return false
         }
         nextCallSim = nil
-        switch commands.dial(simRef: simRef, number: number) {
+        return placeDial(uuid, number, simRef: simRef, callKit: true)
+    }
+
+    /// CallKit refused the start transaction: the same number is dialled without CallKit.
+    private func dialWithoutCallKit(_ number: String) {
+        guard let simRef = nextCallSim ?? SimChoice.preferred(sims, for: .calls)?.simRef else {
+            lastIssue = .simUnavailable
+            dialingNumber = nil
+            if screenCall == nil { showCallScreen = false }
+            return
+        }
+        nextCallSim = nil
+        _ = placeDial(UUID(), number, simRef: simRef, callKit: false)
+    }
+
+    /// `call_dial` for [uuid]: the plan learns the dial before it sees the client's change.
+    private func placeDial(_ uuid: UUID, _ number: String, simRef: Data, callKit viaCallKit: Bool) -> Bool {
+        holdingChanges = true
+        let result = commands.dial(simRef: simRef, number: number)
+        holdingChanges = false
+        defer { commandsChanged() }
+        switch result {
         case .success(let op):
-            planner.outgoingStarted(uuid, operation: op, nowMs: nowMs())
-            ownDials.insert(uuid)
-            armCallTick()
-            onLog?("PHONE dial started")
+            planner.outgoingStarted(uuid, operation: op, nowMs: nowMs(), callKit: viaCallKit)
+            onLog?("PHONE dial started callkit=\(viaCallKit)")
             return true
         case .failure(let issue):
             lastIssue = issue
@@ -302,52 +654,102 @@ final class PhoneCenter {
         }
     }
 
-    /// An action on the call screen: through CallKit when CallKit shows the call, else straight to the gateway.
-    func act(_ action: CallUserAction, callRef: Data) {
-        if let uuid = planner.uuid(for: callRef) {
-            callKit.requestAction(action, uuid: uuid)
-            return
-        }
-        let result: Result<Data, CommandIssue>
-        switch action {
-        case .answer: result = commands.answer(callRef: callRef)
-        case .end:
-            let ringing = commands.calls[callRef]?.status == .ringingIn
-            result = ringing ? commands.reject(callRef: callRef) : commands.end(callRef: callRef)
-        case .setHeld(let held): result = held ? commands.hold(callRef: callRef) : commands.unhold(callRef: callRef)
-        case .dtmf(let digits):
-            guard let d = digits.first, digits.count == 1 else { lastIssue = .invalidDigit; return }
-            result = commands.dtmf(callRef: callRef, digit: d)
-        }
-        if case .failure(let i) = result { lastIssue = i } else { lastIssue = nil }
+    // MARK: Calls from the Phone app (INStartCallIntent, D22 switch 2)
+
+    /// A number from the Phone app's Recents or a contact card: the app asks which Android SIM to use before dialling.
+    func callFromPhoneApp(_ number: String) {
+        phoneAppCall = number
+        onLog?("PHONE call from the Phone app: confirmation shown")
     }
 
-    /// Ends the call being dialled before the Android phone reported it (the end is sent once it appears).
-    func cancelDialling() {
-        if let uuid = planner.activeUUIDs.first(where: { ownDials.contains($0) && planner.callRef(for: $0) == nil }) {
-            callKit.requestAction(.end, uuid: uuid)
+    /// [number] comes with the confirmation dialog: SwiftUI clears its `isPresented` binding, and so `phoneAppCall`,
+    /// before a button's action runs (review of D22, finding 3).
+    func confirmPhoneAppCall(_ number: String, sim: Data) {
+        phoneAppCall = nil
+        dial(number, sim: sim)
+        presentThreadSoon() // NF-2: a tapped notice waited for this choice (review round 3, N5)
+    }
+
+    func cancelPhoneAppCall() {
+        phoneAppCall = nil
+        presentThreadSoon()
+    }
+
+    /// An action on the call screen: through CallKit while CallKit holds the call, else straight to the gateway. A tap
+    /// CallKit refuses goes to the gateway directly (NF-1 (b), `screenTapRefused`): one command per tap, computed from
+    /// the call's status at the tap, and a refusal is shown, never swallowed. The plan decides (`CallKitPlanner`,
+    /// host-tested); this only executes.
+    func act(_ action: CallUserAction, callRef: Data) {
+        let status = commands.calls[callRef]?.status
+        let out = withHeldChanges {
+            planner.screenTap(action, callRef: callRef, status: status, send: { self.issue(sending: $0) })
         }
+        tapped(out, action)
+    }
+
+    /// CallKit refused a tap's transaction: its command goes directly, unless CallKit performed it already.
+    private func screenTapRefused(_ action: CallUserAction, _ uuid: UUID) {
+        let out = withHeldChanges { planner.screenTapRefused(action, uuid: uuid, send: { self.issue(sending: $0) }) }
+        if out != .nothing { onLog?("PHONE call action sent directly after a CallKit refusal") }
+        tapped(out, action)
+    }
+
+    private func tapped(_ out: TapOutcome, _ action: CallUserAction) {
+        switch out {
+        case .throughCallKit(let uuid): callKit.requestAction(action, uuid: uuid)
+        case .done(let issue): lastIssue = issue
+        case .nothing: break
+        case .steps(let steps):
+            apply(steps)
+            commandsChanged()
+        }
+    }
+
+    /// Ends the call being dialled before the Android phone reported it: through CallKit for a CallKit dial (a tap
+    /// like the others), else the end is sent once it appears.
+    func cancelDialling() {
+        tapped(planner.cancelDial(), .end)
         dialingNumber = nil
         if screenCall == nil { showCallScreen = false }
     }
 
+    /// CallKit's action (its own screen, a headset, or a tap sent through it): the plan decides and sends; the steps
+    /// that follow (a failed answer's notice) are applied once CallKit has the action's result.
     private func perform(_ action: CallUserAction, _ uuid: UUID) -> Bool {
-        switch planner.userAction(action, uuid: uuid) {
-        case .send(let requests):
-            for r in requests {
-                if case .failure(let issue) = send(r) {
-                    lastIssue = issue
-                    planner.actionFailed(action, uuid: uuid)
-                    return false
-                }
-            }
-            if action == .answer, let ref = planner.callRef(for: uuid) { screenCall = ref; showCallScreen = true }
-            return true
-        case .fulfill, .fulfillAndDefer:
-            return true
-        case .fail:
-            return false
+        let connected = commands.connected
+        let out = withHeldChanges {
+            planner.perform(action, uuid: uuid, connected: connected, send: { self.issue(sending: $0) })
         }
+        if let issue = out.issue { lastIssue = issue }
+        if let ref = out.showCall {
+            screenCall = ref
+            showCallScreen = true
+        }
+        if !out.steps.isEmpty {
+            let steps = out.steps
+            Task { @MainActor [weak self] in
+                self?.apply(steps)
+                self?.commandsChanged()
+            }
+        }
+        return out.fulfill
+    }
+
+    /// Runs [body], which may hand commands to the client while the plan is being changed: the client reports each
+    /// change at once, so its changes are applied after [body] (as `placeDial` does).
+    private func withHeldChanges<T>(_ body: () -> T) -> T {
+        let held = holdingChanges
+        holdingChanges = true
+        let result = body()
+        holdingChanges = held
+        if !held { commandsChanged() }
+        return result
+    }
+
+    /// One command to the client: nil when it was handed to the link, else why not.
+    private func issue(sending r: CallCommandRequest) -> CommandIssue? {
+        if case .failure(let issue) = send(r) { return issue }
+        return nil
     }
 
     private func send(_ r: CallCommandRequest) -> Result<Data, CommandIssue> {
@@ -365,24 +767,342 @@ final class PhoneCenter {
 
     /// One SMS per tap; the client gives it a new operation id and never resends it.
     func sendMessage(to address: String, body typed: String, sim: Data?) -> Bool {
-        guard let body = MessageText.sendable(typed) else { lastIssue = .invalidTarget; return false }
-        let n: String
-        switch NumberShape.of(address) {
-        case .dialable(let d): n = d
-        case .serviceCode, .invalidServiceCode: lastIssue = .serviceCodeRefused; return false
-        case .empty, .invalid: lastIssue = .invalidNumber; return false
-        }
-        guard let simRef = sim ?? SimChoice.preferred(sims, for: .sms)?.simRef else { lastIssue = .simUnavailable; return false }
-        switch commands.sendSms(simRef: simRef, to: n, body: body) {
-        case .success(let op):
-            let now = UInt64(Date().timeIntervalSince1970 * 1000)
-            store.addOutgoing(OutgoingMessage(operationID: op, address: n, body: body, createdMs: now))
+        switch submitMessage(to: address, body: typed, sim: sim ?? SimChoice.preferred(sims, for: .sms)?.simRef) {
+        case .success:
             lastIssue = nil
-            version += 1
             return true
         case .failure(let issue):
             lastIssue = issue
             return false
+        }
+    }
+
+    /// The one `sms_send` path, of the composer (`sendMessage`) and of NF-2's Reply: the text as the send button sends
+    /// it, a number (never a service code), on [sim] (nil: none to use); listed in the thread until the gateway lists it.
+    private func submitMessage(to address: String, body typed: String, sim: Data?) -> Result<Data, CommandIssue> {
+        guard let body = MessageText.sendable(typed) else { return .failure(.invalidTarget) }
+        let n: String
+        switch NumberShape.of(address) {
+        case .dialable(let d): n = d
+        case .serviceCode, .invalidServiceCode: return .failure(.serviceCodeRefused)
+        case .empty, .invalid: return .failure(.invalidNumber)
+        }
+        guard let simRef = sim else { return .failure(.simUnavailable) }
+        let result = commands.sendSms(simRef: simRef, to: n, body: body)
+        if case .success(let op) = result {
+            let now = UInt64(Date().timeIntervalSince1970 * 1000)
+            store.addOutgoing(OutgoingMessage(operationID: op, address: n, body: body, createdMs: now))
+            version += 1
+        }
+        return result
+    }
+
+    // MARK: NF-2: notices of received SMS, their Reply and their tap
+
+    /// The conversation tokens under the stored key, made at the first SMS notice when [create]; nil without a key (the
+    /// notice then uses the shared thread and offers no Reply).
+    private func tokens(create: Bool) -> ConversationTokens? {
+        if noticeKey == nil {
+            noticeKey = create
+                ? noticeKeyFile.loadOrCreate { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) }
+                : noticeKeyFile.load()
+        }
+        guard let key = noticeKey else { return nil }
+        let symmetric = SymmetricKey(data: key)
+        return ConversationTokens(mac: { Data(HMAC<SHA256>.authenticationCode(for: $0, using: symmetric)) })
+    }
+
+    /// A received SMS's route (its conversation's token, its sender digest, its gateway id, the SIM it came in on); nil
+    /// for other notices.
+    private func route(for n: PhoneNotice) -> SmsNoticeRoute? {
+        guard case .message(let id, let address, _) = n else { return nil }
+        let t = address.isEmpty ? nil : tokens(create: true)
+        let token = t?.token(address: address)
+        let sender = t?.sender(address: address)
+        let sim = store.messages[id]?.simRef ?? Data()
+        return SmsNoticeRoute(kind: .message, conversation: token, sender: sender, messageID: id, simRef: sim)
+            ?? SmsNoticeRoute(kind: .message, conversation: token, sender: sender, messageID: id, simRef: Data())
+    }
+
+    /// Where [run]'s reply goes, from what this iPhone knows now (`ConversationTokens.destination`): the text's row (held,
+    /// or brought by the run's fetch), whether the gateway said it is gone, and only then the held addresses.
+    private func destination(_ run: ReplyRun) -> ReplyDestination {
+        guard let t = tokens(create: false) else { return .unknown }
+        let row = store.messages[run.route.messageID] ?? run.fetchedRow
+        return t.destination(for: run.route, row: row, rowGone: run.fetchAnswered && row == nil,
+                             held: store.messages.values.map(\.address))
+    }
+
+    /// The name for a reply notice's title: of exactly the sender when this iPhone knows the address, else none.
+    private func replyName(_ route: SmsNoticeRoute) -> String? {
+        guard let t = tokens(create: false),
+              case .address(let a) = t.destination(for: route, row: store.messages[route.messageID], rowGone: true,
+                                                    held: store.messages.values.map(\.address)) else { return nil }
+        return displayName(a)
+    }
+
+    /// A Reply from an SMS notice (`NoticeActions.reply`, under a background task). The plan (`ReplyPlan`) waits a bounded
+    /// time for the session, the Android phone's status and exactly the sender's address, then at most one `sms_send`
+    /// goes out on the SIM the text came in on, through the composer's path, and it waits a bounded time for the sent
+    /// report. A reply not sent or not confirmed gets a notice with the draft, posted before this returns (and so before
+    /// the background task ends). A repeated delivery of the same response sends nothing. Log: the action and the
+    /// outcome class only.
+    func reply(_ route: SmsNoticeRoute, requestID: String, actionID: String, delivered: Date, text: String) async {
+        guard replyDedupe.claim(requestID: requestID, actionID: actionID, delivered: delivered, route: route,
+                                text: text) else {
+            return await endReply(.duplicate, route, text)
+        }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return await endReply(.emptyText, route, text) }
+        let run = ReplyRun(plan: ReplyPlan(startedMs: replyClockMs(), noticeSim: route.simRef, pairing: pairingGeneration),
+                           route: route, text: text)
+        replyRuns.append(run)
+        defer { replyRuns.removeAll { $0 === run } }
+        while true {
+            // From `next` to the submit is one main-actor step (no wait in between): an expiry (`expireReplies`, which
+            // finishes the plan) or an Unpair can never come between the plan's decision and the send.
+            let op = run.plan.operationID.flatMap { commands.operations[$0] }
+            let facts = ReplyPlan.Facts(pairing: pairingGeneration, connected: commands.connected,
+                                        statusKnown: commands.deviceStatus != nil,
+                                        destination: run.plan.operationID == nil ? destination(run) : .unknown,
+                                        sims: sims.map(\.simRef), phase: op?.phase, segmentsSent: op?.segmentsSent ?? 0)
+            switch run.plan.next(nowMs: replyClockMs(), facts: facts) {
+            case .wait(let until):
+                await waitForChange(untilMs: until)
+            case .fetchMessage:
+                run.fetch = commands.requestFetch(.sms, ranges: [route.messageID...route.messageID], pageSize: 1)
+            case .send(let to, let sim):
+                let result = submitMessage(to: to, body: text, sim: sim)
+                if case .finish(let o) = run.plan.sent(result, nowMs: replyClockMs()) {
+                    return await endReply(o, route, text)
+                }
+            case .finish(let o):
+                if run.endedByExpiry { return } // logged, and its notice handed over, by `expireReplies`
+                return await endReply(o, route, text)
+            }
+        }
+    }
+
+    /// NF-2: iOS is about to end a reply's background time (`BackgroundTask`'s expiry handler, on the main actor). Every
+    /// reply under way ends now, in this call, so none is sent after it; which notice each gets is the plan's
+    /// (`ReplyPlan.expire`: "Not sent" before the hand-over, "Not confirmed" after it). Each notice is handed to
+    /// Notification Center in this call too (`LocalNotifier.addReply`: no task, no wait in between, review round 3 N2);
+    /// [handedOver] runs once Notification Center has them all (at once when there are none).
+    func expireReplies(handedOver: @escaping @MainActor @Sendable () -> Void) {
+        var notices: [(ReplyOutcome.Notice, SmsNoticeRoute, String)] = []
+        for run in replyRuns {
+            let op = run.plan.operationID.flatMap { commands.operations[$0] }
+            guard let o = run.plan.expire(phase: op?.phase, segmentsSent: op?.segmentsSent ?? 0) else { continue }
+            run.endedByExpiry = true
+            onLog?("NOTIFY action=reply outcome=\(o.rawValue)")
+            if o.notice != .none { notices.append((o.notice, run.route, run.text)) }
+        }
+        wakeReplies()
+        guard !notices.isEmpty else { return handedOver() }
+        let countdown = NoticeCountdown(notices.count, done: handedOver)
+        for (notice, route, text) in notices {
+            notifier.addReply(notice, route: route, name: replyName(route), draft: text) { _ in countdown.tick() }
+        }
+    }
+
+    /// Logs the outcome class and, when the person must know, posts the reply's notice; returns once it is posted.
+    private func endReply(_ outcome: ReplyOutcome, _ route: SmsNoticeRoute, _ text: String) async {
+        onLog?("NOTIFY action=reply outcome=\(outcome.rawValue)")
+        guard outcome.notice != .none else { return }
+        await notifier.postReply(outcome.notice, route: route, name: replyName(route), draft: text)
+    }
+
+    /// A reply's one-row fetch answered: with its row, or without it (the gateway's word that the row is gone).
+    private func noteReplyFetch(_ e: SCv1_Envelope) {
+        guard case .smsPage(let page)? = e.body, !e.correlationID.isEmpty else { return }
+        for run in replyRuns where run.fetch == e.correlationID {
+            run.fetchAnswered = true
+            run.fetchedRow = page.messages.first { $0.id == run.route.messageID }
+        }
+    }
+
+    /// Milliseconds on the replies' clock (`replyClockOrigin`), which counts sleep.
+    private func replyClockMs() -> UInt64 {
+        let (seconds, attoseconds) = replyClockOrigin.duration(to: ContinuousClock.now).components
+        return UInt64(max(0, seconds)) * 1_000 + UInt64(max(0, attoseconds)) / 1_000_000_000_000_000
+    }
+
+    /// Until the client or the store changes (`commandsChanged`), an expiry, or [untilMs] (the replies' clock) passes:
+    /// one timer per wait (on the same clock), cancelled when the wait ends, so nothing runs past the plan's bound.
+    private func waitForChange(untilMs: UInt64) async {
+        let now = replyClockMs()
+        let delay = untilMs > now ? untilMs - now : 0
+        let timer = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(Int64(delay)), clock: .continuous) } catch { return }
+            self?.wakeReplies()
+        }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in replyWaiters.append(c) }
+        timer.cancel()
+    }
+
+    private func wakeReplies() {
+        let waiting = replyWaiters
+        replyWaiters.removeAll()
+        for c in waiting { c.resume() }
+    }
+
+    /// A tap on an SMS, "Not sent" or "Not confirmed" notice ([identifier]): its conversation over the session screen,
+    /// with a "Not sent" draft in the composer (a "Not confirmed" draft as text only). The tap joins the queue
+    /// (`PendingThreads`): it never replaces an earlier tap's target, and when the queue is full the oldest target not
+    /// on screen goes back to Notification Center with its draft (review round 4: never the sheet on screen). A tap on
+    /// the draft notice of a target still in the queue (posted at the background) only brings its sheet back.
+    /// While no open sheet of these screens holds the person's input, each one closes (`presentationsCleared`: the call
+    /// screen, whose call goes on, an empty composer, the scanner, the Unpair dialog, a thread sheet with nothing typed).
+    /// While one does (a composer or a forward with text, also one opened from a thread sheet; a typed USSD code; a thread
+    /// sheet with a draft), nothing closes (review round 4), and a Phone-app call waiting for its SIM stays too: the
+    /// thread's sheet comes up once they have closed.
+    private func openThread(_ route: SmsNoticeRoute, identifier: String, draft: String, title: String, subtitle: String) {
+        if !identifier.isEmpty, pendingThreads.targets.contains(where: { $0.noticeID == identifier }) {
+            return presentThreadSoon()
+        }
+        let noticeID = route.kind == .notSent && !identifier.isEmpty ? identifier
+            : NotificationRoutes.notSentIdentifier(messageID: route.messageID, nonce: UInt32.random(in: 0...UInt32.max))
+        let target = ThreadTarget(route: route, noticeID: noticeID, draft: draft, title: title, subtitle: subtitle)
+        if let left = pendingThreads.add(target, keeping: threadTargetShown) {
+            threadRowsAsked.remove(left.id)
+            postThreadAgain(left, draft: left.draft)
+        }
+        let open: String
+        switch threadOpen(for: target) {
+        case .thread: open = "found"
+        case .unmatched: open = "unmatched"
+        case .waiting: open = "waiting"
+        case .unconfirmed: open = "unconfirmed"
+        }
+        onLog?("NOTIFY action=open outcome=\(open) pending=\(pendingThreads.targets.count)")
+        askThreadTargetRows()
+        if !presentations.values.contains(true) { presentationsCleared += 1 }
+        presentThreadSoon()
+    }
+
+    /// The head's sheet is asked for after `threadTargetDelayMs` (the closing sheets' animation), if nothing holds the
+    /// screen then.
+    private func presentThreadSoon(attempt: Int = 0) {
+        guard !pendingThreads.isEmpty else { return }
+        threadRequest += 1
+        let request = threadRequest
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
+            guard let self, request == self.threadRequest else { return }
+            self.presentThread(attempt: attempt)
+        }
+    }
+
+    /// A sheet of these screens is open (`heldInput`), or a Phone-app call waits for its SIM.
+    private var threadScreenBusy: Bool { !presentations.isEmpty || phoneAppCall != nil }
+
+    private func presentThread(attempt: Int) {
+        guard let head = pendingThreads.head, threadTargetShown == nil, !threadScreenBusy else { return }
+        threadTargetPresented = true
+        // Checked once more: a request SwiftUI did not show (a sheet was still closing) is made again, a few times.
+        threadRequest += 1
+        let request = threadRequest
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(Self.threadTargetDelayMs))
+            guard let self, request == self.threadRequest, self.threadTargetShown != head.id,
+                  self.pendingThreads.head?.id == head.id else { return }
+            self.threadTargetPresented = false
+            if attempt + 1 < Self.threadTargetAttempts { self.presentThreadSoon(attempt: attempt + 1) }
+            // Else it stays pending: asked for again when a sheet closes or a notice is tapped, and its draft goes back
+            // to Notification Center if the app goes to the background first.
+        }
+    }
+
+    /// The thread's sheet of [id] appeared, with [text] in its composer (or its draft shown as text): from now on only
+    /// closing that sheet may drop the target. An appearance after the request was withdrawn (a retry) does not count.
+    func threadTargetAppeared(_ id: UUID, text: String) {
+        guard threadTargetPresented, pendingThreads.head?.id == id else { return }
+        threadTargetShown = id
+        threadSheetGone = nil
+        shownText = text
+    }
+
+    /// The text of the shown sheet changed. Sent (empty): its draft notice, if one was posted at the background, goes.
+    func threadTyped(_ id: UUID, _ text: String) {
+        guard threadTargetShown == id else { return }
+        shownText = text
+        if text.isEmpty, let t = pendingThreads.head, t.id == id { notifier.removeReply(identifier: t.noticeID) }
+    }
+
+    /// The thread's sheet is to close (its Close button, a swipe, or a tap while nothing holds input).
+    func dismissThreadSheet() {
+        threadTargetPresented = false
+        if let id = threadSheetGone, id == threadTargetShown { threadSheetClosed(id) }
+    }
+
+    /// The sheet of [id] closed (its content disappeared). Only that target leaves, only if its sheet had been shown,
+    /// and only once the person closed it (`dismissThreadSheet`, in either order): a retry, an eviction or a child sheet
+    /// over it never removes one (review round 4). Its draft notice, if any, goes; the next one comes up.
+    func threadSheetClosed(_ id: UUID) {
+        guard threadTargetShown == id else { return }
+        if threadTargetPresented { threadSheetGone = id; return } // still asked for: settled by what comes next
+        threadSheetGone = nil
+        if let t = pendingThreads.targets.first(where: { $0.id == id }) { notifier.removeReply(identifier: t.noticeID) }
+        pendingThreads.remove(id)
+        threadRowsAsked.remove(id)
+        threadTargetShown = nil
+        threadTargetPresented = false
+        shownText = ""
+        presentThreadSoon()
+    }
+
+    /// A sheet of these screens appeared, or its input changed (`heldInput`).
+    func presentationOpened(_ id: UUID, holdsInput: Bool) {
+        presentations[id] = holdsInput
+    }
+
+    /// A sheet of these screens closed: a waiting thread may come up.
+    func presentationClosed(_ id: UUID) {
+        presentations[id] = nil
+        presentThreadSoon()
+    }
+
+    /// The app's scene went to the background (`SimCompanionApp`). A target whose sheet has not been shown leaves the
+    /// queue and its draft goes back to Notification Center (N4); the shown sheet's text, if any, is posted as its draft
+    /// notice (review round 4), removed again when the app comes back with that sheet still shown. A draft is never only
+    /// in memory while iOS may end the app.
+    func sceneEnteredBackground() {
+        let left = pendingThreads.leaveUnshown(keeping: threadTargetShown)
+        if threadTargetShown == nil { threadTargetPresented = false }
+        threadRowsAsked = threadRowsAsked.filter { id in pendingThreads.targets.contains { $0.id == id } }
+        for t in left { postThreadAgain(t, draft: t.draft) }
+        if let t = pendingThreads.head, t.id == threadTargetShown, !shownText.isEmpty { postThreadAgain(t, draft: shownText) }
+    }
+
+    /// The app's scene is active again: the shown sheet's draft notice goes (the sheet holds the text).
+    func sceneBecameActive() {
+        if let t = pendingThreads.head, t.id == threadTargetShown { notifier.removeReply(identifier: t.noticeID) }
+    }
+
+    /// [t]'s draft goes to Notification Center under the target's one identifier (`sms-reply-…`, no category, the
+    /// route's user info with its reply class): a reply notice's own title and subtitle, so its class stays what the
+    /// person saw; a received SMS's thread as "Not sent" (nothing was sent). Nothing is sent.
+    private func postThreadAgain(_ t: ThreadTarget, draft: String) {
+        guard !draft.isEmpty else { return }
+        let route = t.route.kind == .notSent ? t.route : t.route.reply(.notSent)
+        notifier.repostReply(identifier: t.noticeID, title: t.title, subtitle: t.subtitle, route: route,
+                             name: replyName(route), draft: draft)
+        onLog?("NOTIFY action=open outcome=posted_again")
+    }
+
+    /// Where [target]'s sheet opens (`ConversationTokens.threadOpen`): exactly the sender's address, never a
+    /// look-alike's (review round 3, N1).
+    func threadOpen(for target: ThreadTarget) -> ThreadOpen {
+        guard let t = tokens(create: false) else { return target.route.replyClass == .unconfirmed ? .unconfirmed : .unmatched }
+        return t.threadOpen(for: target.route, row: store.messages[target.route.messageID],
+                            held: store.messages.values.map(\.address), conversations: store.conversations)
+    }
+
+    /// A tapped notice whose text is not held (iOS ended the app since): its row is asked once.
+    private func askThreadTargetRows() {
+        guard commands.connected else { return }
+        for t in pendingThreads.targets where !threadRowsAsked.contains(t.id) && store.messages[t.route.messageID] == nil {
+            let id = t.route.messageID
+            if commands.requestFetch(.sms, ranges: [id...id], pageSize: 1) != nil { threadRowsAsked.insert(t.id) }
         }
     }
 
@@ -468,6 +1188,7 @@ final class PhoneCenter {
         commands.requestStatus()
         pacer.reset()
         syncIfDue(force: true)
+        contactsProvider.refresh()
     }
 
     private func syncIfDue(force: Bool = false) {
@@ -475,7 +1196,7 @@ final class PhoneCenter {
         // (MESSAGES.md §5.3; the store holds a cursor sync's recovery while this fetch is under way). A fetch that can
         // ask nothing more in this session ends here and returns what it found.
         let ended = store.fetchGapIfDue(client: commands)
-        for n in ended { notifier.post(n, title: title(for: n)) }
+        for n in ended { notify(n) }
         if !ended.isEmpty { onLog?("PHONE sms sync notices=\(ended.count)") }
         store.fetchOlderIfDue(client: commands) // "Load older": a range that came back empty, a wider one below it
         let features = Set(commands.deviceStatus?.features ?? [])

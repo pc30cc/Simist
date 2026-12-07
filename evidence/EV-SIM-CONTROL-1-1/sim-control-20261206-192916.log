@@ -1,0 +1,8 @@
+19:32:25.321 SIM-CONTROL-1 begins (capture 20261206-192916, consenting line sha256 <withheld>, cases C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1)
+19:32:25.519 gateway screen: isKeyguardShowing=false
+19:32:25.683 gateway holds the dialer role: yes
+19:32:25.730 C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1 start
+19:32:25.773 C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1 unknown case: ignored
+19:32:25.815 C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1 end
+19:32:25.997 gateway screen: isKeyguardShowing=false
+19:32:26.041 SIM-CONTROL-1 ends
