@@ -16,7 +16,7 @@ class ShellAvailabilityTest {
     @Test fun nothingUnbuiltIsOffered() {
         assertEquals(Availability.NOT_YET, ShellAvailability.ussd)
         assertEquals(Availability.NOT_YET, ShellAvailability.defaultPhoneAppRequest)
-        assertEquals("built and host-tested, never run with a SIM", Availability.IN_TESTING, ShellAvailability.messagesAndCalls)
+        assertEquals("G2-CONTROL is not decided", Availability.IN_TESTING, ShellAvailability.messagesAndCalls)
         assertEquals(Availability.AVAILABLE, ShellAvailability.pairingAndLink)
     }
 

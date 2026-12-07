@@ -89,8 +89,9 @@ Rules:
 ## 5. Calls, messages and copied data
 - Every call screen and keypad note says that the call goes out on the Android phone's SIM and that, for now, you talk
   on the Android phone. Call audio on this iPhone is "Not yet".
-- Calls, texts, call history and contacts are "In testing": no SMS and no call has run through the apps on a phone with
-  a SIM (G2-CONTROL is blocked; `docs/GATES.md`).
+- Calls, texts, call history and contacts are "In testing": G2-CONTROL is not decided (`docs/GATES.md`). SIM-CONTROL-1
+  (2026-12-06) ran SMS and call commands from the development screens on one gateway phone with one SIM, in one
+  configuration only, and an outgoing call has not passed; the product screens have not run on a phone.
 - Copying is described as it is today: it starts by itself once linked, the copies stay only in this app's memory, and
   closing the app removes them. No switch is shown until the per-item choice exists (U14).
 - That memory wording covers this app's copies, never the whole iPhone: message notifications carry the text

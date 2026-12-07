@@ -23,7 +23,7 @@ public enum FeatureContext: Equatable, Sendable {
 }
 
 public enum FeatureAvailability: String, Sendable, CaseIterable {
-    /// Served and linked: real data. Nothing here has run on a phone with a SIM yet, so the pill says "In testing".
+    /// Served and linked: real data. G2-CONTROL is not decided and these screens have not run on a phone, so the pill says "In testing".
     case inTesting
     /// The sample phone shows made-up data for it.
     case sample

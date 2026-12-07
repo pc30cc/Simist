@@ -129,8 +129,9 @@ public struct ListContext {
 
     public func availability(_ feature: ShellFeature) -> FeatureAvailability { feature.availability(features) }
 
-    /// Those of [features] that show live data and actions now, which are "In testing" (no SMS or call has run through
-    /// the apps on a phone with a SIM): their pills go above the list. "In testing" is never dropped to make a screen look
+    /// Those of [features] that show live data and actions now, which are "In testing" (G2-CONTROL is not decided: SMS
+    /// and call commands ran from the development screens in one configuration only, and these screens have not run on
+    /// a phone): their pills go above the list. "In testing" is never dropped to make a screen look
     /// finished (COPY-RULES.md section 3; U9 review R4). Empty for the sample phone (its banner says what it is) and for
     /// a feature that is not available now (its reason is the list's note or empty state).
     public func inTesting(_ features: [ShellFeature]) -> [ShellFeature] {

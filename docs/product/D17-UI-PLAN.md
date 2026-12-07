@@ -252,9 +252,10 @@ explicit tap and its accessibility label has no digits. The link status is a pol
 paged sheet when VoiceOver runs.
 
 ## 6. Feature availability (what each feature shows)
-Catalogue features are `SCv1_CatalogueFeature` / `CatalogueFeature` in `envelope.proto`. Today's gateway phone has no
-SIM (`docs/STATE.md`), so the iPhone sees `sims=0`. Which features it serves depends on the permissions and the default
-phone app role granted on that phone (`CommandRouter.features()`); no device run has recorded that list yet. With
+Catalogue features are `SCv1_CatalogueFeature` / `CatalogueFeature` in `envelope.proto`. Today's gateway phone has one
+SIM of carrier 1 in its only slot (`docs/GATES.md`, devices 2026-12-06), so a linked iPhone sees one SIM card. Which
+features it serves depends on the permissions and the default phone app role granted on that phone
+(`CommandRouter.features()`); no run of these screens has recorded that list yet (they have not run on a phone). With
 nothing served (`features=[]`), every live tab shows "Not shared by your Android phone"; the sample phone shows the full
 look.
 
@@ -296,8 +297,12 @@ Pinned by `ReleaseFacts` tests (U2), which check both link rows word for word. C
 | USSD codes | Not yet |
 
 G1 passed for pairing and the link with the apps open. Its residual limitations leave background, lock screen and
-reboot behaviour to G2-LIFECYCLE, which is BLOCKED (`docs/GATES.md`, `docs/STATE.md`), and the B9/B13 re-runs that D21
-(3) puts first are still pending. So the link outside the open app is "In testing", not "Works".
+reboot behaviour to G2-LIFECYCLE, which is BLOCKED (`docs/GATES.md`, `docs/STATE.md`). The B9 and B13 runs that D21 (3)
+puts first ran on 2026-12-06 in two runs, both PARTIAL (`evidence/EV-B04-BG-3.json`, `evidence/EV-B04-BG-4.json`),
+with no per-run B9 verdict; a combined re-run comes next. So the link outside the open app is "In testing", not "Works".
+Messages, call history, contacts and calls are "In testing" because G2-CONTROL is not decided: SIM-CONTROL-1
+(2026-12-06) ran SMS and call commands from the development screens in one configuration only, without a clean
+outgoing call, and these screens have not run on a phone.
 
 ## 8. Screen inventory: iPhone (debug builds)
 | Screen | Contents (short) | Data source | State |
@@ -451,7 +456,7 @@ Mutation smoke: about 25 new entries in total across U1–U7 (`contract_suite`, 
   Arabic letter variants, Turkish casing). Never recorded complete before native review (spec §22).
 - **CallKit.** The system call screen shows mute and speaker controls while audio stays on the Android phone; copy
   cannot fix system UI. Owner question.
-- **Empty live tabs.** With no SIM (`sims=0`) and possibly nothing served (`features=[]` until permissions are granted on
+- **Empty live tabs.** With nothing served (`features=[]` until permissions are granted on
   the gateway), every live tab says "not shared"; the kb-fa note (U13) and the sample phone explain it.
 
 ## 14. Owner questions for this UI

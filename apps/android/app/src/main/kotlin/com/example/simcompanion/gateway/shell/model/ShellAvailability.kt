@@ -21,7 +21,11 @@ object ShellAvailability {
      */
     val callAudio: Availability = Availability.NOT_YET
 
-    /** Messages, call history, contacts and calls through the link: built and host-tested, never run with a SIM (G2-CONTROL). */
+    /**
+     * Messages, call history, contacts and calls through the link: G2-CONTROL is not decided (docs/GATES.md). SIM-CONTROL-1 ran
+     * SMS and call commands from the iPhone's development screens in one configuration only; these screens have not run on a
+     * phone.
+     */
     val messagesAndCalls: Availability = Availability.IN_TESTING
 
     /** Pairing and the link while the app is open on both phones (G1 passed; the background is G2-LIFECYCLE). */
