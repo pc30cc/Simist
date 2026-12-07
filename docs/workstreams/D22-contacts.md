@@ -1,10 +1,12 @@
 # D22 contacts — switch 3: the Android phone's contacts in the iPhone's Contacts app (ADR-0010 B1)
 
 - **Branch:** `claude/d22-contacts`, from `main` 8abc2c1 (ADR-0010 accepted by the owner, the recommended answer to
-  each question); `main` 0a71c76 merged in (2653b60) for the review round (section 7). **Design:** `docs/adr/ADR-0010-iphone-system-apps.md` section B and "Implementation outline" B.
+  each question); `main` 0a71c76 merged in (2653b60) for the review round, and `main` a061d91 (`claude/d22-calls`) in 1b8c4cb
+  (section 7). **Design:** `docs/adr/ADR-0010-iphone-system-apps.md` section B and "Implementation outline" B.
   **Rules:** `docs/workstreams/README.md`, CLAUDE.md. The calls part of D22 is another session's
-  (`claude/d22-calls`); `CallKitPlanner`, `CallController`, `Audio/**`, `SimCompanionMedia`, `Shell/**`, the link,
-  pairing, secure session and transports are untouched here.
+  (`claude/d22-calls`, now in `main`); `CallKitPlanner`, `CallController`, `Audio/**`, `SimCompanionMedia`,
+  `Shell/**`, the link, pairing, secure session and transports are untouched by this branch's own changes (the merges
+  bring `main`'s versions unchanged).
 - **Status words:**
   - Protocol (`Contact.stable_id`, the revision's meaning, the companion behaviour in MESSAGES.md 5.3): **IMPLEMENTED,
     AUTOMATED_TEST_VERIFIED** (catalogue vectors in Python, Kotlin and Swift; differential test).
@@ -108,6 +110,10 @@ the review round are in section 7.
   every provided contact, turning the provider off in Settings. And the gateway half on the Android phone: observer,
   debounce and the refused read with the permission revoked.
 - **The file's protection class and backup flag**: Apple-only code paths, untested on Linux (RC16, RC17).
+- **The switch glue after the review (M2, m6)**: `ContactsProviderPolicy` is host-tested, the glue around it is only
+  compiled. Still to see on a phone: a launch before the first unlock (nothing decided until protected data becomes
+  available, then the stored choice followed); the order of the enable prompt and `didBecomeActive`; the 15 s request
+  timer over a real link; a `disable()` that fails, stays pending and is called again at the next activation.
 
 ## 5. Owner actions
 
@@ -124,3 +130,83 @@ the review round are in section 7.
 - No `reconcile_request` for contacts for now; RC17 (a real "all contacts deleted" is not mirrored) stays recorded.
 - The call-log debounce is not in this branch: a follow-up.
 - The CI step for the contacts build stays.
+
+## 7. Review of 2bd64d9 and the fixes (round 2)
+
+An independent review of 2bd64d9 found no blocker, 2 MAJOR, 8 MINOR and 4 NIT findings. Each is fixed on this branch,
+in focused commits; nothing went to `main` and nothing ran on a phone. During the round `claude/d22-calls` was merged
+into `main` (ba10686, a061d91); the coordinator asked that switch 3 be stored in the same `IntegrationSettings` /
+`KeyValueStore` as switches 1 and 2, with their patterns (off by default, a non-Bool reads as off, read again once
+protected data is available). That is done in the merge commit 1b8c4cb; both sides' behaviour is kept in
+`PhoneCenter.swift` and in PRIVACY_DATA_MAP (C3 is main's row with a pointer to switch 3's Bools in C23; C14 is
+main's row, which this branch never changed; the inventory lines of both sides kept).
+
+### 7.1 Commits (first parent, oldest first)
+
+| Commit | What |
+|---|---|
+| 2653b60 | Merge `origin/main` 0a71c76 (m8) |
+| 61708b6 | gateway: contact ids and revisions keyed to the salt and the pairing epoch (m4, n2); observers kept only once registered, tried again (n1, also the call-log observer); fixed id and revision outputs (n3) |
+| c08880f | gateway: one stable id per read, lowest row id keeps it (M1); one read per fetch series while the version is the same (m7) |
+| a45c129 | gateway: the contacts version recorded only once its `dataset_changed` was handed to the link (m1); 3 s and 30 s pinned exactly (n3) |
+| 644de50 | protocol: MESSAGES.md §9 pre-release exception and the NEGOTIATION.md §2 pointer (m3); §5.3/§8 formulas and wording (m4); accept vector `distinct-stable-ids` (M1) |
+| 920037c | iPhone: a failed write keeps the earlier list file (m5); the toggle shows only where switch 3 is available (m2) |
+| 4e8fe68 | iPhone: switch 3 follows the stored choice and a disable-pending flag, decided by the host-tested `ContactsProviderPolicy`, provider calls serialized, a failed `disable()` logged and retried (M2); the first fetch waits for this session's `device_status`, 15 s per request (m6); a gap in `event_seq` wants a re-read (m1) |
+| e93c9e0 | `scripts/mutation-smoke.sh`: KC15–KC22, SC16–SC23 added; KC1–KC4, KC8, SC9 follow the new code (n3) |
+| 5095271 | docs: PRIVACY_DATA_MAP (G14, G26, C23; n4, m4) and this record |
+| 1b8c4cb | Merge `origin/main` a061d91 (`claude/d22-calls`): switch 3 moved into the shared `IntegrationSettings` (keys `sc_d22_contacts_provider_v1`, `sc_d22_contacts_provider_disable_pending_v1`); `ContactsProviderSettings.swift` renamed `ContactsProviderPolicy.swift` (the policy only); PhoneCenter keeps main's notification observers and `followSwitches()` next to the contacts hooks; C3 points to C23 (m8, M2) |
+| (this commit) | docs: this section |
+
+### 7.2 Findings and fixes
+
+| Finding | Fix | Commit | Test | Mutation |
+|---|---|---|---|---|
+| **M1** a lookup key shared by two aggregates gives two contacts one `stable_id`; every validator rejects that page and the sync stalls | The router keeps the id for the lowest row id and sends later repeats with an empty `stable_id` (the iPhone falls back to the row id); compared in lower case | c08880f, 644de50 | `CommandRouterTest.aStableIdTwoAggregatesShareIsSentForTheLowestRowIdOnly`; accept vector `acc-contacts_page-distinct-stable-ids` (new); reject vector `inv-contacts_page-stable-id-duplicate` (first round) | KC18, KC19 |
+| **M2** switch 3 followed `isEnabled` instead of the person's choice; disable not serialized; a failed disable lost | `IntegrationSettings.contactsProvider` (`sc_d22_contacts_provider_v1`, off by default, a non-Bool reads as off) and `contactsProviderDisablePending`; `ContactsProviderPolicy.reconcile` decides at launch, on becoming active and when protected data becomes available, and decides nothing before the first unlock or while a provider call runs; `isEnabled == false` only means the person turned the provider off in Settings; calls run one at a time in one task chain; a failed `disable()` is logged, stays pending and is called again | 4e8fe68, 1b8c4cb | `ContactsProviderPolicyTests` (6: off by default and non-Bool; an unfinished off not turned back on; a failed disable stays pending; a failing manager does not turn the choice off; disabled in Settings; nothing decided before the first unlock or during a call) | SC19–SC22 |
+| **m1** version recorded before the send; no re-read on a lost event | Gateway: `sendDatasetChanged` returns whether the event went to the link; the version is recorded only then. iPhone: `event_seq` followed per session for `sms_event` and `dataset_changed`; a gap wants a re-read. Events have no acknowledgement: "sent" means handed to the link; a loss after that is what the iPhone's gap check covers | a45c129, 4e8fe68 | `aContactsChangeThatCouldNotBeSentIsSentAgainAtTheNextCheck`; `aGapInTheEventSequenceAsksForARead` | KC22 (KC8 updated), SC18 |
+| **m2** the toggle showed where switch 3 cannot work | `PhoneView` shows it only when `contactsProvider.available`; the "unavailable" footer and `calls.contacts.provider.unavailable` (en, fa) removed | 920037c | app glue: compiled in CI only | — |
+| **m3** the minor-1 addition had no written rule | MESSAGES.md §9 "Pre-release exception" (additive optional fields a peer can ignore stay in minor 1 until the first public release; cases `synthetic_event` 8ea5db7 and `Contact.stable_id`); NEGOTIATION.md §2 points to it | 644de50 | docs | — |
+| **m4** revision unsalted; docs overclaimed unlinkability | Revision salted and keyed to the epoch (`"sc-contact-rev-v1"`); docs now say: `Contact.id` (the aggregate row id) is the same across pairings; the gain is that `LOOKUP_KEY` never leaves the gateway (MESSAGES.md §5.3/§8, PRIVACY_DATA_MAP G14/G26, section 1) | 61708b6, 644de50, 5095271 | `ProviderReadersTest` (salted revision; fixed outputs) | KC3 updated, KC15–KC17 |
+| **m5** a failed atomic write deleted the good file | `ProvidedContactsFile.commit(write:exclude:remove:)`: a failed write keeps the earlier file; only a file written but not excluded from backups is removed | 920037c | `aFailedWriteKeepsTheEarlierFileAndOnlyAnUnexcludedOneGoes` | SC23 |
+| **m6** a request without an answer stalled the re-read; a fetch could go before authorization | `requestTimeoutMs = 15_000` per request (`sent` / `tick` / `deadlineMs`), then the read ends as interrupted and is wanted again; `start` needs this session's `device_status` (`CommandClient.sessionNumber`) | 4e8fe68 | `theFirstFetchWaitsForThisSessionsAuthorization`; `aRequestWithoutAnAnswerTimesOutAndIsWantedAgain` | SC16, SC17 |
+| **m7** each page of a fetch series read the whole book | One read kept per (epoch, version) for at most 60 s; dropped after the last page, at the session's end, on another epoch and when the version is unreadable | c08880f | `aFetchSeriesReadsTheAddressBookOncePerVersion` | KC20, KC21 |
+| **m8** branch behind `main` | Merges 2653b60 (0a71c76) and 1b8c4cb (a061d91) | 2653b60, 1b8c4cb | all suites below | — |
+| **n1** an observer registration refused without READ_CONTACTS was kept as registered | Kept only on success; `CommandHost.observeLater()` tries again from subscribe, each device-status change and each contacts read; the call-log reader the same | 61708b6 | `ProviderReadersTest.aRefusedRegistrationIsNotKeptAndIsTriedAgain` | — |
+| **n2** a read racing Unpair could write the salt again and link two pairings | The pairing epoch is mixed into the id (`"sc-contact-id-v2"`) and the revision | 61708b6 | `ProviderReadersTest` epoch test; fixed outputs | KC17 |
+| **n3** pins and mutation entries | `contactsDebounceBoundariesArePinned` (3 s and 30 s exactly); `idAndRevisionFormulasHaveFixedOutputs` (a fixed id and revision vector); mutation entries for M1, M2, m1, m5, m6 (and m7, n2) | a45c129, 61708b6, e93c9e0 | as named | KC15–KC22, SC16–SC23 |
+| **n4** C23 drifted from the code | C23 rewritten: storage (UserDefaults Bools in `IntegrationSettings`, with C3), failed-write rule, retried disable, BUILD_VERIFIED status, file references | 5095271, 1b8c4cb | docs | — |
+
+Answers from the coordinator this round: `stable_id` stays in minor 1 with the exception written down; the CI step
+stays; no `reconcile_request` (RC17 stays recorded); the call-log debounce is a follow-up.
+
+### 7.3 Commands and results
+
+Linux container, 2026-12-06; Swift `/root/swift-6.4.3/usr/bin/swift`. Rows 1–9 at 1b8c4cb (the merged head),
+`git status` clean; rows 1–9 were also run at e93c9e0 before the merge with the same exits (Swift 515 tests, app 412,
+protocol 766, core 86, 236 catalogue cases, differential 4101 checks, 0 failures).
+
+| # | Command | Result at 1b8c4cb | Status |
+|---|---|---|---|
+| 1 | `cd apps/ios && swift build` | exit 0 | pass |
+| 2 | `cd apps/ios && swift test` | exit 0; `Test run with 269 tests in 25 suites passed`, `251 tests in 24 suites` (SimCompanionPhone, with `ContactsProviderPolicyTests` and the new re-read and file tests), `23 tests in 5 suites`, `11 tests in 1 suite`, `27 tests in 1 suite`: 581 tests, 0 failures | AUTOMATED_TEST_VERIFIED |
+| 3 | `cd apps/android && ANDROID_HOME=/root/android-sdk ./gradlew :app:testDevelopmentDebugUnitTest --rerun` | `BUILD SUCCESSFUL in 2m 1s`; JUnit XML: 412 tests, 0 failures, 0 errors (CommandRouterTest 75, ContactsReaderTest 7, UnpairCleanupTest 3, CallLogReaderTest 4) | AUTOMATED_TEST_VERIFIED |
+| 4 | `cd apps/android && ./gradlew :protocol:test --rerun` and `:core:test --rerun` (ANDROID_HOME unset) | both `BUILD SUCCESSFUL`; JUnit XML: protocol 766 tests, core 86 tests, 0 failures, 0 errors | AUTOMATED_TEST_VERIFIED |
+| 5 | `scripts/generate-vectors.sh --check`; `scripts/generate-swift-proto.sh --check` | exit 0 both; `catalogue-v1.json is up to date (236 cases)`, `catalogue SF1 mappers are up to date (24 bodies, 29 messages)`, framing 39, envelope 114, negotiation 25, pairing up to date; `OK: Swift generated code is up to date` | pass |
+| 6 | `scripts/test-protocol.sh` | exit 0 (222 s); vectors (236 catalogue cases) and Swift code up to date, Kotlin `:protocol`/`:core`, Swift 581 tests passed, differential as row 7 | pass |
+| 7 | `scripts/differential-test.sh` | exit 0; `differential: 4101 checks, 0 failures; byte-identical encodings across producers (informational): 339/339`; self-tests `verdict`, `semantic`, `missing`: detected | pass |
+| 8 | `scripts/build-ios.sh simulator debug`, and with `SC_CONTACT_PROVIDER=1` | exit 3 both, `BLOCKED: iOS builds require macOS with Xcode (host is Linux)` | BLOCKED here (row 11) |
+| 9 | `swiftc -typecheck -swift-version 6 -I .build/debug -I <stubs>` of `App/SimCompanion/Calls/ContactsProviderSwitch.swift` with scratch stubs (a few UIKit and ContactProvider names, `containerURL`), without and with `-DSC_CONTACT_PROVIDER` | exit 0 both; shows only that the file type-checks against the stubs in Swift 6 mode, not against Apple's SDK | superseded by 11 |
+| 10 | Mutation entries from a clean clone (`git clone` of the branch into the scratchpad). `scripts/mutation-smoke.sh` has no subset option and was **not run**; a scratch script reads the same array, applies each entry with the same "exactly once" check, runs the suite, restores and compares the file (suites narrowed as in section 3 row 10) | e93c9e0: baselines pass; KC1–KC22 **22/22** caught and reverted, SC1–SC23 **23/23** caught and reverted. 1b8c4cb (after the merge, which moved switch 3 into `IntegrationSettings`): KC1–KC22 22/22; SC1–SC23 **23/23**, and the switches-1-and-2 entries on the same file, SD1–SD5, SR4, SR5, **7/7**, caught and reverted (baseline pass). Array: 638 entries, five fields each, no duplicate id, every target text exactly once at 1b8c4cb | emulated, not the script |
+| 11 | **CI** run 47715439886 (head e93c9e0) and run 47717397508 (head 1b8c4cb) | Run 47715439886: attempt 1 host job failed resolving dependencies (Maven Central HTTP 429, before any test); `gh run rerun --failed`, attempt 2 all jobs success. Run 47717397508: all three jobs success. macOS job 146296792727 (Xcode 26.6, build 17F113): `Test run with 581 tests in 56 suites passed`; `spec: project.yml` `** BUILD SUCCEEDED **` (`ContactsProviderSwitch.swift`, `ContactsProviderPolicy.swift` compiled); `spec: project-contacts.yml` `** BUILD SUCCEEDED **`, `ContactsProviderExtension.swift` compiled, `OK: SimCompanionContacts.appex embedded (com.apple.contact.provider.extension)`; warnings only in vendored `COpus` C files and the `appintentsmetadataprocessor` notice. Host job 146296791868: catalogue up to date (236 cases), `581 tests in 56 suites passed`, `differential: 4101 checks, 0 failures`, 339/339. Android job 146296792170: `BUILD SUCCESSFUL` (unit tests; debug build and lint) | BUILD_VERIFIED (CI simulator, unsigned) |
+| 12 | en/fa `Localizable.strings` key parity at 1b8c4cb | `en=190 fa=190`, no key in one only | pass |
+| 13 | `git push -u origin claude/d22-contacts` | `2bd64d9..e93c9e0`, then `e93c9e0..1b8c4cb`, then this commit | done |
+
+The commit after 1b8c4cb changes only this file; CI ignores docs-only pushes, so the CI evidence is run 47717397508
+at 1b8c4cb.
+
+### 7.4 Still open after the round
+
+- Device behaviour of the switch glue (section 4): the first-unlock path, the order of the enable prompt and
+  `didBecomeActive`, the 15 s timer on a real link, a `disable()` that fails and is retried.
+- **Follow-up** (coordinator): the call-log observer's debounce.
+- RC17 stays (no `reconcile_request`).
