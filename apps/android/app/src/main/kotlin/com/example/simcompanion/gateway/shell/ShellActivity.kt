@@ -60,9 +60,9 @@ import kotlinx.coroutines.flow.StateFlow
  * command router or a pairing's start-up clean-up (CommandHost.forgetPairing) would: the graph then keeps its own files
  * (no_backup/telephony: the operation journal and its fingerprint key), its two call notification channels and, once
  * READ_PHONE_STATE is granted, its SIM listeners, for the life of the process. The only thing the shell itself stores is
- * which permissions it has asked for (so that a permanent denial offers app settings), written only when it asks.
- * ShellActivityExtrasTest pins both: a launch adds nothing outside the graph's files and channels, and nothing at all
- * once the graph exists.
+ * which permissions Android's answers to its own requests refused (PermissionChecklist.Refusals, so that a permanent
+ * denial offers app settings), written only when such an answer comes back. ShellActivityExtrasTest pins both: a launch
+ * adds nothing outside the graph's files and channels, and nothing at all once the graph exists.
  */
 class ShellActivity : ComponentActivity() {
     private var env by mutableStateOf(Env())
@@ -78,7 +78,10 @@ class ShellActivity : ComponentActivity() {
         val language: String? = null,
     )
 
-    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    /** The permissions Android offered a rationale for just before the pending request (PermissionChecklist.afterAnswer). */
+    private var rationaleBeforeRequest: Set<String> = emptySet()
+    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        recordAnswers(answers)
         refresh()
     }
     private val enableBluetooth = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -154,8 +157,7 @@ class ShellActivity : ComponentActivity() {
     private fun actions(controller: LinkTestController) = ShellActions(
         requestPermissions = { permissions ->
             if (permissions.isNotEmpty()) {
-                val asked = prefs.getStringSet(KEY_ASKED, emptySet()).orEmpty() + permissions
-                prefs.edit { putStringSet(KEY_ASKED, asked) }
+                rationaleBeforeRequest = permissions.filter { shouldShowRequestPermissionRationale(it) }.toSet()
                 requestPermissions.launch(permissions.toTypedArray())
             }
         },
@@ -189,18 +191,39 @@ class ShellActivity : ComponentActivity() {
         runCatching { startActivity(intent) }
     }
 
+    /** Keeps what one request's answer refused (review A3: asking alone marks nothing; Back is no denial). */
+    private fun recordAnswers(answers: Map<String, Boolean>) {
+        if (answers.isEmpty()) return
+        val before = refusals()
+        val after = PermissionChecklist.afterAnswer(before, answers, rationaleBeforeRequest) {
+            shouldShowRequestPermissionRationale(it)
+        }
+        rationaleBeforeRequest = emptySet()
+        if (after != before) {
+            prefs.edit {
+                putStringSet(KEY_REFUSED_ONCE, after.once)
+                putStringSet(KEY_REFUSED_FOR_GOOD, after.forGood)
+            }
+        }
+    }
+
+    private fun refusals() = PermissionChecklist.Refusals(
+        once = prefs.getStringSet(KEY_REFUSED_ONCE, emptySet()).orEmpty().toSet(),
+        forGood = prefs.getStringSet(KEY_REFUSED_FOR_GOOD, emptySet()).orEmpty().toSet(),
+    )
+
     /** Reads again what the shell shows from Android (not the link or the pairing, which it collects as they change). */
     private fun refresh() {
         val all = (PermissionChecklist.Item.entries.flatMap { it.permissions } + TelephonyPermission.entries.map { it.androidName })
             .toSet()
         val granted = all.filter { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }.toSet()
         val rationale = all.filter { shouldShowRequestPermissionRationale(it) }.toSet()
-        val asked = prefs.getStringSet(KEY_ASKED, emptySet()).orEmpty().toSet()
+        val forGood = refusals().forGood
         val graph = runCatching { telephonyGraph() }.getOrNull()
         env = Env(
             bluetoothOn = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }
                 .getOrDefault(false),
-            permissions = PermissionChecklist.Facts(granted::contains, asked::contains, rationale::contains),
+            permissions = PermissionChecklist.Facts(granted::contains, forGood::contains, rationale::contains),
             holdsDialer = runCatching { graph?.access?.holds(TelephonyRole.DIALER) == true }.getOrDefault(false),
             ussdConsent = graph?.ussdConsent == true,
             device = runCatching { graph?.deviceStatus?.snapshot() }.getOrNull(),
@@ -215,10 +238,13 @@ class ShellActivity : ComponentActivity() {
     }
 
     private companion object {
-        /** SharedPreferences of the shell: only [KEY_ASKED]. */
+        /** SharedPreferences of the shell: only [KEY_REFUSED_ONCE] and [KEY_REFUSED_FOR_GOOD]. */
         const val PREFS = "shell"
 
-        /** The runtime permissions the shell has asked for (names only), so that a permanent denial is told apart. */
-        const val KEY_ASKED = "asked_permissions"
+        /** Permission names an answer refused once with no rationale ([PermissionChecklist.Refusals.once]). */
+        const val KEY_REFUSED_ONCE = "refused_once"
+
+        /** Permission names refused for good, so that a permanent denial is told apart (Refusals.forGood). */
+        const val KEY_REFUSED_FOR_GOOD = "refused_for_good"
     }
 }

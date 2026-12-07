@@ -19,9 +19,9 @@ import java.io.File
 class PermissionChecklistTest {
     private fun facts(
         granted: Set<String> = emptySet(),
-        asked: Set<String> = emptySet(),
+        refused: Set<String> = emptySet(),
         rationale: Set<String> = emptySet(),
-    ) = PermissionChecklist.Facts({ it in granted }, { it in asked }, { it in rationale })
+    ) = PermissionChecklist.Facts({ it in granted }, { it in refused }, { it in rationale })
 
     private val bluetooth = setOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
 
@@ -53,13 +53,43 @@ class PermissionChecklistTest {
         assertEquals("half granted still asks", RowState.ASK, PermissionChecklist.state(Item.MESSAGES,
             facts(granted = setOf(Manifest.permission.READ_SMS))))
         assertEquals("denied once, rationale offered: ask again", RowState.ASK, PermissionChecklist.state(Item.CONTACTS,
-            facts(asked = setOf(Manifest.permission.READ_CONTACTS), rationale = setOf(Manifest.permission.READ_CONTACTS))))
+            facts(refused = setOf(Manifest.permission.READ_CONTACTS), rationale = setOf(Manifest.permission.READ_CONTACTS))))
         assertEquals("denied for good", RowState.OPEN_SETTINGS, PermissionChecklist.state(Item.CONTACTS,
-            facts(asked = setOf(Manifest.permission.READ_CONTACTS))))
+            facts(refused = setOf(Manifest.permission.READ_CONTACTS))))
+    }
+
+    /** Review A3: asking marks nothing; only an answer that refused a permission twice, or after a rationale, does. */
+    @Test fun onlyARepeatedRefusalIsForGood() {
+        val contacts = Manifest.permission.READ_CONTACTS
+        val sms = Manifest.permission.READ_SMS
+        val none = PermissionChecklist.Refusals()
+        val noRationale: (String) -> Boolean = { false }
+
+        // Back closes the question: denied, no rationale before or after. Not for good; the row still asks.
+        val back = PermissionChecklist.afterAnswer(none, mapOf(contacts to false), emptySet(), noRationale)
+        assertEquals(PermissionChecklist.Refusals(once = setOf(contacts)), back)
+        assertEquals(RowState.ASK, PermissionChecklist.state(Item.CONTACTS, facts(refused = back.forGood)))
+
+        // A first "Don't allow": Android offers a rationale afterwards, so it may ask again.
+        val once = PermissionChecklist.afterAnswer(none, mapOf(contacts to false), emptySet()) { it == contacts }
+        assertEquals(none, once)
+
+        // A second "Don't allow" after that rationale: refused for good, only app settings now.
+        val second = PermissionChecklist.afterAnswer(once, mapOf(contacts to false), setOf(contacts), noRationale)
+        assertEquals(PermissionChecklist.Refusals(forGood = setOf(contacts)), second)
+        assertEquals(RowState.OPEN_SETTINGS, PermissionChecklist.state(Item.CONTACTS, facts(refused = second.forGood)))
+
+        // Denied with no rationale twice in a row (refused for good before the shell ever asked): for good too.
+        val again = PermissionChecklist.afterAnswer(back, mapOf(contacts to false, sms to false), emptySet(), noRationale)
+        assertEquals(PermissionChecklist.Refusals(once = setOf(sms), forGood = setOf(contacts)), again)
+
+        // Granting it later in app settings and answering yes clears both.
+        val granted = PermissionChecklist.afterAnswer(again, mapOf(contacts to true, sms to true), emptySet(), noRationale)
+        assertEquals(none, granted)
     }
 
     @Test fun aPermanentDenialIsNeverRequestedAgain() {
-        val f = facts(asked = setOf(Manifest.permission.READ_CONTACTS), granted = setOf(Manifest.permission.SEND_SMS))
+        val f = facts(refused = setOf(Manifest.permission.READ_CONTACTS), granted = setOf(Manifest.permission.SEND_SMS))
         val req = PermissionChecklist.request(Step.ACCESS, f)
         assertFalse(Manifest.permission.READ_CONTACTS in req)
         assertFalse("granted ones are not asked", Manifest.permission.SEND_SMS in req)

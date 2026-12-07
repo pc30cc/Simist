@@ -8,7 +8,7 @@ import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
 
 /**
  * The permissions the gateway shell asks for, grouped as its setup steps show them (D17 preview, D21;
- * docs/product/D17-UI-PLAN.md section 9). Pure: the activity passes in what Android reports (granted, asked before,
+ * docs/product/D17-UI-PLAN.md section 9). Pure: the activity passes in what Android reports (granted, refused for good,
  * rationale offered) and gets back what each row shows; this file asks for nothing itself.
  *
  * Only Nearby devices (BLUETOOTH_ADVERTISE and BLUETOOTH_CONNECT, as `LinkTestController.REQUIRED_PERMISSIONS`) is
@@ -16,8 +16,9 @@ import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
  * notification then is not visible), as on the development screen. Every phone and messages item is optional: it
  * decides only what the iPhone can use (ServedFeatures).
  *
- * After a permanent denial (asked before, still denied, and Android no longer offers a rationale) a row shows "Open app
- * settings" and is never requested again.
+ * After a permanent denial (a request of the shell came back refused for good, see [afterAnswer], and Android still
+ * offers no rationale) a row shows "Open app settings" and is never requested again. Having asked is not enough: closing
+ * Android's question with Back is no denial, and the row keeps its Allow (review A3).
  */
 object PermissionChecklist {
     enum class Step { NEARBY, ACCESS }
@@ -63,8 +64,8 @@ object PermissionChecklist {
     /** What Android reports about one permission, read by the activity. */
     data class Facts(
         val granted: (String) -> Boolean,
-        /** The shell asked for it before (kept by the activity; Android does not tell). */
-        val askedBefore: (String) -> Boolean,
+        /** An answer to one of the shell's requests refused it for good ([Refusals.forGood]; Android does not tell). */
+        val refusedForGood: (String) -> Boolean,
         /** `shouldShowRequestPermissionRationale`. */
         val rationale: (String) -> Boolean,
     )
@@ -78,7 +79,7 @@ object PermissionChecklist {
         val missing = permissions.filterNot(f.granted)
         return when {
             missing.isEmpty() -> RowState.GRANTED
-            missing.any { f.askedBefore(it) && !f.rationale(it) } -> RowState.OPEN_SETTINGS
+            missing.any { f.refusedForGood(it) && !f.rationale(it) } -> RowState.OPEN_SETTINGS
             else -> RowState.ASK
         }
     }
@@ -97,6 +98,44 @@ object PermissionChecklist {
     /** One Allow for one group of permissions (a row, or [SIM_CARDS]): its missing permissions, or none. */
     fun request(permissions: List<String>, f: Facts): List<String> =
         if (state(permissions, f) == RowState.ASK) permissions.filterNot(f.granted) else emptyList()
+
+    /**
+     * What the activity keeps about refusals, written only from the answer to one of its own requests: [once] came back
+     * denied with no rationale, which may also be Back closing Android's question; [forGood] are refused for good.
+     */
+    data class Refusals(val once: Set<String> = emptySet(), val forGood: Set<String> = emptySet())
+
+    /**
+     * The refusals after one request's [answers] (name to granted). A permission is refused for good only when it came
+     * back denied, Android offers no rationale after it ([rationaleNow]) and it had been denied before: Android offered a
+     * rationale just before this request ([rationaleBefore]: the user had said no once) or an earlier answer already came
+     * back denied with no rationale (it may have been refused for good before the shell asked). A first denied answer
+     * with no rationale is only [Refusals.once]: Back closing the question also answers so on Android 11 and later. A
+     * granted answer, or one Android may ask again, clears both.
+     */
+    fun afterAnswer(
+        before: Refusals,
+        answers: Map<String, Boolean>,
+        rationaleBefore: Set<String>,
+        rationaleNow: (String) -> Boolean,
+    ): Refusals {
+        val once = before.once.toMutableSet()
+        val forGood = before.forGood.toMutableSet()
+        for ((name, granted) in answers) {
+            when {
+                granted || rationaleNow(name) -> {
+                    once -= name
+                    forGood -= name
+                }
+                name in rationaleBefore || name in once || name in forGood -> {
+                    once -= name
+                    forGood += name
+                }
+                else -> once += name
+            }
+        }
+        return Refusals(once, forGood)
+    }
 
     /** Setup can go on from a step once its required rows are granted (the Access step has none). */
     fun requiredGranted(step: Step, granted: (String) -> Boolean): Boolean =

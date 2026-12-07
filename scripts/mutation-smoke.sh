@@ -1172,6 +1172,9 @@ MUTATIONS=(
   # ... or the controller steps drop the window's callback, so the real session stays paused for up to 16 s while the
   # iPhone scans the shell's QR (PairingLauncherPauseTest).
   "UA13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|Window { opened -> pairing.begin(opened) }|Window { _ -> pairing.begin() }|shell_suite"
+  # The shell marks a permission refused for good as soon as an answer comes back denied with no rationale, so Back
+  # closing Android's question hides Allow behind 'Android won't ask again' (review A3; PermissionChecklistTest).
+  "UA14|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/model/PermissionChecklist.kt|else -> once += name|else -> forGood += name|shell_suite"
   # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
   # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
   # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number

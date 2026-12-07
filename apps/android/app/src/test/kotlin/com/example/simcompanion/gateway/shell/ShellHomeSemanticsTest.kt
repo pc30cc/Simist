@@ -220,7 +220,7 @@ class ShellHomeSemanticsTest {
     private val noPhoneAccess = linked.copy(
         permissions = PermissionChecklist.Facts(
             granted = { it in LinkTestController.REQUIRED_PERMISSIONS },
-            askedBefore = { false },
+            refusedForGood = { false },
             rationale = { false },
         ),
         device = linked.device!!.copy(permissionsGranted = emptySet()),
@@ -252,7 +252,7 @@ class ShellHomeSemanticsTest {
         val denied = noPhoneAccess.copy(
             permissions = PermissionChecklist.Facts(
                 granted = { it in LinkTestController.REQUIRED_PERMISSIONS },
-                askedBefore = { it == Manifest.permission.READ_PHONE_STATE },
+                refusedForGood = { it == Manifest.permission.READ_PHONE_STATE },
                 rationale = { false },
             ),
         )
