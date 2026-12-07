@@ -81,6 +81,33 @@ private func inboxStore(_ messages: [(UInt64, String, String)]) -> ConversationS
         #expect(plain.spokenPreview(codeWord: word) == nil)
     }
 
+    /// Review SEC-R3-1: the preview is cut at 80 characters, but the code is found in the whole text, so a cut inside
+    /// the code left its first digits in the spoken label.
+    @Test func aCodeCutByThePreviewIsNotReadInPart() throws {
+        let body = "Example Service: to finish signing in to the app, use verification code 48291375 within ten minutes."
+        let s = inboxStore([(1, "SAMPLESVC", body)])
+        let rows = ThreadListPresenter().list(s, context: listContext(.live(linked: true, served: everything))).rows
+        let row = try #require(rows.first { $0.address == "SAMPLESVC" })
+        #expect(row.preview.hasSuffix("…") && !row.preview.contains("48291375"), "\(row.preview)")
+        #expect(row.preview.contains("482913"), "the cut falls inside the code: \(row.preview)")
+        let spoken = try #require(row.spokenPreview(codeWord: word))
+        #expect(spoken.rangeOfCharacter(from: anyDigit) == nil, "\(spoken)")
+        #expect(spoken.hasSuffix(word + "…"), "\(spoken)")
+
+        // Directly: a 3+3 code cut after its fifth digit, Persian digits, a number before the code, a whole code before
+        // the cut, and digits at the cut that begin no code.
+        #expect(SpokenText.redactingPreview("Use 123 45…", codes: ["123456"], codeWord: word) == "Use \(word)…")
+        #expect(SpokenText.redactingPreview("کد ۴۸۲۹۱…", codes: ["482913"], codeWord: word) == "کد \(word)…")
+        #expect(SpokenText.redactingPreview("Ref 99 4829…", codes: ["482913"], codeWord: word) == "Ref 99 \(word)…")
+        #expect(SpokenText.redactingPreview("Code 482913, ref 4…", codes: ["482913"], codeWord: word)
+                == "Code \(word), ref \(word)…")
+        #expect(SpokenText.redactingPreview("Code 482913 then call 555 01…", codes: ["482913"], codeWord: word)
+                == "Code \(word) then call 555 01…")
+        #expect(SpokenText.redactingPreview("Call 555 01…", codes: ["482913"], codeWord: word) == nil)
+        #expect(SpokenText.redactingPreview("Use 1234…", codes: [], codeWord: word) == nil)
+        #expect(SpokenText.redactingPreview("Use 482913 now", codes: ["482913"], codeWord: word) == "Use \(word) now")
+    }
+
     @Test func theSpokenWordHasNoDigitsInAnyLanguage() throws {
         for lang in shellLanguages {
             let text = try shellText(lang)(.spokenCode)

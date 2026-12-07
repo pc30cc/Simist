@@ -40,9 +40,10 @@ public struct ThreadRow: Equatable, Sendable, Identifiable {
     let previewCodes: [String]
 
     /// The preview as a screen reader reads it: a one-time code is [codeWord], never its digits (`SpokenText`; U9 review
-    /// R2); nil when the preview holds no code and is read as shown.
+    /// R2), also when the preview's cut leaves only part of it (review SEC-R3-1); nil when the preview holds no code and
+    /// is read as shown.
     public func spokenPreview(codeWord: String) -> String? {
-        SpokenText.redacting(preview, codes: previewCodes, codeWord: codeWord)
+        SpokenText.redactingPreview(preview, codes: previewCodes, codeWord: codeWord)
     }
 }
 

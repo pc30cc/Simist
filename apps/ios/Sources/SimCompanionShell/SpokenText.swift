@@ -8,6 +8,9 @@
 //   Persian or Arabic-Indic digits included. A copy inside a phone number, link or e-mail address is part of that
 //   item, not the code, and is left as it is.
 // - Nil when the text holds no code: the view then keeps the text's own label (its links stay links).
+// - A conversation row's preview is cut at 80 characters, but its code is found in the whole text: when the cut falls
+//   inside the code, the part left before the "…" never equals it, so `redactingPreview` also replaces that part
+//   (review SEC-R3-1).
 
 import Foundation
 import SimCompanionPhone
@@ -60,6 +63,45 @@ public enum SpokenText {
         for r in merged.reversed() { out.replaceCharacters(in: r, with: codeWord) }
         return out as String
     }
+
+    /// [preview] (`MessageText.preview`, which ends in "…" where it was cut) as read out: every whole copy of a code
+    /// replaced as by [redacting], and, when the cut falls inside a code, the part of it left before the "…" too: the
+    /// longest tail of the digits there, from the start of a group, whose digits begin one of [codes] (a few digits of
+    /// another number are replaced with it, never a code's digits read). Nil when nothing was replaced.
+    public static func redactingPreview(_ preview: String, codes: [String], codeWord: String) -> String? {
+        let whole = redacting(preview, codes: codes, codeWord: codeWord)
+        let text = whole ?? preview
+        let wanted = codes.filter { !$0.isEmpty }
+        guard !wanted.isEmpty, text.hasSuffix("…") else { return whole }
+        let normalized = OTPExtractor.normalizeDigits(text) as NSString
+        guard let run = digitsBeforeCut.firstMatch(in: normalized as String,
+                                                   range: NSRange(location: 0, length: normalized.length)) else {
+            return whole
+        }
+        func isDigit(_ i: Int) -> Bool {
+            let c = normalized.character(at: i)
+            return c >= 48 && c <= 57 // ASCII after normalizeDigits
+        }
+        let end = NSMaxRange(run.range)
+        var start = run.range.location
+        while start < end {
+            let tail = NSRange(location: start, length: end - start)
+            let digits = normalized.substring(with: tail).filter(\.isNumber)
+            if !digits.isEmpty, wanted.contains(where: { $0.hasPrefix(digits) }) {
+                let out = NSMutableString(string: text)
+                out.replaceCharacters(in: tail, with: codeWord)
+                return out as String
+            }
+            // The next group: past this one's digits and the space or dash after them.
+            while start < end, isDigit(start) { start += 1 }
+            while start < end, !isDigit(start) { start += 1 }
+        }
+        return whole
+    }
+
+    /// The digits right before the preview's closing "…": groups joined by one space or dash, maybe ending in one.
+    private static let digitsBeforeCut = try! NSRegularExpression(
+        pattern: "(?<![0-9])[0-9]+(?:[-\\s][0-9]+)*[-\\s]?(?=\u{2026}$)")
 
     /// A run of digits that can be a code: 4 to 8 digits, or two groups of three joined by a space or a dash, not
     /// glued to other digits.
