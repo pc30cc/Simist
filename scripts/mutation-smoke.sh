@@ -34,6 +34,19 @@ media_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
 }
+# The shared media core (`:core`, pure JVM: MF1, jitter buffer, Opus, the send queue of FRAMING.md 7.7); the
+# kotlin_suite runs only `:protocol`.
+core_media_suite() {
+  ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :core:test \
+      --tests '*media*' >/dev/null 2>&1 )
+}
+# The media reference (audio r2 U6): media-v1.json and the pinned r1/r2 trace output fresh, and the r1/r2 playout
+# trace check (the detector self-check, the r2 invariant, the output equal to the pinned table, verdict and failed
+# bounds); the existing vector_check omits gen_media_vectors.py.
+media_vector_suite() {
+  ( cd "$WT" && python3 -I packages/test-vectors/generator/gen_media_vectors.py --check >/dev/null 2>&1 \
+      && python3 -I packages/test-vectors/generator/gen_media_vectors.py --trace-check >/dev/null 2>&1 )
+}
 # The gateway's GATT transport across its own Bluetooth off/on (WS-B, B4), its drop and drain, the gateway app's LK1
 # session over it (its idle pause), and the gateway's Pair ending that pause once its window opened (GatewayPairing.begin,
 # MainActivity), also `:app` (Robolectric): BLOCKED without the Android SDK like app_suite.
@@ -293,6 +306,52 @@ MUTATIONS=(
   "S57|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|let want = callUp && channelBound && audioActive|let want = callUp && channelBound|swift_suite"
   # ... or a MEDIA offer is accepted without a CallKit call.
   "S58|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|public var acceptsMediaOffer: Bool { callUp }|public var acceptsMediaOffer: Bool { true }|swift_suite"
+  # Audio r2 U1 (FRAMING.md 7.7), the media send queue: stale records are sent instead of dropped ...
+  "KM1|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|while (entries.isNotEmpty() && nowMs - entries.first().atMs > maxAgeMs) {|while (false) {|core_media_suite"
+  "SM1|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|while let head = entries.first, nowMs - head.atMs > maxAgeMs {|while let head = entries.first, nowMs - head.atMs > maxAgeMs, false {|swift_suite"
+  # ... records are sent whatever the channel's backlog (a hold-up fills the transport, which closes the channel) ...
+  "KM2|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|if (b >= maxBacklogFrames) {|if (false) {|core_media_suite"
+  "SM2|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|if b >= maxBacklogFrames {|if false {|swift_suite"
+  # ... the gateway sends its downlink without the queue ...
+  "KM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|if (!sendQueue.offer(record, clock.nowMs())) return false|post { channel?.send(record) }; return true|media_suite"
+  # ... or a dropped record's DISCONTINUITY is lost (a restarted sender then reads as a backward jump).
+  "KM4|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|if (record.size > 2 && (record[2].toInt() and MediaConstants.FLAG_DISCONTINUITY) != 0) carry = true||core_media_suite"
+  "SM3|apps/ios/Sources/SimCompanionMedia/MediaSendQueue.swift|if record.count > 2, record[2] & MediaConstants.flagDiscontinuity != 0 { carry = true }||swift_suite"
+  # Audio r2 U3, the iPhone engine's lifecycle: voice processing's channel counts read as new formats, so a running
+  # engine in the same rates is rebuilt (the rebuild loop) ...
+  "SM4|apps/ios/Sources/SimCompanionMedia/EngineDecision.swift|public func sameGraph(_ o: EngineFormat) -> Bool { inputRate == o.inputRate && outputRate == o.outputRate }|public func sameGraph(_ o: EngineFormat) -> Bool { self == o }|swift_suite"
+  # ... the engine's recovery never gives up ...
+  "SM5|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if retriesUsed < Self.maxRetries {|if true {|swift_suite"
+  # ... or a failed start leaves engineRunning set (never retried).
+  "SM6|apps/ios/Sources/SimCompanionMedia/MediaCallCoordinator.swift|engineRunning = false // the start failed: only a scheduled retry or a condition change starts it again||swift_suite"
+  # Audio r2 U4, iPhone capture and playout: local mute is ignored (the uplink keeps the microphone) ...
+  "SM7|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func setUplinkMuted(_ m: Bool) { lock.with { muted = m } }|public func setUplinkMuted(_ m: Bool) {}|swift_suite"
+  # ... the sink node's ring ignores the stride (an interleaved input mixes channels into the uplink) ...
+  "SM8|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|                j += step|                j += 1|swift_suite"
+  # ... or the microphone silence check never fires.
+  "SM9|apps/ios/Sources/SimCompanionMedia/CaptureSilenceCheck.swift|if !silentReported && captured >= Int64(rate) * Int64(Self.silentAfterSeconds) {|if false {|swift_suite"
+  # Audio r2 U6, the playout rules r2 prototyped in the reference: r2 drains a head without the QUIET hint outside a
+  # forced drop (speech cut by the quiet drain).
+  "PM1|packages/test-vectors/generator/gen_media_vectors.py|and self.quiet.get(self.next, False) and len(self.buf) > self.target + slack):|and len(self.buf) > self.target + slack):|media_vector_suite"
+  # Audio r2 review round 1 (ids after the plan's U7 names SM10-SM13, KM8-KM11 and PM2, which stay reserved, and
+  # after audio r2 lab's PM3-PM12, KM5, KM6): a new pipeline ignores the call's mute state until it is set again
+  # (the first frames after a start or retry unmuted) ...
+  "SM14|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|muted = uplinkMuted // the state before any capture|muted = false // the state before any capture|swift_suite"
+  # ... the low-water mark never forgets a large render request, nor after a downlink reset or a rebuild ...
+  "SM15|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|if windowRead >= readWindow { previousWindowMax = windowMax; windowMax = 0; windowRead = 0 }|if windowRead >= readWindow { windowRead = 0 }|swift_suite"
+  "SM16|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func clear() { lock.with { r = 0; w = 0; count = 0; forgetReadSizes() } }|public func clear() { lock.with { r = 0; w = 0; count = 0 } }|swift_suite"
+  "SM17|apps/ios/Sources/SimCompanionMedia/CallMediaPipeline.swift|public func resetRenderSize() { ring.resetReadSizes() }|public func resetRenderSize() {}|swift_suite"
+  # ... the iPhone's uplink sender posts a drain per record (the main queue's backlog grows while it stalls) ...
+  "SM18|apps/ios/Sources/SimCompanionMedia/QueuedRecordSender.swift|if drainPosted { return false } // one drain waits already: it takes this record too|// one drain waits already: it takes this record too|swift_suite"
+  # ... an engine restart or rebuild costs no recovery budget, or any run refills it (a start-then-stop loop forever) ...
+  "SM19|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|guard take() else { return .gaveUp } // a restart or rebuild uses the budget too|// a restart or rebuild uses the budget too|swift_suite"
+  "SM20|apps/ios/Sources/SimCompanionMedia/EngineRecovery.swift|if let since = runningSinceMs, nowMs - since >= Self.stableMs { retriesUsed = 0 }|if runningSinceMs != nil { retriesUsed = 0 }|swift_suite"
+  # ... the DISCONTINUITY carry flags the caller's own array (the gateway pump's record) instead of a copy ...
+  "KM12|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaSendQueue.kt|r = r.copyOf() // the caller's array stays as it was offered|// the caller's array is flagged in place|media_suite"
+  # ... or the r2 reference drifts without the gate check noticing: the quiet drain without the depth condition, or
+  # the concealment bound loosened to r1 + 2000 (both left the exit status alone before the pinned output).
+  "PM13|packages/test-vectors/generator/gen_media_vectors.py|False) and len(self.buf) > self.target + slack):|False)):|media_vector_suite"
+  "PM14|packages/test-vectors/generator/gen_media_vectors.py|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 20:|if b[\"concealed_ms_min\"] > a[\"concealed_ms_min\"] + 2000:|media_vector_suite"
   # WS-B liveness (LINK.md 5.1, ADR-0009 decision 4): a missed probe deadline is not a failure ...
   "KB1|apps/android/protocol/src/main/kotlin/com/example/simcompanion/protocol/LinkDriver.kt|            feed(LinkEvent.QualityDropped, epoch)|            Unit|kotlin_suite"
   "SB1|apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift|            feed(.qualityDropped, epoch)|            _ = epoch|swift_suite"
@@ -1248,7 +1307,7 @@ MUTATIONS=(
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite lab_suite lab_report_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite sim_report_suite sim_cases_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

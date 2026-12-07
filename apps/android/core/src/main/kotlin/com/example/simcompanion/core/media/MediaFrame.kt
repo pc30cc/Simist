@@ -29,6 +29,11 @@ object MediaConstants {
     const val EXPECTED_PACKET_LOSS_PERCENT = 10
     const val DTX = false
     const val MAX_DECODED_SAMPLES = 1920
+
+    // Sending (media.send, FRAMING.md 7.7).
+    const val SEND_MAX_QUEUED_FRAMES = 5
+    const val SEND_MAX_AGE_MS = 60L
+    const val SEND_MAX_BACKLOG_FRAMES = 4
 }
 
 /** `media.streams`: the direction of a stream. */

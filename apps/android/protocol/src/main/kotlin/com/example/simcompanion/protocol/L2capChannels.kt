@@ -43,6 +43,13 @@ interface ChannelStream {
 
     /** Diagnostics only (e.g. the LE CoC MTU when the platform shows it); never key material. */
     fun describe(): String? = null
+
+    /**
+     * Frames queued in the stream and not yet fully written, the one being written included (FRAMING.md 7.7: a media
+     * sender waits while this is high instead of overflowing the stream). Bytes the platform already took are not
+     * counted.
+     */
+    val pendingSends: Int get() = 0
 }
 
 /** Sends one envelope body on the GATT control session (LinkDriver.send(CONTROL, fill)); false when not READY. */
@@ -73,6 +80,9 @@ interface L2capChannel {
 
     /** Ends the channel: `l2cap_release{NOT_NEEDED}` on control, then the stream closes. Idempotent. */
     fun release()
+
+    /** The stream's [ChannelStream.pendingSends] while the channel is bound, else 0 (FRAMING.md 7.7). */
+    val sendBacklog: Int get() = 0
 }
 
 /** Callbacks of one channel, on the manager's context. */
@@ -302,6 +312,7 @@ class L2capGatewayChannels(
         override val purpose: ChannelPurpose get() = offer.purpose
         override val offerId: ByteArray get() = id.copyOf()
         override val bound: Boolean get() = state == State.BOUND
+        override val sendBacklog: Int get() = if (state == State.BOUND) stream?.pendingSends ?: 0 else 0
 
         fun accepted(s: ChannelStream) {
             if (state != State.OFFERED) return s.close()
@@ -622,6 +633,7 @@ class L2capCompanionChannels(
         override val purpose: ChannelPurpose get() = offer.purpose
         override val offerId: ByteArray get() = id.copyOf()
         override val bound: Boolean get() = state == State.BOUND
+        override val sendBacklog: Int get() = if (state == State.BOUND) stream?.pendingSends ?: 0 else 0
 
         fun connect() {
             // Connect, handshake and bind before the offer dies on this side's clock.

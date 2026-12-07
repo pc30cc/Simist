@@ -79,6 +79,9 @@ class L2capChannelsTest {
         private val heldBytes = ArrayDeque<ByteArray>()
         var framesSent = 0
             private set
+        /** What the stream reports as frames not yet written (FRAMING.md 7.7), set by a test. */
+        var pending = 0
+        override val pendingSends: Int get() = pending
 
         override fun start(onRecord: (ByteArray) -> Unit, onClosed: (String?) -> Unit) {
             this.onRecord = onRecord
@@ -841,6 +844,41 @@ class L2capChannelsTest {
         p.companion.setForeground(false)
         p.world.drain()
         assertEquals("NOT_NEEDED", reason(mc.end))
+    }
+
+    /**
+     * FRAMING.md 7.7: a media sender reads the channel's send backlog; it is the stream's pending count while the
+     * channel is bound and 0 otherwise (offered, in the handshake, closed), on both sides.
+     */
+    @Test
+    fun sendBacklogForwardsTheStreamsPendingCountOnlyWhileBound() {
+        val p = pair()
+        p.ports.holdNewPipes = true
+        val gh = Recorder("g")
+        val ch = Recorder("c")
+        p.companion.setAcceptor(ChannelPurpose.MEDIA) { ch }
+        val r = p.gateway.open(ChannelPurpose.MEDIA, 10_000, gh)
+        val gch = (r as L2capGatewayChannels.OpenResult.Offered).channel
+        assertEquals(0, gch.sendBacklog, "offered")
+        p.world.drain()
+        val (c, g) = p.ports.pipes.single()
+        g.pending = 3
+        c.pending = 2
+        assertFalse(gch.bound)
+        assertEquals(0, gch.sendBacklog, "the handshake is held: not bound yet")
+        c.release()
+        g.release()
+        p.world.drain()
+        assertTrue(gch.bound)
+        assertEquals(3, gch.sendBacklog)
+        assertEquals(2, ch.channel!!.sendBacklog)
+        g.pending = 0
+        assertEquals(0, gch.sendBacklog)
+        gch.release()
+        p.world.drain()
+        c.pending = 5
+        assertEquals(0, gch.sendBacklog, "a closed channel has no backlog")
+        assertEquals(0, ch.channel!!.sendBacklog)
     }
 
     @Test

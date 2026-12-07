@@ -87,6 +87,13 @@ screen:
   iOS (WS-I): apps/ios/Sources/SimCompanionPhone/TetherPhoneFormat.swift, TetherNumberShape.swift,
   TetherMessageText.swift, TetherTextTools.swift (from ios/TetherCore/Sources/TetherCore/{PhoneFormat,NumberShape,
   MessageText,Util}.swift); BubbleShape and the rich-text rendering in apps/ios/App/SimCompanion/Messages/.
+  iOS call audio (audio r2 U3), each file with the header `// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as
+  2tell-old b5998b5): <2tell-old path>`: apps/ios/Sources/SimCompanionMedia/EngineDecision.swift (EngineFormat,
+  EngineRebuild, EngineDecision; <- ios/TwoTellCore/Sources/TwoTellCore/AudioRoute.swift lines 130-200, @_spi removed)
+  and apps/ios/Tests/SimCompanionMediaTests/EngineDecisionTests.swift (<- ios/TwoTellCore/Tests/TwoTellCoreTests/
+  AudioRouteMatrixTests.swift lines 83-146 and AudioRouteTests.swift lines 90-111, XCTest to Swift Testing).
+  EngineRecovery.swift and the engine glue in apps/ios/App/SimCompanion/Audio/ are new (design only after 2tell-old's
+  ios/TwoTell/Audio/CallAudio.swift).
     MIT License
 
     Copyright (c) 2026 The Tether authors

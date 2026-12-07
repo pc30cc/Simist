@@ -5,10 +5,21 @@
 Deterministic: payload bytes are fixed synthetic patterns (never audio, keys or real identifiers); the
 jitter scenarios are built from fixed formulas, no random source. Run via scripts/generate-vectors.sh;
 output is committed and must not be hand-edited. `--check` verifies the committed file is up to date.
+
+`--trace-check` (audio r2 U6, a decision gate, PROPOSED): the reference QuietDetector and the playout rules "r2" are
+prototyped here only (media-v1.json is still generated with r1, nothing in Kotlin or Swift changes) and compared with
+r1 on deterministic synthetic arrival traces modelled on another project's device numbers. Synthetic energies only;
+never call audio, never evidence for G2-MEDIA. It prints the r1/r2 table and the gate decision (PASS or FAIL with every
+failed bound). It exits 1 when the detector self-check or the r2 invariant (no frame without the QUIET hint is drained
+outside a forced drop) fails, or when its output differs from the pinned output in media/trace-check-r1-r2.txt
+(review round 1: any change of a number, of the verdict or of the failed bounds), and 0 otherwise: a FAIL verdict is
+recorded, not a test failure. `--trace-check --require-pass` also exits 1 when a bound fails (the condition for
+starting U7). The generator writes the pinned file next to media-v1.json, and `--check` compares both.
 """
 from __future__ import annotations
 
 import json
+import math
 import struct
 import sys
 from collections import OrderedDict
@@ -34,13 +45,18 @@ RESERVED = M["reserved_flag_mask"]
 TICKS = OPUS["timestamp_ticks_per_frame"]
 TICKS_PER_MS = M["timestamp_hz"] // 1000
 FRAME_MS = OPUS["frame_ms"]
+FRAME_SAMPLES = OPUS["frame_samples"]
 
 DEST = ROOT / "packages/test-vectors/media/media-v1.json"
+TRACE_DEST = ROOT / "packages/test-vectors/media/trace-check-r1-r2.txt"
 
 assert HEADER == 12 and M["byte_order"] == "big"
 assert FLAG_DISC & RESERVED == 0 and FLAG_DISC | RESERVED == 0xFF
 assert TICKS == M["timestamp_hz"] * FRAME_MS // 1000
 assert OPUS["frame_samples"] == OPUS["sample_rate_hz"] * FRAME_MS // 1000
+# FRAMING.md 7.7: the send queue's bounds (no vectors of their own; Kotlin and Swift test MediaSendQueue directly).
+SEND = M["send"]
+assert 1 <= SEND["max_backlog_frames"] <= SEND["max_queued_frames"] and SEND["max_age_ms"] >= FRAME_MS
 
 
 # ---------------------------------------------------------------- MF1
@@ -174,8 +190,55 @@ def frame_cases() -> tuple[list, list]:
 
 # ---------------------------------------------------------------- jitter buffer (FRAMING.md 7.5)
 
-class Jitter:
+# ---------------------------------------------------------------- QUIET hint and playout rules r2 (audio r2 U6)
+# Prototype only: these values live here until U7 (which runs only if the --trace-check gate passes) moves them to
+# constants.json. Integer arithmetic throughout, so Kotlin (Long) and Swift (Int64) can match it bit for bit.
+QUIET_INITIAL_FLOOR = 1074          # about -60 dBFS (full scale 32768^2 = 1073741824)
+QUIET_MAX_ENERGY = 1073741          # -30 dBFS: never quiet at or above
+QUIET_ABSOLUTE_ENERGY = 10737       # -50 dBFS: quiet below (when under the maximum)
+QUIET_FLOOR_RATIO = 6               # quiet below 6 x the noise floor (about +7.8 dB)
+QUIET_FLOOR_RISE_DIVISOR = 100      # the floor rises by floor // 100 + 1 per louder frame (about 2 dB/s)
+QUIET_FLOOR_CAP = 1073741
+R2_DEFAULTS = OrderedDict([("max_quiet_drops_per_pull", 2), ("forced_drop_window_pulls", 250),
+                           ("forced_excess_frames", 10)])
+
+
+def frame_energy(samples) -> int:
+    """Mean square of one 20 ms frame of 16-bit samples, an integer."""
+    assert len(samples) == FRAME_SAMPLES
+    return sum(s * s for s in samples) // FRAME_SAMPLES
+
+
+class QuietDetector:
+    """The sender's QUIET hint: a pause or background, judged against a noise floor that falls at once to a quieter
+    frame and rises slowly. For delay control only, never a security or telephony signal."""
+
     def __init__(self) -> None:
+        self.floor = QUIET_INITIAL_FLOOR
+
+    def classify(self, e: int) -> bool:
+        if e < self.floor:
+            self.floor = max(e, 1)
+        else:
+            self.floor = min(self.floor + self.floor // QUIET_FLOOR_RISE_DIVISOR + 1, QUIET_FLOOR_CAP)
+        return e < QUIET_MAX_ENERGY and (e < QUIET_ABSOLUTE_ENERGY or e < QUIET_FLOOR_RATIO * self.floor)
+
+
+class Jitter:
+    """FRAMING.md 7.5. rules "r1" (the contract, used for media-v1.json) or "r2" (U6 prototype: pull step 2 only)."""
+
+    def __init__(self, rules: str = "r1", r2: dict | None = None) -> None:
+        assert rules in ("r1", "r2")
+        self.rules = rules
+        self.r2 = OrderedDict(R2_DEFAULTS)
+        self.r2.update(r2 or {})
+        self.quiet: dict[int, bool] = {}
+        self.since_drop = 0
+        self.excess_run = 0
+        self.last_played_quiet = False
+        self.last_dropped: list = []
+        self.last_forced = False
+        self.r2c = OrderedDict([("quiet_drops", 0), ("forced_drops", 0)])
         self.target = J["initial_target_frames"]
         self.buf: dict[int, str] = {}
         self.started = False
@@ -209,6 +272,9 @@ class Jitter:
         self.under_depth_run = 0
         self.clean_pulls = 0
         self.prev_arrival = None
+        self.quiet.clear()
+        self.since_drop = 0
+        self.excess_run = 0
 
     def _note_arrival(self, ts: int, now: int) -> None:
         if self.prev_arrival is not None:
@@ -220,7 +286,7 @@ class Jitter:
             self.jitter_q4 += d - ((self.jitter_q4 + 8) >> 4)
         self.prev_arrival = (now, ts)
 
-    def push(self, seq: int, ts: int, flags: int, tag: str, now: int) -> str:
+    def push(self, seq: int, ts: int, flags: int, tag, now: int, quiet: bool = False) -> str:
         self.c["received"] += 1
         result = "ACCEPTED"
         if flags & FLAG_DISC and self.highest is not None:
@@ -243,6 +309,7 @@ class Jitter:
             result = "RESET"
         self._note_arrival(ts, now)
         self.buf[ext] = tag
+        self.quiet[ext] = quiet
         self.highest = ext if self.highest is None else max(self.highest, ext)
         self.c["accepted"] += 1
         if len(self.buf) > J["capacity_frames"]:
@@ -267,10 +334,16 @@ class Jitter:
         depth = len(self.buf)
         self.over_depth_run = self.over_depth_run + 1 if depth > self.target + J["drift_slack_frames"] else 0
         self.under_depth_run = self.under_depth_run + 1 if depth < self.target else 0
-        if self.over_depth_run >= J["drift_window_pulls"]:
+        self.last_dropped = []
+        self.last_forced = False
+        if self.rules == "r2":
+            stretch = self._r2_depth_control(depth)
+            if stretch is not None:
+                return stretch
+        elif self.over_depth_run >= J["drift_window_pulls"]:
             self.over_depth_run = 0
             if self.next in self.buf:
-                del self.buf[self.next]
+                self.last_dropped.append(self.buf.pop(self.next))
             self.c["drift_drops"] += 1
             self.next += 1
         elif self.under_depth_run >= J["drift_window_pulls"] and self.conceal_run == 0:
@@ -295,6 +368,7 @@ class Jitter:
         seq = self.next
         if seq in self.buf:
             tag = self.buf.pop(seq)
+            self.last_played_quiet = self.quiet.get(seq, False)
             self.next += 1
             self.conceal_run = 0
             self.c["played"] += 1
@@ -313,6 +387,43 @@ class Jitter:
         self.conceal_run += 1
         self.c["plc"] += 1
         return OrderedDict([("action", "PLC"), ("seq", seq & 0xFFFF)])
+
+    def _r2_depth_control(self, depth: int):
+        """r2 pull step 2. Quiet drain: once the over-depth run reaches the window, drop QUIET head frames while the
+        depth stays above target + slack (at most max_quiet_drops_per_pull). Forced drop, QUIET or not: no drop for
+        forced_drop_window_pulls over-depth pulls, or for drift_window_pulls pulls above target + slack +
+        forced_excess_frames; the run restarts after it. STRETCH: the under-depth run reached the window, no
+        concealment runs, and the last played frame was QUIET or the run reached twice the window."""
+        slack, window = J["drift_slack_frames"], J["drift_window_pulls"]
+        over = depth > self.target + slack
+        self.since_drop = self.since_drop + 1 if over else 0
+        excess = depth > self.target + slack + self.r2["forced_excess_frames"]
+        self.excess_run = self.excess_run + 1 if excess else 0
+        if self.over_depth_run >= window:
+            while (len(self.last_dropped) < self.r2["max_quiet_drops_per_pull"] and self.next in self.buf
+                   and self.quiet.get(self.next, False) and len(self.buf) > self.target + slack):
+                self.last_dropped.append(self.buf.pop(self.next))
+                self.next += 1
+                self.c["drift_drops"] += 1
+                self.r2c["quiet_drops"] += 1
+        if self.last_dropped:
+            self.since_drop = 0
+            self.excess_run = 0
+        elif self.since_drop >= self.r2["forced_drop_window_pulls"] or self.excess_run >= window:
+            if self.next in self.buf:
+                self.last_dropped.append(self.buf.pop(self.next))
+            self.last_forced = True
+            self.next += 1
+            self.r2c["forced_drops"] += 1
+            self.since_drop = 0
+            self.excess_run = 0
+            self.over_depth_run = 0
+        elif (self.under_depth_run >= window and self.conceal_run == 0
+              and (self.last_played_quiet or self.under_depth_run >= 2 * window)):
+            self.under_depth_run = 0
+            self.c["stretched"] += 1
+            return OrderedDict([("action", "STRETCH"), ("seq", self.next & 0xFFFF)])
+        return None
 
     def snapshot(self) -> OrderedDict:
         s = OrderedDict(self.c)
@@ -419,6 +530,261 @@ def scenarios() -> list:
     return sc
 
 
+# ---------------------------------------------------------------- --trace-check (audio r2 U6 decision gate)
+# Deterministic synthetic traces modelled on 2tell-old's device numbers (docs/devices/galaxy-a54.md and the
+# PlayoutTraceTests header, read only): frames produced every 20 ms on the sender's clock (+-100 ppm, +-2 %),
+# delivered at the next 15 ms BLE connection event; 7 hold-ups of 60-77 ms per 20 s; a start-up hold-up of 265 ms;
+# tethering stalls of 300, 435 and 880 ms. A hold-up or stall delivers the frames it held together at its end.
+# Per-frame energies (integers, as frame_energy gives them) run through the sender's QuietDetector.
+TRACE_MS = 60_000
+BLE_EVENT_MS = 15
+STARTUP_HOLD = (300, 265)
+STALLS = ((12_000, 300), (27_000, 435), (42_000, 880))
+TALK_FRAMES, PAUSE_FRAMES = 80, 40          # 1.6 s talk / 0.8 s pause
+MONOLOGUE_FRAMES = 300                      # 6 s
+FULL_SCALE_ENERGY = 32768 * 32768
+
+
+def db_energy(db: float) -> int:
+    return int(FULL_SCALE_ENERGY * 10 ** (db / 10))
+
+
+def periodic_holdups(duration: int):
+    out, k = [], 0
+    while True:
+        start = 1500 + k * 2857 + (k * 37) % 400
+        if start >= duration:
+            return out
+        out.append((start, 60 + (k * 7) % 18))
+        k += 1
+
+
+def content(kind: str, n: int, mono_from: int | None = None):
+    """(energy, speech) per frame. speech is the ground truth: a talk spurt, or any frame of the never-quiet trace."""
+    out = []
+    for i in range(n):
+        if kind == "never-quiet":
+            out.append((db_energy(-24.0 + 1.5 * ((i * 7) % 5 - 2) / 2), True))
+            continue
+        talk = i % (TALK_FRAMES + PAUSE_FRAMES) < TALK_FRAMES
+        if mono_from is not None and mono_from <= i < mono_from + MONOLOGUE_FRAMES:
+            talk = True
+        if talk:
+            # Syllables every 200 ms between about -36 and -12 dBFS, never near the noise.
+            phase = (i % 10) / 10
+            db = -12.0 - 24.0 * (0.5 - 0.5 * math.cos(2 * math.pi * phase)) + ((i * 13) % 5 - 2) * 0.5
+            out.append((db_energy(db), True))
+        else:
+            out.append((db_energy(-56.0 + ((i * 11) % 5 - 2)), False))
+    return out
+
+
+def make_trace(kind: str, drift: float, stalls: bool, n: int = TRACE_MS // FRAME_MS):
+    """Frames as (arrival_ms, index, quiet, speech), plus the stall list."""
+    holds = [STARTUP_HOLD] + periodic_holdups(TRACE_MS) + (list(STALLS) if stalls else [])
+    mono_from = STALLS[2][0] // FRAME_MS if kind == "monologue" else None
+    det = QuietDetector()
+    frames = []
+    for i, (e, speech) in enumerate(content(kind, n, mono_from)):
+        produced = i * FRAME_MS / (1 + drift) + 0.5
+        a = -(-produced // BLE_EVENT_MS) * BLE_EVENT_MS
+        for start, length in holds:
+            if start <= a < start + length:
+                a = start + length
+        frames.append((a, i, det.classify(e), speech))
+    return frames, (list(STALLS) if stalls else [])
+
+
+def run_trace(frames, rules: str, r2: dict | None = None, duration: int = TRACE_MS) -> OrderedDict:
+    jb = Jitter(rules, r2)
+    order = sorted(frames)
+    k = 0
+    pulls = []
+    for t in range(0, duration, FRAME_MS):
+        while k < len(order) and order[k][0] <= t:
+            at, i, quiet, speech = order[k]
+            jb.push(i & 0xFFFF, (i * TICKS) & 0xFFFFFFFF, 0, (i, quiet, speech), int(at), quiet=quiet)
+            k += 1
+        r = jb.pull(t)
+        if rules == "r2" and not jb.last_forced and not all(tag[1] for tag in jb.last_dropped):
+            # Invariant: a quiet drain never takes a frame without the QUIET hint (only a forced drop may).
+            raise AssertionError(f"r2 drained a frame without the QUIET hint at {t} ms")
+        pulls.append((t, r["action"], len(jb.buf), jb.target, list(jb.last_dropped), jb.next, jb.started))
+        if k == len(order) and jb.started and not jb.buf:
+            break  # the stream ended: no tail of silence is counted as concealment (as schedule() does)
+    return OrderedDict([("pulls", pulls), ("jb", jb)])
+
+
+def metrics(frames, stalls, res: OrderedDict, rules: str) -> OrderedDict:
+    jb, pulls = res["jb"], res["pulls"]
+    slack = J["drift_slack_frames"]
+    first = next((n for n, p in enumerate(pulls) if p[1] == "PLAY"), len(pulls))
+    after = pulls[first:]
+    concealed = sum(1 for p in after if p[1] in ("PLC", "FEC", "STRETCH", "BUFFERING"))
+    depths = sorted(p[2] for p in after) or [0]
+    dropped = [tag for p in pulls for tag in p[4]]
+    minutes = len(pulls) * FRAME_MS / 60_000
+    m = OrderedDict()
+    m["concealed_ms_min"] = round(concealed * FRAME_MS / minutes, 1)
+    m["speech_dropped"] = sum(1 for tag in dropped if tag[2])
+    m["drops"] = jb.c["drift_drops"] + jb.r2c["forced_drops"]
+    m["quiet_drops"] = jb.r2c["quiet_drops"] if rules == "r2" else 0
+    m["forced_drops"] = jb.r2c["forced_drops"]
+    m["mean_depth_ms"] = round(sum(depths) / len(depths) * FRAME_MS, 1)
+    m["p95_depth_ms"] = depths[min(len(depths) - 1, int(0.95 * len(depths)))] * FRAME_MS
+    m["s_over_slack"] = round(sum(1 for p in after if p[2] > p[3] + slack) * FRAME_MS / 1000, 2)
+    m["s_over_slack_10"] = round(sum(1 for p in after if p[2] > p[3] + slack + 10) * FRAME_MS / 1000, 2)
+    m["underruns"] = jb.c["underruns"]
+    m["max_depth"] = max(p[2] for p in pulls)
+    # After each tethering stall: the pauses (ground truth, by frame index) reached in playback before the depth is
+    # back to <= target + slack, counting a pause already under way. None: never back before the trace ended.
+    speech = {i: s for _, i, _, s in frames}
+    pauses, start = [], None
+    for i in range(len(frames) + 1):
+        quiet_content = i < len(frames) and not speech[i]
+        if quiet_content and start is None:
+            start = i
+        if not quiet_content and start is not None:
+            pauses.append((start, i - 1))
+            start = None
+    rec = []
+    for s0, length in stalls:
+        end = s0 + length
+        idx = next((n for n, p in enumerate(pulls) if p[0] >= end), None)
+        if idx is None:
+            rec.append(None)
+            continue
+        head = pulls[idx][5] if pulls[idx][5] is not None else 0
+        back = next((p for p in pulls[idx + 1:] if p[6] and p[2] <= p[3] + slack), None)
+        if back is None:
+            rec.append(None)
+            continue
+        h_back = back[5]
+        rec.append(sum(1 for a, b in pauses if b >= head and a < h_back))
+    m["pauses_to_recover"] = rec
+    return m
+
+
+TRACES = [  # (name, content, sender clock, stalls, kind of bounds)
+    ("holdups", "conversation", 100e-6, False, "conversation"),
+    ("holdups-100ppm-slow", "conversation", -100e-6, False, "conversation"),
+    ("holdups-2pc-fast", "conversation", 0.02, False, "conversation"),
+    ("holdups-2pc-slow", "conversation", -0.02, False, "conversation"),
+    ("stalls", "conversation", 100e-6, True, "conversation"),
+    ("stalls-2pc-fast", "conversation", 0.02, True, "conversation"),
+    ("stalls-2pc-slow", "conversation", -0.02, True, "conversation"),
+    ("monologue", "monologue", 100e-6, True, "monologue"),
+    ("never-quiet", "never-quiet", 100e-6, True, "never-quiet"),
+]
+
+
+def detector_self_check() -> list:
+    """Silence, steps at -60, -50 and -30 dBFS and a speech-like sequence classify as intended; frame_energy matches
+    the dBFS of a full sine."""
+    errs = []
+    sine = [int(round(32767 * math.sin(2 * math.pi * 400 * n / 16000))) for n in range(FRAME_SAMPLES)]
+    db = 10 * math.log10(frame_energy(sine) / FULL_SCALE_ENERGY)
+    if abs(db - (-3.01)) > 0.05:
+        errs.append(f"frame_energy of a full-scale sine is {db:.2f} dBFS, not -3.01")
+    if frame_energy([0] * FRAME_SAMPLES) != 0:
+        errs.append("frame_energy of silence is not 0")
+
+    def run(levels):
+        d = QuietDetector()
+        return [d.classify(e) for e in levels]
+    if not all(run([0] * 100)):
+        errs.append("silence is not quiet")
+    if not all(run([db_energy(-60)] * 100)):
+        errs.append("steady -60 dBFS is not quiet")
+    if not all(run([db_energy(-50)] * 400)[200:]):
+        errs.append("steady -50 dBFS is not quiet once the floor has followed it")
+    if any(run([db_energy(-30)] * 400)):
+        errs.append("steady -30 dBFS is quiet")
+    if any(run([db_energy(-29)] * 50 + [db_energy(-25)] * 50)):
+        errs.append("levels above -30 dBFS are quiet")
+    seq = content("conversation", 600)
+    flags = run([e for e, _ in seq])
+    wrong = sum(1 for (e, sp), q in zip(seq, flags) if q == sp)
+    if wrong:
+        errs.append(f"{wrong} frames of the speech-like sequence misclassified")
+    if any(run([e for e, _ in content("never-quiet", 600)])):
+        errs.append("the never-quiet sequence has a quiet frame")
+    return errs
+
+
+def trace_check(r2: dict | None = None, verbose: bool = True) -> tuple[list, list, OrderedDict]:
+    """Runs r1 and r2 on every trace; returns (self-check errors, gate failures, table)."""
+    errs = detector_self_check()
+    table = OrderedDict()
+    for name, kind, drift, stalls, bounds in TRACES:
+        frames, st = make_trace(kind, drift, stalls)
+        row = OrderedDict()
+        for rules in ("r1", "r2"):
+            row[rules] = metrics(frames, st, run_trace(frames, rules, r2), rules)
+        row["bounds"] = bounds
+        row["stalls"] = bool(st)
+        table[name] = row
+    # r1 here must be the contract: the trace loop's r1 equals Jitter() as media-v1.json uses it.
+    if Jitter().rules != "r1":
+        errs.append("the default rules are not r1")
+    fails = []
+    for name, row in table.items():
+        a, b = row["r1"], row["r2"]
+        if b["max_depth"] > J["capacity_frames"] or a["max_depth"] > J["capacity_frames"]:
+            fails.append(f"{name}: depth above capacity")
+        if b["concealed_ms_min"] > a["concealed_ms_min"] + 20:
+            fails.append(f"{name}: r2 concealed {b['concealed_ms_min']} ms/min > r1 {a['concealed_ms_min']} + 20")
+        if row["bounds"] == "conversation":
+            if b["speech_dropped"] != 0:
+                fails.append(f"{name}: r2 dropped {b['speech_dropped']} speech frames")
+            for k, n in enumerate(b["pauses_to_recover"]):
+                if n is None or n > 2:
+                    fails.append(f"{name}: after stall {k + 1} r2 needed {n} pauses to get back to target + slack")
+        else:
+            if b["speech_dropped"] > a["drops"]:
+                fails.append(f"{name}: r2 dropped {b['speech_dropped']} speech frames > r1's {a['drops']} drift drops")
+            if b["s_over_slack_10"] > a["s_over_slack_10"]:
+                fails.append(f"{name}: r2 {b['s_over_slack_10']} s over target + slack + 10 > r1's {a['s_over_slack_10']}")
+        if row["stalls"] and not b["s_over_slack"] < a["s_over_slack"]:
+            fails.append(f"{name}: r2 {b['s_over_slack']} s over target + slack, not below r1's {a['s_over_slack']}")
+    if verbose:
+        print("\n".join(trace_report(fails, table, r2)))
+    return errs, fails, table
+
+
+def trace_report(fails: list, table: OrderedDict, r2: dict | None = None) -> list:
+    """The table, the recorded hold-up concealment, the r2 constants, every failed bound and the verdict."""
+    cols = ["concealed_ms_min", "speech_dropped", "drops", "quiet_drops", "forced_drops", "mean_depth_ms",
+            "p95_depth_ms", "s_over_slack", "s_over_slack_10", "underruns", "max_depth", "pauses_to_recover"]
+    out = ["trace | rules | " + " | ".join(cols)]
+    for name, row in table.items():
+        for rules in ("r1", "r2"):
+            out.append(f"{name} | {rules} | " + " | ".join(str(row[rules][c]) for c in cols))
+    out.append(f"hold-up trace concealment (recorded, not gated; above 300 ms/min opens the A21 revisit): r1 "
+               f"{table['holdups']['r1']['concealed_ms_min']} ms/min, r2 {table['holdups']['r2']['concealed_ms_min']} ms/min")
+    used = OrderedDict(R2_DEFAULTS)
+    used.update(r2 or {})
+    out.append("r2 constants: " + ", ".join(f"{k}={v}" for k, v in used.items()))
+    out += [f"GATE BOUND FAILED: {f}" for f in fails]
+    out.append("GATE: " + ("PASS (r2 meets every bound)" if not fails else f"FAIL ({len(fails)} bounds): U7 is not started"))
+    return out
+
+
+def trace_text() -> tuple:
+    """(the pinned --trace-check output, problems, gate failures); the text is None when the detector self-check or
+    the r2 invariant failed (then nothing is written or compared)."""
+    try:
+        errs, fails, table = trace_check(verbose=False)
+    except AssertionError as e:
+        return None, [f"INVARIANT FAILED: {e}"], []
+    if errs:
+        return None, [f"SELF-CHECK FAILED: {e}" for e in errs], []
+    head = ("# Generated by packages/test-vectors/generator/gen_media_vectors.py (audio r2 U6, the r1/r2 decision gate on "
+            "synthetic traces; never evidence for G2-MEDIA). Do not edit by hand: scripts/generate-vectors.sh writes "
+            "it, --check and --trace-check compare it.")
+    return "\n".join([head] + trace_report(fails, table)) + "\n", [], fails
+
+
 def build() -> OrderedDict:
     enc, dec = frame_cases()
     return OrderedDict([
@@ -433,18 +799,38 @@ def build() -> OrderedDict:
 
 
 def main() -> int:
-    text = json.dumps(build(), indent=1) + "\n"
-    if "--check" in sys.argv[1:]:
-        if not DEST.exists() or DEST.read_text() != text:
-            print(f"STALE: {DEST.relative_to(ROOT)} (run scripts/generate-vectors.sh)")
+    args = sys.argv[1:]
+    trace, problems, fails = trace_text()
+    for line in problems:
+        print(line)
+    if trace is None:
+        return 1
+    pinned = TRACE_DEST.read_text() if TRACE_DEST.exists() else None
+    if "--trace-check" in args:
+        sys.stdout.write(trace.split("\n", 1)[1])
+        if pinned != trace:
+            print(f"STALE: {TRACE_DEST.relative_to(ROOT)}: the r1/r2 table, the gate verdict or the failed bounds differ "
+                  "from the pinned output (after a deliberate change, run scripts/generate-vectors.sh)")
             return 1
-        print(f"up to date: {DEST.relative_to(ROOT)}")
-        return 0
+        print(f"matches the pinned output: {TRACE_DEST.relative_to(ROOT)}")
+        return 1 if fails and "--require-pass" in args else 0
+    text = json.dumps(build(), indent=1) + "\n"
+    if "--check" in args:
+        status = 0
+        for dest, want in ((DEST, text), (TRACE_DEST, trace)):
+            if not dest.exists() or dest.read_text() != want:
+                print(f"STALE: {dest.relative_to(ROOT)} (run scripts/generate-vectors.sh)")
+                status = 1
+            else:
+                print(f"up to date: {dest.relative_to(ROOT)}")
+        return status
     DEST.parent.mkdir(parents=True, exist_ok=True)
     DEST.write_text(text)
+    TRACE_DEST.write_text(trace)
     js = build()["jitter"]
     print(f"wrote {DEST.relative_to(ROOT)}: {len(build()['encode'])} encode, {len(build()['decode'])} decode, "
           f"{len(js)} jitter scenarios ({sum(len(s['steps']) for s in js)} steps)")
+    print(f"wrote {TRACE_DEST.relative_to(ROOT)}: {trace.splitlines()[-1]}")
     return 0
 
 
