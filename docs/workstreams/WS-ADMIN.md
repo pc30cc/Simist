@@ -269,7 +269,7 @@ Commands: go vet, gofmt (empty), `go test -count=1 -race ./...` all ok; web tsc,
 ## 17. Hardening checklist for 2Tell on the shared host (owner decision D33, 2026-12-07)
 Standing rule: only the 2Tell Coolify project (application uuid flnhkojw3zpwbxf14winlgjj), its containers, volume and
 backups are touched; never other projects' files, containers, databases, networks or DNS, Coolify's global settings
-or the shared Traefik. Owner-facing Persian version: docs/kb-fa/12-2tell-shared-server.md.
+or the shared Traefik. Owner-facing Persian version: docs/kb-fa/13-2tell-shared-server.md.
 
 **A. 2Tell-scoped (done by this workstream; status as checked on the server):**
 | # | Item | Status |
