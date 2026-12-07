@@ -81,6 +81,8 @@ final class PhoneCenter {
     @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
     /// The D22 call switches (UserDefaults; PRIVACY_DATA_MAP C3), read again until they can be read (`followSwitches`).
     @ObservationIgnored private let integrations: IntegrationSettings
+    /// NF-2 (D27): the "Reply from the Lock Screen without unlocking" value the SMS category was last set with.
+    @ObservationIgnored private var appliedLockScreenReply: Bool?
     @ObservationIgnored private var switches = SwitchFollower()
     /// The session's call snapshot is in (`CommandClient.callsKnown`): stale call notices are removed when it arrives.
     @ObservationIgnored private var wasCallsKnown = false
@@ -182,6 +184,17 @@ final class PhoneCenter {
         }
     }
 
+    /// NF-2, owner decision D27 (NATIVE-FEEL §9 Q1): "Reply from the Lock Screen without unlocking", off unless the
+    /// person turns it on after the warning (`PhoneView`). Kept like switches 1 and 2 (not reset at Unpair). A change sets
+    /// the SMS category again, so the Reply action asks for an unlock again, or no longer does.
+    var lockScreenReply: Bool {
+        get { _ = version; return integrations.lockScreenReply }
+        set {
+            integrations.lockScreenReply = newValue
+            switchesChanged()
+        }
+    }
+
     /// Calls started from the Phone app's Recents or a contact card are handled (switches 1 and 2 on).
     var callsFromPhoneApp: Bool { integrations.callsFromPhoneApp }
 
@@ -213,11 +226,22 @@ final class PhoneCenter {
     /// nothing from UserDefaults) and when the person changes one. The pre-RC1 value is removed only once protected data
     /// is available, never by a write before the first unlock.
     private func followSwitches() {
+        followLockScreenReply()
         guard let s = switches.refresh(integrations, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
                                        mediaRoute: Self.labMediaRoute) else { return }
         planner.policy = s.policy
         callKit.applyRecentsSetting(s.recents)
         onLog?("PHONE switches system_call_screen=\(s.policy.systemCallScreen) recents=\(s.recents)")
+    }
+
+    /// NF-2 (D27): the SMS category follows the setting, read at the same moments as the switches (a launch before the
+    /// first unlock read it as off); only a change is applied.
+    private func followLockScreenReply() {
+        let now = integrations.lockScreenReply
+        guard now != appliedLockScreenReply else { return }
+        appliedLockScreenReply = now
+        NoticeSetup.registerCategories(lockScreenReply: now)
+        onLog?("NOTIFY lock_screen_reply=\(now)")
     }
 
     /// The cursor sync's 90-day window (`SyncWindow`, WS-I §8.11): SMS keep it until a page brings a row; the call log

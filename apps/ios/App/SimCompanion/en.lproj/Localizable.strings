@@ -204,3 +204,11 @@
 "messages.open_thread.waiting" = "This conversation appears once the Android phone has sent it over the secure link. A reply that was not sent is shown below.";
 "messages.open_thread.unmatched" = "This conversation could not be matched to the number the text came from, so no reply is addressed here. Your text is below: copy it to send it from the right conversation.";
 "messages.open_thread.unconfirmed" = "This reply may already have been sent, so it is not put in a composer. Check the conversation first; to send it again, write a new message. Your text is below.";
+/* NF-2, owner decision D27: "Reply from the Lock Screen without unlocking" (development toggle in PhoneView). */
+"messages.setting.lock_screen_reply" = "Reply from the Lock Screen without unlocking";
+"messages.setting.lock_screen_reply.off" = "Off: iOS asks you to unlock this iPhone before a reply from a text notification is sent.";
+"messages.setting.lock_screen_reply.on" = "On: a reply from a text notification is sent even while this iPhone is locked.";
+"messages.setting.lock_screen_reply.confirm.title" = "Reply without unlocking?";
+"messages.setting.lock_screen_reply.confirm.message" = "Anyone holding your locked iPhone could then send texts from your Android phone's SIM by replying to a notification. Turn this on only if you accept that.";
+"messages.setting.lock_screen_reply.confirm.turn_on" = "Turn On";
+"messages.setting.lock_screen_reply.confirm.cancel" = "Cancel";

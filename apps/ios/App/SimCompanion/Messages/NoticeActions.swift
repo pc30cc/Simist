@@ -10,23 +10,29 @@ import UserNotifications
 /// (`NotificationRoutes`, host-tested); this file only applies them.
 @MainActor
 enum NoticeSetup {
-    /// NATIVE-FEEL §9 Q1 (open owner question): may a locked iPhone send a reply? Until the owner answers, iOS asks for an
-    /// unlock first (`authenticationRequired`), from `NotificationRoutes.replyRequiresUnlock` (the mapping is in
-    /// SimCompanionPhone and tested there).
-    static let replyOptions: UNNotificationActionOptions = NotificationRoutes.replyNotificationOptions
-
     static func register() {
         let center = UNUserNotificationCenter.current()
         center.delegate = NoticeDelegate.shared
+        // Owner decision D27: the stored setting. Before the first unlock nothing can be read, so it reads off (an unlock
+        // is asked for, the safe side); `PhoneCenter` sets the category again once the setting can be read.
+        registerCategories(lockScreenReply: IntegrationSettings(store: UserDefaults.standard).lockScreenReply)
+    }
+
+    /// The SMS category and its Reply action. NATIVE-FEEL §9 Q1, owner decision D27: while "Reply from the Lock Screen
+    /// without unlocking" is off (the default), iOS asks for an unlock before a reply runs (`authenticationRequired`);
+    /// the mapping is in SimCompanionPhone and tested there. Set again at each change of the setting (`PhoneCenter`):
+    /// `setNotificationCategories` replaces this app's categories (this is the only one).
+    static func registerCategories(lockScreenReply: Bool) {
         // One Reply action; no "Mark as read" (the iPhone has no read state yet: NF-3).
         let reply = UNTextInputNotificationAction(identifier: NotificationRoutes.replyAction,
                                                   title: String(localized: "messages.notification.reply"),
-                                                  options: replyOptions,
+                                                  options: NotificationRoutes.replyNotificationOptions(
+                                                      lockScreenReply: lockScreenReply),
                                                   textInputButtonTitle: String(localized: "messages.send"),
                                                   textInputPlaceholder: String(localized: "messages.compose.placeholder"))
         let sms = UNNotificationCategory(identifier: NotificationRoutes.smsCategory, actions: [reply],
                                          intentIdentifiers: [], options: [])
-        center.setNotificationCategories([sms])
+        UNUserNotificationCenter.current().setNotificationCategories([sms])
     }
 }
 
