@@ -281,7 +281,7 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
      capture across the restart).
    - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes (merged 3931ac5, TR #213;
-     a Mac build of main comes first),
+     built on the Mac as 257be67, TR #215; both apps are updated in place, pairing kept),
      then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
      implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
    - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
@@ -291,8 +291,8 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      phone); for the admin panel: a server, DNS for the chosen domain, a mail service, a payment provider and the
      reseller commission terms.
 2. **Next tasks (BACKLOG "Plan"):**
-   - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). Next: a Mac build of main
-     (the F12 fixes and U5; build only), needed before the B9 ×3 + B13 re-run with the owner; the sign-in branch is reviewed and ready
+   - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). The Mac build of main
+     257be67 (the F12 fixes and U5; build only) passed (TR #215), so the B9 ×3 + B13 re-run with the owner is ready; the sign-in branch is reviewed and ready
      (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
      the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
