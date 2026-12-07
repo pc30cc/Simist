@@ -1180,7 +1180,7 @@ MUTATIONS=(
   "PC3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
   "PC4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
   # ... (SH1) each relay restart reads the filter file again (a file removed during the capture: no line kept) ...
-  "PC5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
+  "PC5|scripts/mac/capture-lt1.sh|-v sys=\"\$SYS_LOG\" \"\$PROG\" &|-v sys=\"\$SYS_LOG\" -f \"\$FILTER\" &|zsh_suite"
   # ... lk1-background-run.sh's capture check says nothing when the report fails, finds the report by ${0:A:h} inside
   # its function (the function's name: the run's directory, not the script's), logs a line the report does not read,
   # or logs and notes an empty result.
