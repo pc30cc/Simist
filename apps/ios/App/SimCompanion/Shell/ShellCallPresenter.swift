@@ -6,6 +6,12 @@
 // system green, below 4.5:1, in a protected file) is never mounted on the product root: the root is replaced, not
 // overlaid, so each surface has at most one presenter. In a release build there is no live phone and the presenter
 // does nothing.
+//
+// The call screen can be asked for while a shell sheet is up (a CallKit answer, a call notification's tap: both set
+// `PhoneCenter.showCallScreen`). SwiftUI does not present a full-screen cover over a sheet, and does not try again when
+// the sheet goes (review R2-IOS-4, not seen on a device). So the return banner follows whether the cover is actually
+// on screen (`coverShown`, from the cover's own appear and disappear), not the request: once the sheet has gone the
+// banner leads back to the call, and its tap asks for the cover afresh.
 
 import SwiftUI
 import SimCompanionShell
@@ -24,15 +30,17 @@ struct ShellCallPresenter: ViewModifier {
 
 private struct LiveCallPresenter: ViewModifier {
     let phone: PhoneCenter
+    /// The cover with the call screen is on screen (not only asked for).
+    @State private var coverShown = false
 
     func body(content: Content) -> some View {
         let _ = phone.version
         let live = phone.screenCall != nil || phone.dialingNumber != nil
         content
             .safeAreaInset(edge: .top, spacing: 0) {
-                if live && !phone.showCallScreen {
+                if live && !coverShown {
                     Button {
-                        phone.showCallScreen = true
+                        returnToCall()
                     } label: {
                         Label {
                             Text(shell: .callReturn)
@@ -50,6 +58,19 @@ private struct LiveCallPresenter: ViewModifier {
             .fullScreenCover(isPresented: Binding(get: { phone.showCallScreen && live },
                                                   set: { phone.showCallScreen = $0 })) {
                 InCallView(phone: phone)
+                    .onAppear { coverShown = true }
+                    .onDisappear { coverShown = false }
             }
+    }
+
+    /// The banner's tap. A request made while a sheet was up is still set but was never presented: it is asked for
+    /// again on the next turn, so the cover's binding changes and SwiftUI presents it now.
+    private func returnToCall() {
+        guard phone.showCallScreen else {
+            phone.showCallScreen = true
+            return
+        }
+        phone.showCallScreen = false
+        Task { @MainActor in phone.showCallScreen = true }
     }
 }
