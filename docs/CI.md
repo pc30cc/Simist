@@ -28,7 +28,10 @@ made the repository **public** ("ریپو پابلیک کردم").
 A design-review set for the owner and the native reviewers of the D17 debug preview (owner decision D21); it is not
 part of `ci.yml` and never runs on a push.
 - Trigger: **manual start only** (`workflow_dispatch`), e.g. `gh workflow run ui-screenshots --ref claude/ws-u-ui`.
-  Permissions `contents: read`, checkout without its token, no secrets; one `macos-26` standard job, 45 min limit
+  GitHub starts a `workflow_dispatch` workflow only once its file is on the default branch: while the file exists only
+  on claude/ws-u-ui, the start is refused (2026-12-07: `gh workflow run ui-screenshots.yml --ref claude/ws-u-ui` →
+  HTTP 404 "workflow ui-screenshots.yml not found on the default branch"), so the set cannot be made before the branch
+  is merged, which waits for the owner. No other trigger is added for it. Permissions `contents: read`, checkout without its token, no secrets; one `macos-26` standard job, 45 min limit
   (free in the public repository, see below).
 - Steps: the secure-session xcframework (build only), `scripts/build-ios.sh simulator debug`, then
   `scripts/ci/ios-ui-screenshots.sh`: it creates its own iPhone simulator (newest installed iOS runtime), installs the
