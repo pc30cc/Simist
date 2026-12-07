@@ -25,6 +25,11 @@
 // (switch 2) stay; the shell's confirmations say both (`CopiesOutsideApp`).
 // Emergency numbers never get here (`ShellSource.call(_:sim:)` routes them to this iPhone's own Phone app first), and a
 // service code is never dialled from the shell (U9).
+//
+// NF-3 (owner decision D38): the shell's thread and Recents views on display (`ShellReadScreens`) go to `PhoneCenter`'s
+// own screen counts (`screenAppeared` / `screenDisappeared`, `ShownScreens`), with the development views': reading a
+// thread or seeing the missed calls in the shell clears the unread counts, sets the app badge and removes the delivered
+// notices as the development screens do.
 
 #if DEBUG
 import CoreBluetooth
@@ -176,6 +181,11 @@ final class LiveShellSource: ShellSource {
             phone.loadMore(.sms)
             return .handedOver
         }
+    }
+
+    /// NF-3: a shell screen on display or gone, counted with the development views' (`PhoneCenter.screenAppeared`).
+    func readScreen(_ screen: ReadScreen, shown: Bool) {
+        if shown { phone.screenAppeared(screen) } else { phone.screenDisappeared(screen) }
     }
 
     static func bluetoothAccess() -> BluetoothAccess {

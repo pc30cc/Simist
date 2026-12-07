@@ -391,8 +391,8 @@ final class PhoneCenter {
 
     /// The store's notices go to Notification Center. NF-3: the read state follows first ([followRead], or any notice),
     /// then only what still tells the person something is posted (`ConversationStore.needsPosting`): a text read as it
-    /// came in (its thread on screen, the app in front), a missed call seen as it came in (Recents on screen), or a
-    /// summary once no text is unread gets no notice.
+    /// came in (its thread on screen, the app in front), a missed call seen as it came in (a list that shows it on
+    /// screen), or a summary once no text is unread gets no notice.
     private func post(_ notices: [PhoneNotice], followRead: Bool) {
         if followRead || !notices.isEmpty { followReadState() }
         var skipped: [String: Int] = [:]
@@ -1096,7 +1096,7 @@ final class PhoneCenter {
     /// A sheet of these screens appeared, or its input changed (`heldInput`).
     func presentationOpened(_ id: UUID, holdsInput: Bool) {
         presentations[id] = holdsInput
-        screensHidden() // NF-3: a thread or the Recents list it covers is opened again when it closes
+        screensHidden() // NF-3: a thread it covers is opened again when it closes
     }
 
     /// A sheet of these screens closed: a waiting thread may come up. NF-3: a screen it covered is shown again.
@@ -1119,11 +1119,10 @@ final class PhoneCenter {
     }
 
     /// The app's scene is active again: the shown sheet's draft notice goes (the sheet holds the text). NF-3: the threads
-    /// and the Recents list on screen count as opened now.
+    /// and the missed-calls lists on screen count as opened now.
     func sceneBecameActive() {
         if let t = pendingThreads.head, t.id == threadTargetShown { notifier.removeReply(identifier: t.noticeID) }
         readScreens = []
-        store.readState.missedListHidden()
         followReadState()
     }
 
@@ -1157,52 +1156,61 @@ final class PhoneCenter {
 
     // MARK: NF-3: read state and the app icon badge
 
-    /// The threads and the Recents list on screen (`ThreadView`, `RecentsList`), counted by `ShownScreens`. Memory only.
+    /// The threads and the missed-calls lists on screen, counted by `ShownScreens`: the development views (`ThreadView`,
+    /// `RecentsList`) and the product shell's (`ShellReadScreens`, through `LiveShellSource`: its threads, its Recents
+    /// with the call log or its own list of missed calls), in the same counts. Memory only.
     @ObservationIgnored private var screens = ShownScreens()
     /// The threads read as shown at the last `followReadState`: one shown again after that (reopened, uncovered, the
     /// app back in front) has its notices of texts not held removed again.
     @ObservationIgnored private var readScreens: Set<String> = []
 
-    /// The threads and whether the Recents list are shown now: only with the app in front, and only while nothing
-    /// covers them (`ShownScreens`): an open sheet of these screens (`heldInput`: a composer, the USSD sheet, the call
-    /// screen, the scanner, a tapped notice's sheet), the call screen about to come up, or a Phone-app call's SIM choice.
-    private func shownNow() -> (threads: Set<String>, recents: Bool) {
-        guard UIApplication.shared.applicationState == .active else { return ([], false) }
+    /// The threads and the missed-calls lists shown now: only with the app in front, and only while nothing covers them
+    /// (`ShownScreens`): an open sheet of these screens (`heldInput`: a composer, the USSD sheet, the call screen, the
+    /// scanner, a tapped notice's sheet), the call screen about to come up (also the shell's, whose cover follows the
+    /// same request), or a Phone-app call's SIM choice. The shell's own sheets hide its screens (`ShellReadScreens`).
+    private func shownNow() -> (threads: Set<String>, lists: Set<MissedCallsList>) {
+        guard UIApplication.shared.applicationState == .active else { return ([], []) }
         let callScreen = showCallScreen && (screenCall != nil || dialingNumber != nil) // `CallScreenPresenter`'s rule
         let covering = presentations.count + (phoneAppCall == nil ? 0 : 1) + (callScreen ? 1 : 0)
-        return (screens.visibleThreads(covering: covering), screens.recentsVisible(covering: covering))
+        return (screens.visibleThreads(covering: covering), screens.visibleMissedLists(covering: covering))
     }
 
-    /// Conversation [id]'s thread appeared ([inNoticeSheet]: in a tapped notice's sheet, NF-2): once shown, its texts
-    /// are read and its notices go.
-    func threadAppeared(_ id: String, inNoticeSheet: Bool) {
-        screens.threadAppeared(id, inNoticeSheet: inNoticeSheet)
+    /// [screen] appeared (a thread, in a list's navigation or a tapped notice's sheet, or a list of missed calls), in the
+    /// development views or in the product shell: once shown, a thread's texts are read and its notices go; a list's
+    /// missed calls are seen and their notices go.
+    func screenAppeared(_ screen: ReadScreen) {
+        screens.appeared(screen)
         followReadState()
+    }
+
+    func screenDisappeared(_ screen: ReadScreen) {
+        screens.disappeared(screen)
+        screensHidden()
+    }
+
+    /// The development `ThreadView` of conversation [id] appeared ([inNoticeSheet]: in a tapped notice's sheet, NF-2).
+    func threadAppeared(_ id: String, inNoticeSheet: Bool) {
+        screenAppeared(.thread(id, inNoticeSheet: inNoticeSheet))
     }
 
     func threadDisappeared(_ id: String, inNoticeSheet: Bool) {
-        screens.threadDisappeared(id, inNoticeSheet: inNoticeSheet)
-        screensHidden()
+        screenDisappeared(.thread(id, inNoticeSheet: inNoticeSheet))
     }
 
-    /// The Recents list appeared: once shown, the missed calls it shows are seen and their notices go.
+    /// The development `RecentsList` appeared: the call log's list. With no call log served it shows no missed call,
+    /// and sees none (owner decision D38 item 3: the shell's list of their own shows them).
     func recentsAppeared() {
-        screens.recentsAppeared()
-        followReadState()
+        screenAppeared(.missedCalls(.callLog))
     }
 
     func recentsDisappeared() {
-        screens.recentsDisappeared()
-        screensHidden()
+        screenDisappeared(.missedCalls(.callLog))
     }
 
-    /// NF-3: the threads and the Recents list no longer shown (gone, or covered) count as opened again when shown again:
-    /// a thread's notices go again (`readScreens`), and the Recents list appears again (`ReadState.missedListHidden`:
-    /// with no call log served, the missed calls noted by then are seen then).
+    /// NF-3: the threads no longer shown (gone, or covered) count as opened again when shown again: a thread's notices
+    /// go again (`readScreens`).
     private func screensHidden() {
-        let shown = shownNow()
-        readScreens.formIntersection(shown.threads)
-        if !shown.recents { store.readState.missedListHidden() }
+        readScreens.formIntersection(shownNow().threads)
     }
 
     /// Badges were allowed (`LocalNotifier.onAuthorized`): the badge is set again, whatever was set before.
@@ -1228,13 +1236,12 @@ final class PhoneCenter {
     }
 
     /// The read state follows the screens and the store (`ConversationStore.refreshReadState`): the threads shown are
-    /// read, the missed calls the Recents list shows are seen, the notices of what was read or seen go, the badge is
-    /// set when it changed (once the texts can be counted), and the screens redraw.
+    /// read, the missed calls the lists shown show are seen (`ReadState.missedCallsSeen(in:)`), the notices of what was
+    /// read or seen go, the badge is set when it changed (once the texts can be counted), and the screens redraw.
     @discardableResult
     private func followReadState() -> ReadState.Refresh {
-        if commands.deviceStatus != nil, !serves(.callLogSync) { store.readState.noCallLog() } // no list will show them
         let shown = shownNow()
-        let r = store.refreshReadState(visible: shown.threads, missedListOpened: shown.recents)
+        let r = store.refreshReadState(visible: shown.threads, missedLists: shown.lists)
         for id in shown.threads.subtracting(readScreens).sorted() { removeConversationNotices(id) }
         readScreens = shown.threads
         notifier.removeTexts(r.read)

@@ -178,8 +178,7 @@ private final class Session {
         #expect(BadgeCounts(unreadTexts: Int.max, unseenMissedCalls: 1).badge == Int.max)
         #expect(BadgeCounts.zero.badge == 0)
         let r = ReadState()
-        r.noCallLog()
-        #expect(r.missedCallsSeen().isEmpty && r.missedCallsSeen().isEmpty)
+        #expect(r.missedCallsSeen().isEmpty && r.missedCallsSeen(in: Set(MissedCallsList.allCases)).isEmpty)
         r.read(conversation: aliceID, in: [sms(10)])
         r.read(conversation: aliceID, in: [sms(10)])
         #expect(r.counts([sms(10)]) == .zero)
@@ -443,43 +442,55 @@ private final class Session {
         #expect(run.post([], visible: [aliceID]).refresh.counts.unreadTexts == 0 && run.store.receivedRead(10))
     }
 
-    /// No call log served: the Recents list seen as it appears sees the missed calls noted by then (review round 2 (d):
-    /// one seen in the refresh before its notice is posted gets no notice); one that comes in while the list stays
-    /// shown keeps its notice and counts until the list appears again (the re-review: without a call log the list
-    /// shows nothing, owner question 3).
-    @Test func withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears() {
+    /// Owner decision D38 item 3 (NF-3 design 6, revisited): with no call log served, the call log's list shows no
+    /// missed call and sees none, whichever Recents shows it (the development one, or the shell's while it is hidden
+    /// behind the other mode); the shell's list of their own shows every one not seen and sees it while on display,
+    /// also one that comes in meanwhile (seen in the refresh before its notice is posted: no notice, as a text in an
+    /// open thread; review round 2 (d)).
+    @Test func withNoCallLogOnlyTheListOfTheirOwnSeesTheMissedCalls() {
         let s = ConversationStore()
         s.readState.textsSettled()
         let notices = s.observe(missed(7), authenticated: true)
         #expect(notices.map(\.identifier) == ["missed-070707070707"])
         #expect(s.needsPosting(notices[0]), "not seen yet")
-        s.readState.noCallLog() // `followReadState`: the status serves no call log
-        let r = s.refreshReadState(visible: [], missedListOpened: true) // the list appears
-        #expect(r.callsSeen == [callRef(7)] && r.counts.unseenMissedCalls == 0)
+        // The call log's list on display: no sync lists the call, so it shows nothing and sees nothing.
+        let callLog = s.refreshReadState(visible: [], missedLists: [.callLog])
+        #expect(callLog.callsSeen.isEmpty && callLog.counts.unseenMissedCalls == 1 && s.needsPosting(notices[0]))
+        #expect(s.refreshReadState(visible: [], missedListOpened: true).callsSeen.isEmpty)
+        // The list of their own on display: it shows the call, so it is seen (before its notice was posted).
+        let own = s.refreshReadState(visible: [], missedLists: [.missedCalls])
+        #expect(own.callsSeen == [callRef(7)] && own.counts.unseenMissedCalls == 0)
         #expect(!s.needsPosting(notices[0]), "seen before it was posted")
-        // A call while the list stays shown: not seen, posted, counted.
+        // A call while it stays shown: on it at once, seen, no notice.
         let next = s.observe(missed(8), authenticated: true)
-        s.readState.noCallLog()
-        let shown = s.refreshReadState(visible: [], missedListOpened: true)
-        #expect(shown.callsSeen.isEmpty && shown.counts.unseenMissedCalls == 1)
-        #expect(next.allSatisfy { s.needsPosting($0) })
-        // Left or covered (`missedListHidden`, `PhoneCenter.screensHidden`), then shown again: it appears, and sees it.
-        s.readState.missedListHidden()
-        s.readState.noCallLog()
-        #expect(s.refreshReadState(visible: [], missedListOpened: true).callsSeen == [callRef(8)])
-        // A refresh while it is not shown (covered, the app in the background) is leaving it too.
-        _ = s.observe(missed(9), authenticated: true)
-        s.readState.noCallLog()
-        #expect(s.refreshReadState(visible: [], missedListOpened: false).callsSeen.isEmpty)
-        s.readState.noCallLog()
-        #expect(s.refreshReadState(visible: [], missedListOpened: true).callsSeen == [callRef(9)])
-        // The call log served (no `noCallLog` before the refresh): an appearance sees only what its sync listed.
-        _ = s.observe(missed(10), authenticated: true)
-        s.readState.missedListHidden()
-        let served = s.refreshReadState(visible: [], missedListOpened: true)
-        #expect(served.callsSeen.isEmpty && served.counts.unseenMissedCalls == 1)
+        #expect(s.needsPosting(next[0]), "not seen until the refresh")
+        let shown = s.refreshReadState(visible: [], missedLists: [.missedCalls])
+        #expect(shown.callsSeen == [callRef(8)] && shown.counts.unseenMissedCalls == 0)
+        #expect(!next.contains { s.needsPosting($0) })
+        // Covered, gone, or the app not in front (`ShownScreens.visibleMissedLists` empty): counted, posted.
+        let later = s.observe(missed(9), authenticated: true)
+        let hidden = s.refreshReadState(visible: [], missedLists: [])
+        #expect(hidden.callsSeen.isEmpty && hidden.counts.unseenMissedCalls == 1 && s.needsPosting(later[0]))
+        // Both lists at once (two views while the root switches): the list of their own sees it.
+        #expect(s.refreshReadState(visible: [], missedLists: [.callLog, .missedCalls]).callsSeen == [callRef(9)])
         // A missed call without a reference cannot be seen: always posted.
         #expect(s.needsPosting(.missedCall(ref: Data(), number: "")))
+    }
+
+    /// The list of their own shows the unseen calls an earlier process noted (the store holds its own calls only, in
+    /// memory) as one line, and sees them with the rest: no badge is left that no list shows.
+    @Test func theListOfTheirOwnSeesTheCallsOfAnEarlierProcessToo() {
+        let marks = MemoryReadMarksStore(ReadMarks(unseenCalls: [callRef(5), callRef(6)]))
+        let s = ConversationStore(readMarks: marks)
+        s.readState.textsSettled()
+        #expect(s.missedCalls.isEmpty && s.unseenMissedCallsNotHeld == 2)
+        _ = s.observe(missed(7), authenticated: true)
+        #expect(s.missedCalls.count == 1 && s.unseenMissedCallsNotHeld == 2, "the held one is a row, not the line")
+        #expect(s.readState.unseenCallRefs == [callRef(5), callRef(6), callRef(7)])
+        let r = s.refreshReadState(visible: [], missedLists: [.missedCalls])
+        #expect(r.callsSeen == [callRef(5), callRef(6), callRef(7)] && r.counts.unseenMissedCalls == 0)
+        #expect(s.unseenMissedCallsNotHeld == 0 && s.missedCalls.count == 1, "seen, the row stays")
+        #expect(marks.marks == nil && marks.clears == 1, "written: nothing left to keep")
     }
 
     /// The summary of recovered texts tells nothing once no text is unread (all read as they came in).
@@ -563,11 +574,8 @@ private final class Session {
         r.callLogChanged()
         r.callLogSynced()
         #expect(r.refresh([], visible: [], missedListOpened: true).callsSeen == [callRef(4)])
-        // No call log served: no list shows them, so the list seen as it appears (left, then shown again) sees the calls
-        // noted by then.
-        r.missedListHidden()
-        r.noCallLog()
-        let all = r.refresh([], visible: [], missedListOpened: true)
+        // No call log served (D38 item 3): the shell's list of their own shows every one, so it sees this one too.
+        let all = r.refresh([], visible: [], missedLists: [.missedCalls])
         #expect(all.callsSeen == [callRef(5)] && all.counts.unseenMissedCalls == 0)
         // Its dataset_changed lost with the session that ended: the next session counts it written.
         r.noteMissedCall(callRef(7))
@@ -1020,5 +1028,46 @@ private final class Session {
         #expect(!s.recentsVisible(covering: 0))
         s.recentsAppeared()
         #expect(s.recentsVisible(covering: 0), "never below zero")
+    }
+
+    /// Each list of missed calls is counted on its own (D38 item 3), and covered as the Recents list is.
+    @Test func eachMissedCallsListCountsOnItsOwn() {
+        var s = ShownScreens()
+        #expect(s.visibleMissedLists(covering: 0).isEmpty)
+        s.appeared(.missedCalls(.missedCalls))
+        #expect(s.visibleMissedLists(covering: 0) == [.missedCalls] && !s.recentsVisible(covering: 0))
+        #expect(s.visibleMissedLists(covering: 1).isEmpty, "a sheet over it")
+        s.threadAppeared("b", inNoticeSheet: true) // a tapped notice's sheet over it
+        #expect(s.visibleMissedLists(covering: 0).isEmpty && s.visibleMissedLists(covering: 1).isEmpty)
+        s.threadDisappeared("b", inNoticeSheet: true)
+        // The development Recents and the shell's call log are one list, one count each.
+        s.recentsAppeared()
+        s.appeared(.missedCalls(.callLog))
+        #expect(s.visibleMissedLists(covering: 0) == [.callLog, .missedCalls] && s.recentsVisible(covering: 0))
+        s.disappeared(.missedCalls(.callLog))
+        #expect(s.recentsVisible(covering: 0), "the other view still shows it")
+        s.recentsDisappeared()
+        #expect(s.visibleMissedLists(covering: 0) == [.missedCalls])
+        s.disappeared(.missedCalls(.missedCalls))
+        s.disappeared(.missedCalls(.missedCalls)) // one too many: nothing
+        #expect(s.visibleMissedLists(covering: 0).isEmpty)
+        s.appeared(.missedCalls(.missedCalls))
+        #expect(s.visibleMissedLists(covering: 0) == [.missedCalls], "never below zero")
+    }
+
+    /// A thread reported by screen is the same count as by the development calls: the shell's thread and the
+    /// development one of the same conversation are counted together, the notice sheet's apart.
+    @Test func aThreadByScreenIsTheSameCount() {
+        var s = ShownScreens()
+        s.appeared(.thread("a", inNoticeSheet: false)) // the shell's thread
+        s.threadAppeared("a", inNoticeSheet: false) // the development one
+        s.threadAppeared("a", inNoticeSheet: true) // a tapped notice's sheet
+        #expect(s.visibleThreads(covering: 1) == ["a"])
+        s.disappeared(.thread("a", inNoticeSheet: true))
+        s.threadDisappeared("a", inNoticeSheet: false)
+        #expect(s.visibleThreads(covering: 0) == ["a"], "the shell's still shows it")
+        s.disappeared(.thread("a", inNoticeSheet: false))
+        #expect(s.visibleThreads(covering: 0).isEmpty)
+        #expect(s == ShownScreens(), "nothing left over")
     }
 }

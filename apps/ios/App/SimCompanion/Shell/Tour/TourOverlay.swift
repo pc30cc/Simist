@@ -28,11 +28,13 @@ struct TourPresenter: ViewModifier {
                 if model.tour != nil && !voiceOver {
                     TourSpotlight(model: model)
                         .sheetSampleBanner(model) { model.skipTour() } // over the scrim too (HC2-4)
+                        .shellReadCover(model.readScreens) // NF-3: the tab under the scrim is not on display
                 }
             }
             .sheet(isPresented: Binding(get: { model.tour != nil && voiceOver },
                                         set: { shown in if !shown && model.tour != nil { model.skipTour() } })) {
                 TourPagedSheet(model: model)
+                    .shellReadCover(model.readScreens)
             }
     }
 }

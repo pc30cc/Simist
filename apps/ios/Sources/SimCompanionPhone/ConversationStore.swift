@@ -1110,9 +1110,23 @@ public final class ConversationStore {
     public var badgeCounts: BadgeCounts { readState.counts(messages.values) }
 
     /// The read state follows the screens ([visible]: conversations whose thread is on screen with the app in front;
-    /// [missedListOpened]: the missed-calls list is shown) and the store's texts (`ReadState.refresh`).
+    /// [missedLists]: the lists of missed calls on screen, `ShownScreens.visibleMissedLists`) and the store's texts
+    /// (`ReadState.refresh`).
+    public func refreshReadState(visible: Set<String>, missedLists: Set<MissedCallsList>) -> ReadState.Refresh {
+        readState.refresh(messages.values, visible: visible, missedLists: missedLists)
+    }
+
+    /// `refreshReadState` with the call log's list on display ([missedListOpened]) or no missed-calls list.
     public func refreshReadState(visible: Set<String>, missedListOpened: Bool) -> ReadState.Refresh {
-        readState.refresh(messages.values, visible: visible, missedListOpened: missedListOpened)
+        refreshReadState(visible: visible, missedLists: missedListOpened ? [.callLog] : [])
+    }
+
+    /// Owner decision D38 item 3: missed calls not seen here whose call this store no longer holds (`missedCalls` is
+    /// memory only, so these were noted by an earlier process). The shell's list of missed calls shows them as one line
+    /// under its rows, so that the list shows every missed call not seen (`ReadState.missedCallsSeen(in:)`).
+    public var unseenMissedCallsNotHeld: Int {
+        let held = Set(missedCalls.map(\.callRef))
+        return readState.unseenCallRefs.filter { !held.contains($0) }.count
     }
 
     /// The gateway ids of the received texts held in conversation [id] (`Conversation.id`): the notices that go when its

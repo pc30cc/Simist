@@ -18,6 +18,9 @@
     CI's iOS simulator build** (§7). Here on Linux each changed App file was only checked with `swiftc -parse`. Never
     run.
   - **Nothing is DEVICE_VERIFIED.** The device test plan is in §8.
+- **Follow-up on `claude/nf3-shell`** (from local `main` 4b1c9a30, after owner decision D38): NF-3 in the product
+  shell's thread and Recents, and D38 item 3 (a list of missed calls of its own while no call log is served), §14.
+  Design 6, §1, §3, §6, §8, §9 and §10 are updated for it.
 
 ## 1. What was built
 
@@ -25,13 +28,14 @@
 |---|---|---|
 | Read marks | `ReadMarks` (pure) | Per Android conversation (the gateway's `thread_id`, which `WireMapping.sms` fills with Android's provider thread id) a mark: the highest gateway SMS id held in that conversation, received or sent, when it was last read on this iPhone. Every text of that conversation up to it is read here, as Android's own "mark read up to an id" works. Plus the `call_ref`s of missed calls not seen here, oldest first. Bounds: 1 000 conversations (beyond it the one read longest ago goes, never the one just read: `order`, which the file keeps), 50 missed calls (as the store keeps 50). A mark is only ever raised |
 | Stored marks | `ReadMarksFile` (pure, Foundation) | One file `sc-read-marks-v1` in Application Support, JSON `{"v":1,"threads":[{"t":…,"to":…}],"calls":["<hex>"]}` (the threads in the order read, longest ago first): gateway ids only, no number, text, name or time. As `SmsNoticeMarkFile` and `NoticeKeyFile`: atomic write, `completeFileProtectionUntilFirstUserAuthentication` (iOS), `isExcludedFromBackup` set after every write (file deleted if that fails). Empty marks delete the file. A damaged file, another version, a file beyond the bounds or bad hex reads as no marks (the next write replaces it). A file that is there but cannot be read (before the first unlock) is **never** replaced: the marks made meanwhile wait in memory and are merged when it can be read (NB17–NB19) |
-| Read state | `ReadState` (pure, final class), held by `ConversationStore.readState` | Unread = the store's own notion (a received inbox text the Android phone has not marked read) less what was read here. `refresh(_:visible:missedListOpened:)` reads the conversations shown, sees the missed calls the list can show while it is shown (design 6), and returns the counts, the texts read since the last refresh (here or by the Android read flag: their notices go), the missed calls seen (their `call_ref`s: exactly their notices go), and the badge to set (nil: leave it). `replied(to:)`: a Reply sent reads its conversation up to the text replied to. Before the texts can be counted from (`textsKnown`), an open or a Reply reads the texts held only, in memory, and the conversation's mark rises once they can (`foldEarlyReads`, design 5). `arrived(_:)`: a text new to this iPhone, as the store decides (design 3). In memory only: texts with `thread_id` 0 or read before the texts were known (`readHere`), the conversations read then (`readEarly`), texts that came in late (below), which missed calls the list can show, what the last refresh counted, the badge set last |
+| Read state | `ReadState` (pure, final class), held by `ConversationStore.readState` | Unread = the store's own notion (a received inbox text the Android phone has not marked read) less what was read here. `refresh(_:visible:missedLists:)` reads the conversations shown, sees the missed calls the lists on display show (design 6; `refresh(_:visible:missedListOpened:)` is the call log's list alone), and returns the counts, the texts read since the last refresh (here or by the Android read flag: their notices go), the missed calls seen (their `call_ref`s: exactly their notices go), and the badge to set (nil: leave it). `replied(to:)`: a Reply sent reads its conversation up to the text replied to. Before the texts can be counted from (`textsKnown`), an open or a Reply reads the texts held only, in memory, and the conversation's mark rises once they can (`foldEarlyReads`, design 5). `arrived(_:)`: a text new to this iPhone, as the store decides (design 3). In memory only: texts with `thread_id` 0 or read before the texts were known (`readHere`), the conversations read then (`readEarly`), texts that came in late (below), which missed calls the list can show, what the last refresh counted, the badge set last |
 | Badge arithmetic | `BadgeCounts` | `unreadTexts` and `unseenMissedCalls`, each clamped at 0; `badge` is their sum (`Int.max` on overflow). Each gateway id and each `call_ref` once. Also what the UI shell's tab badges can show (§9) |
 | When the badge is set | `ReadState.textsCountable(_:)`, `textsSettled`, `badgeNotShown`; `PhoneCenter.followTextsSettled` | First only once both are known: the stored marks (the file can be read) and the texts, i.e. the session of the stored pairing is up with the Android phone's status and its SMS cursor sync has sent its last page (`needsSync` without `.sms`: a page without `has_more`) or is not served. Never at the session's page cap (a capped sync pages upward, so the newest texts are not held) and never after a refusal (the client keeps `.sms` and asks again). Until then iOS keeps the badge it showed (after a relaunch the store starts empty: a badge from an empty store would be wrong). Then the badge is set only when its value changed, and again after iOS reported an error (at the next refresh) or when badges are allowed (`LocalNotifier.onAuthorized`, at once) |
 | Which notices go | `ReadNotices` (pure); `LocalNotifier.removeTexts`, `removeNotices(_:kind:)`, `removeDelivered(kind:_:)` | A text read: `sms-<id>`. A thread shown: the notices of its held texts, in whatever thread they were posted (also the shared one); never one of a text not held (review round 2: whether it is read is not known; the sweep removes it once it is held and read). Missed calls seen: exactly their `missed-<prefix>` notices (also one still pending), never one posted for a call not seen. Once the texts can be counted, and when the last unread text is read: the notices of held texts read (on the Android phone or here: `ConversationStore.receivedRead`), and the summary `sms-more-…` once none is unread. **Never** a draft (`sms-reply-…`, NF-2), a call notice or a test notice |
-| Screens shown | `ShownScreens` (pure) | The threads on display (the messages list's, and a tapped notice's sheet's, NF-2) and the Recents list, a count each, and the rule for "covered": with `covering` sheets or dialogs open, the notice sheet's thread counts while nothing else is over it (`covering` ≤ 1, the sheet itself), the list's thread and the Recents list only while nothing is open (`covering` 0) and no notice sheet shows a thread |
-| App glue | `PhoneCenter` (debug), `LocalNotifier`, `ThreadView` and `RecentsList` | `ThreadView.onAppear/onDisappear` → `threadAppeared/threadDisappeared(conversationID, inNoticeSheet: onText != nil)`; `RecentsList.onAppear/onDisappear` → `recentsAppeared/recentsDisappeared`. `PhoneCenter.shownNow()`: nothing with the app not in front (`applicationState != .active`); `covering` = the open sheets of these screens (`presentations`, `heldInput`: a composer, the USSD sheet, the call screen, the scanner, a tapped notice's sheet) + the Phone-app call's SIM choice + the call screen about to come up (`showCallScreen` with a call, `CallScreenPresenter`'s rule). `followReadState()` reads what is shown, removes the notices, sets the badge; it runs on each SMS page, SMS event, missed call and call-log page (before the store's notices are posted; then only what `ConversationStore.needsPosting` keeps is posted: a text read, a missed call seen or the summary with nothing unread is not, design 13), when a screen appears, a sheet or the SIM choice closes, the app comes to the front, a Reply is sent and badges are allowed. A thread shown again (reopened, uncovered, the app back in front) has its thread's notices removed again. The Recents list shown again counts as appearing (`screensHidden` → `ReadState.missedListHidden`, design 6). Call log: a cursor request → `callLogRequested`, its last page → `callLogSynced`, `dataset_changed(CALL_LOG)` → `callLogChanged`, a new session → `sessionStarted`, no call log served → `noCallLog`. `PhoneCenter.clear()` sets the badge to 0 |
-| Store wiring | `ConversationStore` | `init(noticeMarks:readMarks:nowMs:)`; `Conversation.unread` leaves out texts read here; a new `missed_call` is noted unseen; `badgeCounts`, `refreshReadState`, `receivedIDs(conversation:)`, `receivedRead(_:)`, `needsPosting(_:)`; the store tells the read state which texts are new to this iPhone (`arrived`, from its `sms_event` path and its recovery, design 3); `clear()` clears the read state and deletes the file; `CURSOR_INVALID` keeps the marks (design 4) |
+| Screens shown | `ShownScreens` (pure) | The screens on display (`ReadScreen`, since `claude/nf3-shell`): the threads (the messages list's or the product shell's, and a tapped notice's sheet's, NF-2) and the lists of missed calls by kind (`MissedCallsList`: the call log's, which the development Recents and the shell's Recents with the call log show, and the shell's list of their own, D38 item 3), a count each, from the development views and the shell alike, and the rule for "covered": with `covering` sheets or dialogs open, the notice sheet's thread counts while nothing else is over it (`covering` ≤ 1, the sheet itself), the list's thread and the lists of missed calls only while nothing is open (`covering` 0) and no notice sheet shows a thread |
+| App glue | `PhoneCenter` (debug), `LocalNotifier`, `ThreadView` and `RecentsList` | `ThreadView.onAppear/onDisappear` → `threadAppeared/threadDisappeared(conversationID, inNoticeSheet: onText != nil)`; `RecentsList.onAppear/onDisappear` → `recentsAppeared/recentsDisappeared` (the call log's list); the product shell's screens → `screenAppeared/screenDisappeared(ReadScreen)` (§14), into the same counts. `PhoneCenter.shownNow()`: nothing with the app not in front (`applicationState != .active`); `covering` = the open sheets of these screens (`presentations`, `heldInput`: a composer, the USSD sheet, the call screen, the scanner, a tapped notice's sheet) + the Phone-app call's SIM choice + the call screen about to come up (`showCallScreen` with a call, `CallScreenPresenter`'s rule). `followReadState()` reads what is shown, removes the notices, sets the badge; it runs on each SMS page, SMS event, missed call and call-log page (before the store's notices are posted; then only what `ConversationStore.needsPosting` keeps is posted: a text read, a missed call seen or the summary with nothing unread is not, design 13), when a screen appears, a sheet or the SIM choice closes, the app comes to the front, a Reply is sent and badges are allowed. A thread shown again (reopened, uncovered, the app back in front) has its thread's notices removed again. (The re-review's appearance rule for no call log, `missedListHidden` and `noCallLog`, is gone since D38 item 3, design 6.) Call log: a cursor request → `callLogRequested`, its last page → `callLogSynced`, `dataset_changed(CALL_LOG)` → `callLogChanged`, a new session → `sessionStarted`. `PhoneCenter.clear()` sets the badge to 0 |
+| Shell screens (`claude/nf3-shell`) | `ShellReadScreens` (SimCompanionShell, pure), `ShellReadReporting.swift`, `LiveShellSource`, `DemoShellSource` | The shell's thread and Recents views report what they show while on display, its own sheets and overlays that they cover them; each view's appearance is told once and released only after it was told; the live source passes the reports to `PhoneCenter`, the sample phone notes them and changes nothing (§14) |
+| Store wiring | `ConversationStore` | `init(noticeMarks:readMarks:nowMs:)`; `Conversation.unread` leaves out texts read here; a new `missed_call` is noted unseen; `badgeCounts`, `refreshReadState`, `unseenMissedCallsNotHeld` (D38 item 3), `receivedIDs(conversation:)`, `receivedRead(_:)`, `needsPosting(_:)`; the store tells the read state which texts are new to this iPhone (`arrived`, from its `sms_event` path and its recovery, design 3); `clear()` clears the read state and deletes the file; `CURSOR_INVALID` keeps the marks (design 4) |
 
 ## 2. Design choices
 
@@ -79,11 +83,15 @@
    session takes to come up), or at once for calls stored by an earlier process; the calls written when a cursor
    request goes out are listed when that sync's last page comes (the cursor pages upward, so a later page request
    reads them too). Until then they count, and keep their notices. A missed call reported while Recents stays shown
-   is seen once its row is listed, and its notice goes. When the Android phone serves no call log, no list will show
-   them: the missed calls noted when Recents **appears** (shown after it was left or covered, or with the app back in
-   front: `ReadState.missedListHidden`, `PhoneCenter.screensHidden`) are seen then; one that comes in while Recents
-   stays shown keeps its notice and counts until Recents appears again (re-review: Recents shows nothing then; owner
-   question 3; NB44, NB70–NB72).
+   is seen once its row is listed, and its notice goes. **Revisited for owner decision D38 item 3** (`claude/nf3-shell`,
+   §14): a missed call counts as seen once **a list that shows it** is on screen. When the Android phone serves no call
+   log, the call log's list (the development Recents, or the shell's Recents in the other mode) shows none of them and
+   sees none; the product shell's Recents shows instead the missed calls learned from call events in a list of their
+   own (`MissedCallsList.missedCalls`), which shows every missed call not seen (the store's calls as rows; those an
+   earlier process noted, which the store no longer holds, as one line), so while it is on display every one is seen,
+   also one that comes in meanwhile (seen in the refresh before its notice: no notice, as a text in an open thread).
+   This replaces the re-review's rule (the calls noted when Recents appears; `noCallLog`, `missedListHidden`; NB44 and
+   NB70–NB72 retired).
 7. **The badge counts what the in-app dots count.** History that is unread on the Android phone counts too, also rows
    older than the pairing that the first 90-day sync brings (owner question 1, §9).
 8. **Logs carry counts and classes only:** `NOTIFY badge count=N ok=…`, `NOTIFY removed kind=sms_read count=N`,
@@ -99,7 +107,8 @@
 10. **No "Mark as read" notification action** (as in NF-2): reading follows opening the thread, or a Reply sent from
     the notice (review round 1, finding 9: the conversation is read up to the text replied to, as Messages does; a
     later text stays unread) (owner question 2).
-11. **No new strings, no change to `SimCompanionApp` or `LinkSessionView`** (the dev-UI contract, §10).
+11. **No new strings, no change to `SimCompanionApp` or `LinkSessionView`** (the dev-UI contract, §10). The shell's
+    list of D38 item 3 adds four Shell strings (§14); still no change to those files.
 12. **At the bound the conversation read longest ago goes** (review round 1, finding 3), never the one just read:
     reading a conversation, also without a new text, makes it the one read last; the file keeps that order. A read
     that changes nothing (already the one read last, mark unchanged) writes nothing. A change of the order alone (a
@@ -107,9 +116,8 @@
     `ReadMarks ==` compares the marks and calls only, as the tests compare them).
 13. **Nothing is posted that no longer tells anything** (review round 2): `PhoneCenter.post` lets the read state
     follow the screens first, then posts only what `ConversationStore.needsPosting` keeps: a text not read (here or on
-    the Android phone), a missed call not seen (with no call log served, one noted before Recents appeared is seen in
-    the refresh before its notice), a missed call without a reference, and the summary before the texts are known or
-    while a text is unread.
+    the Android phone), a missed call not seen (one a list on display shows is seen in the refresh before its
+    notice), a missed call without a reference, and the summary before the texts are known or while a text is unread.
 
 ### Known edges (documented, not handled)
 - The Android SMS table can reuse the id of a deleted newest row (WS-I §3; the store's `aReusedIdIsNotifiedAgain`). A
@@ -138,6 +146,12 @@
 - After a relaunch the call log's first sync is the gateway's recent-calls read (one page of its newest rows): an unseen
   missed call older than those is counted seen once that sync ends although the list may not show it.
 - The marks are not deleted when only the gateway unpairs (as C7, RC14).
+- No call log served (D38 item 3): the development Recents shows no missed call and sees none, so in the development
+  views they count until the shell's Recents is opened or Unpair. The shell's list of their own sees every missed call
+  not seen while it is on display, also one its search or the scroll position hides (as a thread's texts above the
+  scroll position are read).
+- A Recents view that changes mode while on display (the status lists the call log again, or no longer) is the old list
+  going and the new one appearing; a call seen by the list of their own stays seen when the call log comes back.
 
 ## 3. Goals → code → tests
 
@@ -148,8 +162,8 @@
 | A Reply sent reads its conversation up to the text replied to | `ReadState.replied(to:)` | `aReplyReadsItsConversationUpToTheTextRepliedTo` |
 | A text new to this iPhone below a mark is late, also one counted in the summary; what an earlier process knew, or a backlog text read in its thread, is not | `ConversationStore` (its `sms_event` path, `recover`), `ReadState.arrived` | `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` (a real recovery and a late event), `recoveredTextsCountedInTheSummaryComeInLateToo`, `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain` |
 | Before the texts are known an open or a Reply reads the held texts only; the marks rise later, never over a text not shown | `ReadState.read(conversation:in:)`, `replied(to:)`, `foldEarlyReads` | `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds`, `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead` |
-| What is read or seen as it comes in is not posted; nor the summary with nothing unread | `ConversationStore.needsPosting`, `ReadState.isUnseen` | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears`, `theSummaryIsNotPostedOnceNoTextIsUnread`, `aBacklogTextReadInItsThread…` |
-| The shown missed list sees only the calls it can show; with no call log served, those noted when it appears | `ReadState.callLogRequested`, `callLogSynced`, `callLogChanged`, `sessionStarted`, `noCallLog`, `missedListHidden`, `missedCallsSeen` | `openingTheMissedListSeesTheMissedCallsItShows`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| What is read or seen as it comes in is not posted; nor the summary with nothing unread | `ConversationStore.needsPosting`, `ReadState.isUnseen` | `withNoCallLogOnlyTheListOfTheirOwnSeesTheMissedCalls`, `theSummaryIsNotPostedOnceNoTextIsUnread`, `aBacklogTextReadInItsThread…` |
+| Each list of missed calls on display sees the calls it shows: the call log's those its sync listed; with no call log served the shell's list of their own every one not seen, those of an earlier process too (D38 item 3) | `ReadState.callLogRequested`, `callLogSynced`, `callLogChanged`, `sessionStarted`, `missedCallsSeen(in:)`, `unseenCallRefs`; `ConversationStore.unseenMissedCallsNotHeld` | `openingTheMissedListSeesTheMissedCallsItShows`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogOnlyTheListOfTheirOwnSeesTheMissedCalls`, `theListOfTheirOwnSeesTheCallsOfAnEarlierProcessToo` |
 | The Android read flag clears the same way (page and CHANGED event) | `ReadState.isUnread`, `refresh` (`read`) | `aTextReadOnTheAndroidPhoneClearsTheSameWay` |
 | `CURSOR_INVALID` keeps the marks and the missed calls | `ConversationStore` (no reset) | `aSyncThatCannotResumeKeepsTheMarks` |
 | The badge waits until the texts can be counted, then is set only when it changed, and again when not shown | `ReadState.textsCountable`, `textsSettled`, `badge`, `badgeNotShown` | `theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges`, `theTextsCanBeCountedOnceTheSessionsSmsSyncHasEnded`, `aBadgeNotShownIsSetAgain` |
@@ -159,10 +173,13 @@
 | At the bound the conversation read longest ago goes, never the one just read; the order survives a relaunch | `ReadMarks.read(thread:through:)`, `order`, `ReadMarksFile` | `atTheBoundTheConversationReadLongestAgoGoesNeverTheOneJustRead` |
 | A file that cannot be read is never replaced; marks made meanwhile are merged (an order-only change too) | `ReadMarksFile.load`, `ReadState.prepare`, `save` | `aFileThatCannotBeReadIsNeverReplaced` (a directory in the file's place, as `NoticeKeyFileTests`; and the memory store), `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
 | Which notices go | `ReadNotices`, `ConversationStore.receivedIDs` | `openingAThreadRemovesItsTextNoticesOnly`, `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `seenMissedCallsRemoveExactlyTheirNotices`, `theSweepRemovesNoticesOfTextsReadAndTheSummaryWhenNoneIsUnread` (suite `ReadNoticesTests`) |
-| A covered thread or Recents list is not shown | `ShownScreens` | `aThreadCountsOnlyWhileNothingCoversIt`, `theRecentsListCountsOnlyWhileNothingCoversIt` (suite `ShownScreensTests`) |
-| App glue: screens, badge, removal, no notice for a text read as it came | `PhoneCenter`, `LocalNotifier`, `ThreadView`, `RecentsList` | compile only (CI's simulator build); device plan §8 |
+| A covered thread or list of missed calls is not shown; each list counted on its own; a thread by screen is the same count | `ShownScreens` | `aThreadCountsOnlyWhileNothingCoversIt`, `theRecentsListCountsOnlyWhileNothingCoversIt`, `eachMissedCallsListCountsOnItsOwn`, `aThreadByScreenIsTheSameCount` (suite `ShownScreensTests`) |
+| The shell's screens: told once, released only after told, hidden under the shell's sheets, a mode change as the old list going; the same counts as the development views; the sample phone changes nothing | `ShellReadScreens`, `DemoShellSource.readScreen` | `ShellReadScreensTests.swift` (suite `ShellReadScreensTests`, §14) |
+| Recents without a call log (D38 item 3): the mode, the rows newest first, the earlier line, the empty states | `RecentsMode`, `RecentsPresenter.missedList` | `ShellReadScreensTests.swift` (suite `RecentsWithoutCallLogTests`, §14) |
+| App glue: screens, badge, removal, no notice for a text read as it came | `PhoneCenter`, `LocalNotifier`, `ThreadView`, `RecentsList`; the shell's `ShellReadReporting.swift`, `ShellThreadView`, `ShellRecentsView`, `LiveShellSource` | compile only (CI's simulator build); device plan §8 |
 
-Three suites, `ReadStateTests` (29 tests), `ReadNoticesTests` (4 tests) and `ShownScreensTests` (2 tests), with the
+Three suites, `ReadStateTests` (30 tests since `claude/nf3-shell`; 29 before), `ReadNoticesTests` (4 tests) and
+`ShownScreensTests` (4 tests; 2 before), plus the shell's two (§14), with the
 fictional numbers +15550100042 and +15550100077, invented texts and made-up ids only. Since review round 2 the tests
 of late texts, backlog texts and texts read before they are known drive the store as the app does (`Session`: a real
 `CommandClient` session, its SMS cursor sync and `sms_event`s, the store's notice mark and recovery, and
@@ -223,6 +240,10 @@ All are on the pure part and the store: the App glue cannot run on Linux.
   `arrived`), NB46 and NB47 (`readThrough`: now the fold's order and the late event); NB10 and NB38 follow renames.
 - The re-review retargeted NB46 (the fold's order, on its own line now), NB47 (both `arrived` calls of the event
   path), NB58 and NB59 (the event's two guards, now one line each) and added NB68–NB72.
+- `claude/nf3-shell` (D38 item 3, §14) retargeted NB8 (`missedCallsSeen(in:)` in `refresh`), NB9 (the seen calls
+  removed), NB40 (the call log's list sees every unseen call, listed or not) and NB50 (the lists counted under a sheet),
+  and **retired NB44 and NB70–NB72**: the code they mutated (the appearance rule for no call log) is gone. Their rows
+  below keep the a6e027d results; the NB entries ran again with the NS entries at 81e16a7 (§14).
 
 | Id | Mutation | Clone | Run (exit) | Failing tests |
 |---|---|---|---|---|
@@ -269,7 +290,7 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 | NB41 | a call whose row may not be written yet listed | a6e027d | exit 1, 5 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
 | NB42 | the call log's `dataset_changed` ignored | a6e027d | exit 1, 8 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `openingTheMissedListSeesTheMissedCallsItShows` |
 | NB43 | a call of this session taken as written at once | a6e027d | exit 1, 5 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` |
-| NB44 | no call log served: nothing ever seen | a6e027d | exit 1, 8 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB44 | no call log served: nothing ever seen (retired by `claude/nf3-shell`) | a6e027d | exit 1, 8 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
 | NB45 | a badge not shown never set again | a6e027d | exit 1, 1 issue | `aBadgeNotShownIsSetAgain` |
 | NB46 | the marks of conversations read early raised over a text not shown (the fold's order reversed) | a6e027d | exit 1, 4 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead`, `openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds` |
 | NB47 | no received event flagged late (a late one, a reused id) | a6e027d | exit 1, 4 issues | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread`, `aReplyReadsItsConversationUpToTheTextRepliedTo`, `aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain`, `aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain` |
@@ -295,9 +316,9 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 | NB67 | a file with more conversations than the bound read | a6e027d | exit 1, 1 issue | `theFileRoundTripsWithinItsBounds` |
 | NB68 | a later SMS that reuses a deleted row's id, notified as new, not flagged (read by the old mark) | a6e027d | exit 1, 1 issue | `aNewTextThatReusesADeletedRowsIdIsPostedAndUnread` |
 | NB69 | the fold not run again once stopped below a text not shown | a6e027d | exit 1, 2 issues | `aTextShownBeforeTheTextsAreKnownStaysReadOnceTheTextsBelowItAreRead` |
-| NB70 | no call log: a missed call that comes in while the list stays shown seen | a6e027d | exit 1, 3 issues | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
-| NB71 | no call log: the list shown again not counted as appearing | a6e027d | exit 1, 4 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
-| NB72 | the status's lack of a call log kept after it changed | a6e027d | exit 1, 1 issue | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB70 | no call log: a missed call that comes in while the list stays shown seen (retired by `claude/nf3-shell`) | a6e027d | exit 1, 3 issues | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB71 | no call log: the list shown again not counted as appearing (retired by `claude/nf3-shell`) | a6e027d | exit 1, 4 issues | `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync`, `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
+| NB72 | the status's lack of a call log kept after it changed (retired by `claude/nf3-shell`) | a6e027d | exit 1, 1 issue | `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears` |
 
 - **Result:** 72 of 72 compiled and failed the tests named, all at a6e027d (the clone clean after each restore).
 
@@ -344,6 +365,10 @@ All are on the pure part and the store: the App glue cannot run on Linux.
   - that Android writes a missed call's call-log row within the seconds a new session takes to come up (design 6);
   - that `ThreadView`'s `onAppear` in a tapped notice's sheet comes before or after the sheet's own `heldInput`
     report without changing the result (the sheet's thread counts with `covering` 0 or 1).
+- **The shell's glue** (`claude/nf3-shell`, §14): that `onAppear`/`onDisappear` of the shell's thread, its Recents
+  in a tab of the `TabView`, and its sheets and the tour overlay come as `ShellReadScreens` assumes (a view's
+  appearance at most repeated, a sheet's appearance and disappearance paired), and that `onChange` of the Recents mode
+  reaches a view in a tab not shown (`update` ignores it then) [I].
 - **The settle rule against a real link:** whether `needsSync` loses `.sms` at the end of every session's sync on the
   phones, and how long a relaunch shows the old badge.
 
@@ -363,9 +388,17 @@ All are on the pure part and the store: the App glue cannot run on Linux.
 4a. A missed call while Recents is on screen: its notice comes, and goes once the call appears in the list.
 4b. Reply to a text from its notice (unlocked): once it is sent, the badge drops by that conversation's unread texts
    up to it.
-4c. With the Android phone's call-log permission off (no call log served): a missed call while Recents is on screen
-   gets its notice and counts in the badge. Leave Recents and open it again: it is seen, its notice goes and the badge
-   drops (`PHONE missed calls seen count=1`).
+4c. With the Android phone's call-log permission off (no call log served; D38 item 3, `claude/nf3-shell`), in the
+   product shell (live): Calls shows the header "Full call history isn't available" and the missed calls instead of
+   the call log, with no All / Missed control. A missed call while it is on screen gets no notice and does not count
+   (`NOTIFY not posted kind=missed_call reason=seen`). Go to another tab, get a missed call: its notice comes and the
+   badge rises; open Calls: it is seen, its notice goes and the badge drops (`PHONE missed calls seen count=1`). Open
+   the keypad over Calls and get a missed call: notice and badge; close the keypad: seen. In the development Recents
+   with no call log: a missed call is never seen there.
+4d. In the product shell (live), as steps 2 and 4: open a conversation with unread texts: its count, the badge and its
+   notices go as in the development views; a text that comes in while it is on screen gets no notice; open the
+   composer, the pair step or the link details over it and get a text: notified and counted until the sheet closes.
+   In the sample phone nothing of the live phone's badge, counts or notices changes.
 5. Relaunch (iOS ends the app for memory, or a debug relaunch): the texts read in step 2 stay read; a missed call not
    seen stays counted, also when Recents is opened before the call log's sync has brought it; the badge is unchanged
    until the SMS sync's last page, then the same.
@@ -382,11 +415,11 @@ All are on the pure part and the store: the App glue cannot run on Linux.
    large badge at the first pairing. The alternative is to count only texts dated after the pairing's floor (C7).
 2. **A "Mark as read" notification action?** Not added (NF-2 left it out for lack of read state). It would mark the
    conversation read up to that text without opening it.
-3. **Missed calls when the Android phone serves no call log** (its call-log permission not granted): Recents shows
-   nothing, and today the missed calls noted when Recents appears count as seen then; one that comes in while Recents
-   stays shown keeps its notice and counts until Recents appears again (design 6). Otherwise they would count until
-   Unpair. Keep that, or show them in a list of their own (the store's `missedCalls`)? Such a list belongs to the
-   Recents redesign on another branch (D36), not to NF-3.
+3. **Missed calls when the Android phone serves no call log** (its call-log permission not granted): **answered by
+   owner decision D38 item 3** («فهرست جدا نشان داده شود (پیشنهادی)»): the shell's Recents shows them in a list of
+   their own, and a missed call counts as seen once the list that shows it is on screen; built on `claude/nf3-shell`
+   (design 6, §14). The question as it was: Recents showed nothing, the missed calls noted when Recents appeared counted
+   as seen then; keep that, or a list of their own (the store's `missedCalls`)?
    (Round 0's question 3, a missed call reported while Recents is on screen, is settled by review round 1: it is
    seen once the list shows it.)
 - **Tab badges are deferred to the UI shell** (`claude/ws-u-ui`, D17): `ConversationStore.badgeCounts`
@@ -417,6 +450,13 @@ All are on the pure part and the store: the App glue cannot run on Linux.
   pinned file either.
 - `ConversationStore.init` gained a `readMarks:` parameter with a memory default: existing callers and tests are
   unchanged. `Conversation.unread` now leaves out texts read on this iPhone (with no marks it is the same as before).
+- `claude/nf3-shell` (§14): no pinned dev-UI file changed (`PhoneView.swift` and `MessagesView.swift` keep their calls;
+  `PhoneCenter.swift` is not pinned). Removed: `ReadState.noCallLog()`, `missedListHidden()`. Changed:
+  `ReadState.missedCallsSeen(in:)` (default: the call log's list, as before), `refresh(_:visible:missedLists:)` and
+  `ConversationStore.refreshReadState(visible:missedLists:)` (the `missedListOpened:` forms stay, for the call log's
+  list), `ShownScreens` counts by `ReadScreen`. `ShellSource` now refines `ShellReadSink`: a new source must implement
+  `readScreen(_:shown:)`. Four new Shell strings in all seven languages: if D34's removal of zh-Hans, id and ur lands
+  first, their entries go at the merge.
 
 ## 11. Review round 1 (an independent reviewer read 7fee2f1)
 
@@ -490,3 +530,142 @@ Changed in the re-review: `ReadState.swift` (`foldEarlyReads`, `noCallLog`, `mis
 `sceneBecameActive`), `ReadStateTests.swift`, `scripts/mutation-smoke.sh`. No pinned dev-UI file changed. Owner
 question 3 reworded (§9); the others unchanged.
 
+
+## 14. NF-3 in the product shell, and D38 item 3 (branch `claude/nf3-shell`)
+
+- **Branch:** `claude/nf3-shell`, from local `main` 4b1c9a30 (the UI preview, D36/D37 and NF-3 merges). Tasks #114
+  (NF-3 in the shell) and #113 (owner decision D38 item 3). Commits 99ca8e8 (the read state's lists of missed calls),
+  3dad3fd (the shell's screens), 81e16a7 (Recents without a call log) and the commit that adds this section (docs).
+  Debug builds only (D21), as the rest of the shell.
+- **Status words:** the pure parts (`ReadState.swift`, `ConversationStore.swift`, `ShellReadScreens.swift`,
+  `RecentsPresenter.swift`, `DemoShellSource.swift`) **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the Linux host
+  only**; the App glue (`PhoneCenter.swift`, `LiveShellSource.swift`, `ShellReadReporting.swift`, the shell's views)
+  **IMPLEMENTED**, checked here with `swiftc -parse` only, BUILD_VERIFIED by the branch CI's simulator build (§14.6).
+  **Nothing ran on a phone.**
+
+### 14.1 NF-3 in the shell (task #114)
+- **What a view tells.** The shell's thread (`ShellThreadView`) tells, while on display, that it shows its
+  conversation (`ShellReadScreens.thread(address)`: `.thread(PhoneFormat.matchKey(address), inNoticeSheet: false)`, the
+  same key and count as the development `ThreadView` of the messages list). The shell's Recents tells which list of
+  missed calls it shows (`RecentsMode.screen`: the call log's, or the list of their own, 14.2). The shell's own sheets
+  and overlays tell that they cover them: the forward sheet (thread), the compose sheet (thread list), the pair step
+  and the keypad (root), the link details (banner), the guided tour's overlay and its paged sheet.
+- **The rule is in `ShellReadScreens`** (SimCompanionShell, host-tested; the views only call it through two modifiers,
+  `ShellReadReporting.swift`): each view passes its own token; an appearance is told once however often SwiftUI repeats
+  it; a disappearance only after the appearance was told; a change of what a view shows (Recents changing mode) is the
+  old screen going and the new one appearing, and is told only for a view on display (SwiftUI tells a change also to a
+  view in a tab not shown); while any shell sheet or overlay is open the screens under it count as gone, and they are
+  told again once the last one has closed; a view that comes and goes under a sheet is not told.
+- **Where the reports go.** Every `ShellSource` is a `ShellReadSink`. `LiveShellSource.readScreen` passes them to
+  `PhoneCenter.screenAppeared` / `screenDisappeared`, which count them in the same `ShownScreens` as the development
+  views and then follow the read state (`followReadState`) or forget what was hidden (`screensHidden`), exactly as
+  `threadAppeared` / `recentsAppeared` (which now call them): reading a thread or seeing missed calls in the shell
+  clears the unread counts, sets the app badge and removes the delivered notices as the development screens do. A
+  thread open in the shell and in a tapped notice's sheet is counted under its own key each (the list's and the
+  sheet's), one count per view, so it is neither counted twice nor released early; two views of one conversation (or a
+  development and a shell view while the root switches) are two counts of one key. Whether the app is in front, the
+  call screen about to come up and a Phone-app call's SIM choice stay `PhoneCenter`'s rule for both surfaces.
+- **The sample phone** (`DemoShellSource.readScreen`) notes the reports (the newest 64, `readReports`) and changes
+  nothing: it has no `PhoneCenter` (the shell lint's `demo` class keeps a Demo file from naming it), and its made-up
+  store keeps its unread texts and missed calls.
+
+### 14.2 Recents without a call log (task #113, owner decision D38 item 3)
+- **Mode** (`RecentsMode.of`): the list of their own while the Android phone's last status does not list
+  `CALL_LOG_SYNC`, linked or not; the call log (D36's All / Missed) when it does, before any status, and on the sample
+  phone.
+- **The list** (`RecentsPresenter.missedList`): a header ("Full call history isn't available", why, and "Allow it in
+  2Tell on that phone."), the store's `missedCalls` newest first (a tie: the later report first) as Recents' missed
+  rows (tap calls back while offered, info button, context menu), and one line for the missed calls not seen that the
+  store no longer holds (`ConversationStore.unseenMissedCallsNotHeld`: noted by an earlier process, or beyond the
+  store's 50), hidden while searching. Empty states: "No missed calls", "No results" while searching, or "Not shared by
+  your Android phone" with the default-phone-app reason when no call events are served either. Not linked: the reason
+  above, the rows held stay. No All / Missed control in this mode. Four new Shell strings
+  (`recents.missed_only.title`, `.detail`, `.earlier` (plural), `.earlier.detail`), seven languages.
+- **Seen** (design 6, revisited): `ReadState.missedCallsSeen(in:)` takes the lists on display. The call log's list sees
+  the calls its sync listed (unchanged); the list of their own sees every missed call not seen, since its rows and its
+  earlier line together show every one (`theCallsAnEarlierProcessNotedAreOneLineUnderTheRows` checks that the rows and
+  the line add up to the unseen count), also one that comes in while it is on display (no notice). A Recents that shows
+  the other mode sees nothing it does not show; with no call log the development Recents sees nothing (known edges).
+
+### 14.3 Tests (host, Linux)
+- `ReadStateTests.swift`: `withNoCallLogOnlyTheListOfTheirOwnSeesTheMissedCalls` (replaces
+  `withNoCallLogTheRecentsListSeesTheMissedCallsNotedWhenItAppears`: the call log's list with no call log sees
+  nothing; the list of their own sees the call before its notice is posted and one that comes in while it is shown;
+  covered or gone: counted and posted; a call without a reference always posted),
+  `theListOfTheirOwnSeesTheCallsOfAnEarlierProcessToo`, `aMissedCallWhoseRowMayNotBeWrittenWaitsForTheNextSync` (its
+  no-call-log step now through the list of their own), `theBadgeIsNeverNegative` (no `noCallLog`);
+  `ShownScreensTests`: `eachMissedCallsListCountsOnItsOwn`, `aThreadByScreenIsTheSameCount`.
+- `SimCompanionShellTests/ShellReadScreensTests.swift`: suite `ShellReadScreensTests`
+  (`aViewIsToldOnceAndReleasedOnlyAfterItWasTold`, `theShellsThreadIsTheMessagesListsConversation`,
+  `theShellsSheetsCoverTheScreensUnderThem`, `aRecentsModeChangeIsTheOldListGoingAndTheNewOneAppearing`,
+  `theShellAndTheDevelopmentViewsShareOneCount` (a sink that counts as `PhoneCenter` does, with development calls and
+  a notice sheet's thread mixed in), `theSamplePhoneNotesTheReportsAndChangesNothing` (the real `DemoShellSource`: its
+  badge counts, unread counts and unseen calls unchanged)); suite `RecentsWithoutCallLogTests`
+  (`theModeFollowsTheServedCallLog`, `theRowsAreTheMissedCallsNewestFirstUnderAnHonestHeader`,
+  `theCallsAnEarlierProcessNotedAreOneLineUnderTheRows`, `itsEmptyStatesSayWhy`). Synthetic numbers in
+  +1 202 555-01xx only.
+
+### 14.4 Mutation entries
+NB8, NB9, NB40 and NB50 retargeted, NB44 and NB70–NB72 retired (§6). New, all `swift_suite`:
+
+| Id | Mutation | Result |
+|---|---|---|
+| NS1 | the list of their own sees only what the call log's sync listed | caught (81e16a7) |
+| NS2 | no earlier line (unseen calls not held counted 0) | caught (81e16a7) |
+| NS3 | the earlier line counts the held calls too | caught (81e16a7) |
+| NS4 | every list of missed calls counted as the call log's | caught (81e16a7) |
+| NS5 | a list of missed calls never released | caught (81e16a7) |
+| NS6 | a notice's sheet does not cover the lists | caught (81e16a7) |
+| NS7 | `ReadState.refresh(…missedListOpened:)` takes the list of their own | caught (81e16a7) |
+| NS8 | `ConversationStore.refreshReadState(…missedListOpened:)` takes the list of their own | caught (81e16a7) |
+| NS9 | a view's repeated appearance told again | caught (81e16a7) |
+| NS10 | a view's own earlier report not found (counted twice) | caught (81e16a7) |
+| NS11 | a view gone stays registered | caught (81e16a7) |
+| NS12 | a change told for a view not on display | caught (81e16a7) |
+| NS13 | a second sheet hides the screens again | caught (81e16a7) |
+| NS14 | the screens shown again while another sheet still covers them | caught (81e16a7) |
+| NS15 | a view told while a sheet covers it | caught (81e16a7) |
+| NS16 | a sheet hides nothing | caught (81e16a7) |
+| NS17 | the screens never shown again after the last sheet | caught (81e16a7) |
+| NS18 | the shell's thread not keyed as the messages list's conversation | caught (81e16a7) |
+| NS19 | the sample phone reads its own texts | caught (81e16a7) |
+| NS20 | the list of their own only when the status serves nothing | caught (81e16a7) |
+| NS21 | the list of their own before any status | caught (81e16a7) |
+| NS22 | the view tells the call log's list in either mode | caught (81e16a7) |
+| NS23 | a tie in time: the earlier report first | caught (81e16a7) |
+| NS24 | the earlier line shown while searching | caught (81e16a7) |
+| NS25 | the store's earlier line never passed | caught (81e16a7) |
+| NS26 | no reason when no call events are served | caught (81e16a7) |
+| NS27 | an empty state over the earlier line | caught (81e16a7) |
+
+How they ran: `scripts/mutation-smoke.sh` copied, in a clean clone of 81e16a7 (`git clone . <tmp>/nf3s-mut`), to
+`scripts/mutation-smoke-nf3s.sh` (untracked there) with a skip list that keeps the NS and NB entries only (95: NS1–NS27
+and NB1–NB69 less NB44) and a baseline of `swift_suite` only, the one suite they use; run under `nice -n 10`; nothing in
+the worktree was edited while it ran. The script's own literal replace, its whole `swift test` per entry, its revert
+check and its unchanged-tree check. Result: baseline `swift_suite: pass`; **95 of 95 caught**, each
+reverted; `main working tree unchanged: true`; exit 0 (NS1–NS27 caught, NB1–NB69 less NB44 caught).
+
+### 14.5 Commands and real results (2026-12-07, Linux cloud container, Swift 6.4.3)
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `cd apps/ios && nice -n 10 swift build --build-tests` | `Build complete!` (after the test edits; the first build failed in `ReadStateTests.swift` only, on the removed `noCallLog` / `missedListHidden`, fixed) |
+| 2 | `nice -n 10 swift test --skip-build --filter 'ShellReadScreensTests\|RecentsWithoutCallLogTests\|ReadStateTests\|ShownScreensTests\|ReadNoticesTests\|RecentsPresenterTests'` | one failure first (`theListOfTheirOwnSeesTheCallsOfAnEarlierProcessToo` expected an empty file where empty marks delete it; the expectation fixed), then `✔ Test run with 38 tests in 3 suites passed` (the Phone suites) and the shell suites passed |
+| 3 | `nice -n 10 swift test` (whole package) | `✔ Test run with 235 tests in 39 suites`, `284 tests in 26 suites`, `326 tests in 31 suites`, `76 tests in 11 suites`, `32 tests in 2 suites`, `27 tests in 1 suite passed` (980 tests); no failure |
+| 4 | `swiftc -parse` on the ten changed or new App files (`PhoneCenter.swift`, `RecentsView.swift`, `LiveShellSource.swift`, `ThreadListView.swift`, `ThreadView.swift`, `ShellModel.swift`, `ShellRootView.swift`, `LinkBanner.swift`, `TourOverlay.swift`, `ShellReadReporting.swift`) | exit 0 (syntax only; no type check without the iOS SDK) |
+| 5 | `scripts/test-ui.sh` | before the smoke's retargets: exit 1, only `[mutation_target]` for NB8, NB9, NB40, NB44, NB50, NB70–NB72; after them: `dev-ui contract: OK`, `check-l10n: ios: OK (7 languages, 364 strings and 8 plural entries …, 372 ShellKey cases)`, `shell UI: 85 files, 0 findings`, every self-test passing; exit 0 |
+| 6 | `bash -n scripts/mutation-smoke.sh` | syntax OK |
+| 7 | `cd <tmp>/nf3s-mut && nice -n 10 scripts/mutation-smoke-nf3s.sh --json <tmp>/nf3s-mut-result.json` (14.4) | 81e16a7: 95 entries, 95 caught, 0 not caught, 0 not reverted, `main_tree_status_unchanged: true`, exit 0 (about 25 minutes, 21:22–21:47 UTC, beside two other mutation runs on the machine) |
+
+### 14.6 CI, and what is left open
+- **CI:** the branch run of the last commit is reported in the hand-off to the coordinator (`gh run list --branch
+  claude/nf3-shell`); it is the first run that compiles the App changes (the Debug simulator build).
+- **Not verified:** nothing ran on a phone; the device steps are §8 4c and 4d. The shell's glue is compiled only (§8,
+  "The shell's glue"). The intermediate commits 99ca8e8 and 3dad3fd were not built on their own (the tree was built
+  and tested at 81e16a7 and at the head).
+- **Known edges** (§2): the development Recents sees no missed call without a call log; the list of their own sees
+  calls its search or scroll position hides.
+- **Languages:** the four new strings are in all seven languages present at the base; D34's removal of zh-Hans, id and
+  ur reached main first, so their entries were dropped when main was merged into this branch (English, Arabic,
+  Persian and Turkish remain).
+- **Tab badges** stay with the UI work (`ConversationStore.badgeCounts`); not drawn here.
