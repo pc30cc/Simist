@@ -28,6 +28,7 @@ const adminItems: Item[] = [
   { href: '/admin/audit', label: 'nav.audit', perm: 'audit.read' },
   { href: '/admin/staff', label: 'nav.staff', perm: 'staff.manage' },
   { href: '/admin/settings', label: 'nav.settings', perm: 'settings.read' },
+  { href: '/admin/email', label: 'nav.email', perm: 'settings.write' },
 ]
 
 const portalItems: Item[] = [

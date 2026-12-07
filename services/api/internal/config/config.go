@@ -32,17 +32,19 @@ type Config struct {
 	Mail            MailConfig
 }
 
-// MailConfig selects the mail sender. MAIL_MODE: "smtp" (MAIL_SMTP_* variables), "log" (development only: prints
-// messages, links included, to the log) or "hold" (keep messages queued; the production default until the owner
-// configures a provider).
+// MailConfig is the environment's mail setting (the fallback; D31). MAIL_MODE: "hold" (send nothing, whatever the
+// panel says: the owner's pause and the production default), "panel" (use the super admin's Email settings), "smtp"
+// (MAIL_SMTP_* variables, unless the panel chose a provider) or "log" (development only: prints messages, links
+// included, to the log).
 type MailConfig struct {
-	Mode     string
-	Host     string
-	Port     string
-	User     string
-	Password string
-	From     string
-	TLS      string
+	Mode       string
+	ResendBase string // RESEND_API_BASE: a fake provider for tests; refused in production
+	Host       string
+	Port       string
+	User       string
+	Password   string
+	From       string
+	TLS        string
 }
 
 // CustomerCookieName: the customer area's own host-only cookie, separate from the panel's.
@@ -99,9 +101,14 @@ func Load() (Config, error) {
 	}
 	c.Mail = MailConfig{Mode: get("MAIL_MODE", map[bool]string{true: "hold", false: "log"}[c.Env == "production"]),
 		Host: os.Getenv("MAIL_SMTP_HOST"), Port: get("MAIL_SMTP_PORT", "587"), User: os.Getenv("MAIL_SMTP_USER"),
-		Password: os.Getenv("MAIL_SMTP_PASSWORD"), From: os.Getenv("MAIL_FROM"), TLS: get("MAIL_SMTP_TLS", "starttls")}
+		Password: os.Getenv("MAIL_SMTP_PASSWORD"), From: os.Getenv("MAIL_FROM"), TLS: get("MAIL_SMTP_TLS", "starttls"),
+		ResendBase: os.Getenv("RESEND_API_BASE")}
+	if c.Mail.ResendBase != "" && c.IsProduction() {
+		return c, errors.New("RESEND_API_BASE (a test provider) is refused in production")
+	}
 	switch c.Mail.Mode {
-	case "hold":
+	case "hold": // stops all sending, whatever the panel's Email settings say
+	case "panel": // no provider in the environment: the super admin's Email settings decide
 	case "log":
 		if c.IsProduction() {
 			return c, errors.New("MAIL_MODE=log prints sign-in links to the log and is refused in production")
@@ -117,7 +124,7 @@ func Load() (Config, error) {
 			return c, errors.New("MAIL_SMTP_TLS=none is refused in production")
 		}
 	default:
-		return c, fmt.Errorf("MAIL_MODE must be smtp, log or hold, got %q", c.Mail.Mode)
+		return c, fmt.Errorf("MAIL_MODE must be panel, smtp, log or hold, got %q", c.Mail.Mode)
 	}
 	if c.IsProduction() && !c.CookieSecure {
 		return c, errors.New("COOKIE_SECURE=false is not allowed in production")

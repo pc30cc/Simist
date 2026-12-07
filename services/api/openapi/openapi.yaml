@@ -690,6 +690,65 @@ paths:
       responses:
         '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
         default: {$ref: '#/components/responses/Error'}
+  /v1/admin/mail-settings:
+    get:
+      summary: "email provider settings (secrets shown only as set or not set)"
+      operationId: get_v1_admin_mail_settings
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      summary: "choose the email provider and sender; secrets are write-only"
+      operationId: put_v1_admin_mail_settings
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/mail-settings/remove-secret:
+    post:
+      summary: "remove the stored SMTP password or Resend API key"
+      operationId: post_v1_admin_mail_settings_remove_secret
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      x-reauth: true
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/admin/mail-settings/test:
+    post:
+      summary: "send a test email now; answers the outcome class only"
+      operationId: post_v1_admin_mail_settings_test
+      security: [{session: []}]
+      x-access: full session
+      x-permission: settings.write
+      parameters:
+        - $ref: '#/components/parameters/CSRF'
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '2XX': {description: JSON result, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Error'}
   /v1/admin/packages:
     get:
       summary: "reseller packages of activation codes"

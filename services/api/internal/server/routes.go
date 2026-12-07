@@ -60,6 +60,10 @@ func (s *Server) buildRoutes() []Route {
 
 		// admin: dashboard, settings, staff, audit
 		{Method: G, Path: "/v1/admin/dashboard", Access: Full, Perm: authz.DashboardView, Summary: "role-scoped figures", Handle: s.handleDashboard},
+		{Method: G, Path: "/v1/admin/mail-settings", Access: Full, Perm: authz.SettingsWrite, Summary: "email provider settings (secrets shown only as set or not set)", Handle: s.handleGetMailSettings},
+		{Method: D, Path: "/v1/admin/mail-settings", Access: Full, Perm: authz.SettingsWrite, Reauth: true, Summary: "choose the email provider and sender; secrets are write-only", Handle: s.handlePutMailSettings},
+		{Method: P, Path: "/v1/admin/mail-settings/remove-secret", Access: Full, Perm: authz.SettingsWrite, Reauth: true, Summary: "remove the stored SMTP password or Resend API key", Handle: s.handleRemoveMailSecret},
+		{Method: P, Path: "/v1/admin/mail-settings/test", Access: Full, Perm: authz.SettingsWrite, Summary: "send a test email now; answers the outcome class only", Handle: s.handleTestMail},
 		{Method: G, Path: "/v1/admin/settings", Access: Full, Perm: authz.SettingsRead, Summary: "settings with their source", Handle: s.handleGetSettings},
 		{Method: PA, Path: "/v1/admin/settings", Access: Full, Perm: authz.SettingsWrite, Reauth: true, Summary: "change brand, domain and business settings", Handle: s.handlePatchSettings},
 		{Method: G, Path: "/v1/admin/staff", Access: Full, Perm: authz.StaffManage, Summary: "list panel users", Handle: s.handleListStaff},

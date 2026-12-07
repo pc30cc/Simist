@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,6 +121,10 @@ func (s *Server) enqueueMail(c *Ctx, to, template, locale, path string, days int
 // DeliverMail sends due outbox messages. After a successful send the bodies are cleared, so single-use links do not
 // stay in the database. Failures back off exponentially (1 min .. 6 h) and stop after 10 attempts.
 func (s *Server) DeliverMail(ctx context.Context) (sent int, err error) {
+	snd, err := s.pendingMailSender(ctx)
+	if err != nil || snd == nil {
+		return 0, err // on hold: messages wait without spending attempts
+	}
 	type item struct {
 		id                      int64
 		to, subject, text, html string
@@ -127,7 +132,8 @@ func (s *Server) DeliverMail(ctx context.Context) (sent int, err error) {
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		items, err := collect(ctx, tx, `SELECT id, to_addr, subject, text_body, html_body, attempts FROM mail_outbox
-			WHERE sent_at IS NULL AND next_attempt_at <= $1 AND attempts < 10 ORDER BY id LIMIT 20 FOR UPDATE SKIP LOCKED`,
+			WHERE sent_at IS NULL AND failed_class IS NULL AND next_attempt_at <= $1 AND attempts < 10
+			ORDER BY id LIMIT 20 FOR UPDATE SKIP LOCKED`,
 			[]any{s.now()}, func(r pgx.Rows) (item, error) {
 				var it item
 				return it, r.Scan(&it.id, &it.to, &it.subject, &it.text, &it.html, &it.attempts)
@@ -137,7 +143,8 @@ func (s *Server) DeliverMail(ctx context.Context) (sent int, err error) {
 		}
 		for _, it := range items {
 			sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			serr := s.mailer.Send(sctx, mail.Message{To: it.to, Subject: it.subject, Text: it.text, HTML: it.html})
+			serr := snd.Send(sctx, mail.Message{ID: strconv.FormatInt(it.id, 10), To: it.to, Subject: it.subject, Text: it.text,
+				HTML: it.html})
 			cancel()
 			if serr == nil {
 				sent++
@@ -147,13 +154,23 @@ func (s *Server) DeliverMail(ctx context.Context) (sent int, err error) {
 				}
 				continue
 			}
-			backoff := time.Minute << it.attempts
-			if backoff > 6*time.Hour {
-				backoff = 6 * time.Hour
-			}
+			class, retryable := mail.Classify(serr)
 			msg := serr.Error()
 			if len(msg) > 300 {
 				msg = msg[:300]
+			}
+			if !retryable {
+				// The provider refused for good (bad key, unverified domain, invalid request): stop, keep the class
+				// for the super admin's Email page. The bodies are cleared like a sent message.
+				if _, err := tx.Exec(ctx, `UPDATE mail_outbox SET attempts = attempts + 1, failed_class = $2, last_error = $3,
+					text_body = '', html_body = '' WHERE id = $1`, it.id, class, msg); err != nil {
+					return err
+				}
+				continue
+			}
+			backoff := time.Minute << it.attempts
+			if backoff > 6*time.Hour {
+				backoff = 6 * time.Hour
 			}
 			if _, err := tx.Exec(ctx, `UPDATE mail_outbox SET attempts = attempts + 1, next_attempt_at = $2, last_error = $3
 				WHERE id = $1`, it.id, s.now().Add(backoff), msg); err != nil {

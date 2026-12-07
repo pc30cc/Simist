@@ -1,7 +1,7 @@
-// Package mail sends transactional email through a pluggable Sender. Messages are first written to the
-// mail_outbox table in the same transaction as the change that causes them, and a worker sends them, so a crash
-// never loses or duplicates a send silently. No real mail provider is configured in this repository: the SMTP
-// adapter reads its settings only from environment variables (owner action, docs/kb-fa/09-admin-panel.md).
+// Package mail sends transactional email through a pluggable Sender (SMTP, Resend's HTTPS API, or hold). Messages are
+// first written to the mail_outbox table in the same transaction as the change that causes them, and a worker sends
+// them, so a crash never loses or duplicates a send silently. No provider credential is in this repository: the owner
+// enters them in the super admin's Email settings (stored sealed) or in the server's environment (D31).
 package mail
 
 import (
@@ -18,12 +18,14 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"sync"
 	"time"
 )
 
 type Message struct {
+	ID      string // stable per outbox row; providers that support it use it to drop duplicate sends
 	To      string
 	Subject string
 	Text    string
@@ -48,7 +50,36 @@ type SMTP struct {
 
 func (s SMTP) Name() string { return "smtp" }
 
-func (s SMTP) Send(ctx context.Context, m Message) error {
+func (s SMTP) Send(ctx context.Context, m Message) error { return classifySMTP(s.send(ctx, m)) }
+
+// classifySMTP: 535/530 → auth_failed; other 5xx → invalid_request (permanent); 4xx, network → retry later.
+func classifySMTP(err error) error {
+	if err == nil {
+		return nil
+	}
+	var me *Error
+	if errors.As(err, &me) {
+		return err
+	}
+	var te *textproto.Error
+	if errors.As(err, &te) {
+		d := fmt.Sprintf("SMTP %d", te.Code)
+		switch {
+		case te.Code == 535 || te.Code == 530 || te.Code == 534:
+			return &Error{Class: ClassAuthFailed, Detail: d}
+		case te.Code >= 500:
+			return &Error{Class: ClassInvalidRequest, Detail: d}
+		default:
+			return &Error{Class: ClassUnavailable, Retryable: true, Detail: d}
+		}
+	}
+	if strings.Contains(err.Error(), "STARTTLS") || strings.Contains(err.Error(), "MAIL_FROM") || strings.Contains(err.Error(), "recipient") {
+		return &Error{Class: ClassInvalidRequest, Detail: "configuration: " + err.Error()}
+	}
+	return &Error{Class: ClassUnavailable, Retryable: true, Detail: "connection failed"}
+}
+
+func (s SMTP) send(ctx context.Context, m Message) error {
 	from, err := mail.ParseAddress(s.From)
 	if err != nil {
 		return fmt.Errorf("MAIL_FROM: %w", err)
@@ -168,12 +199,12 @@ func (l Log) Send(_ context.Context, m Message) error {
 	return nil
 }
 
-// Hold keeps messages queued (production default until the owner configures SMTP).
+// Hold keeps messages queued (production default until the owner configures a provider, and the owner's pause).
 type Hold struct{}
 
 func (Hold) Name() string { return "hold" }
 func (Hold) Send(context.Context, Message) error {
-	return errors.New("no mail sender configured (MAIL_MODE=hold)")
+	return &Error{Class: ClassHeld, Retryable: true, Detail: "mail is on hold (MAIL_MODE=hold or provider hold)"}
 }
 
 // Memory records messages, for tests.

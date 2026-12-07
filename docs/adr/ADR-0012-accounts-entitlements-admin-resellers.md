@@ -252,6 +252,19 @@ The owner replaced commissions with prepayment, for simplicity:
   rate limits, last-4 only for admins, take-back of unused codes. Apple's rules on unlocking features bought outside
   the App Store remain an open question for the iPhone app's display (it shows status only, no purchase link).
 
+### 16. Amendment 2026-12-07: email provider chosen in the panel (D31)
+The owner sends email through Resend and wants the provider set in the panel. A super-admin-only Email page chooses
+hold, SMTP or Resend, the sender and the secret (Resend API key or SMTP password). Secrets are write-only and sealed
+(AES-256-GCM, data key); the page shows "set"/"not set" and the last change; "remove" clears them. Resend is reached
+through its documented HTTPS email API (`POST https://api.resend.com/emails`,
+https://resend.com/docs/api-reference/emails/send-email) with a 20 s timeout and its documented `Idempotency-Key`
+header (https://resend.com/docs/dashboard/emails/idempotency-keys) set to the outbox id, so a retry after a lost answer
+is not delivered twice. Errors are classified (auth_failed, domain_not_verified, rate_limited, invalid_request,
+unavailable, held); only rate_limited, unavailable and held are retried with back-off; permanent failures stop and
+clear the bodies. Precedence: `MAIL_MODE=hold` in the environment stops everything; otherwise the panel's choice;
+otherwise the environment's SMTP. New `MAIL_MODE=panel` means "the panel decides". A test button sends one message and
+reports the class only. No library added (Go standard library).
+
 ## Alternatives considered
 - **Hosted identity service** (spec §24 allows it): rejected for now: a foreign SaaS may be unreachable from Iran
   (spec §29 "Regional reachability") and adds an external dependency and cost; the chosen pieces are standard,

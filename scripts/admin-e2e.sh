@@ -23,6 +23,8 @@ export DATABASE_URL="$(python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sy
 # TRUST_PROXY: the web server's /v1 rewrite forwards the browser's host in X-Forwarded-Host (Caddy does the same).
 export APP_ENV=test COOKIE_SECURE=false TRUST_PROXY=true LISTEN_ADDR=127.0.0.1:18080 INTERNAL_LISTEN_ADDR=127.0.0.1:18081
 export DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)" SESSION_SECRET="$(openssl rand -base64 32)"
+# A fake Resend API that e2e/settings-email.spec.ts starts on this port (never Resend itself; refused in production).
+export RESEND_API_BASE=http://127.0.0.1:18089
 (cd "$root/services/api" && go build -o "$work/api" ./cmd/api)
 "$work/api" seed-synthetic --out "$work/logins.json"
 "$work/api" serve >"$work/api.log" 2>&1 & pids+=($!)

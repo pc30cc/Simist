@@ -100,7 +100,7 @@ func newEnv(admin string) (*env, error) {
 	}
 	u, _ := url.Parse(admin)
 	u.Path = "/" + name
-	cfg := config.Config{Mail: config.MailConfig{Mode: "hold"}, Env: "test", DatabaseURL: u.String(), DBMaxConns: 8, AppName: "2Tell",
+	cfg := config.Config{Mail: config.MailConfig{Mode: "panel", ResendBase: fakeResend.URL()}, Env: "test", DatabaseURL: u.String(), DBMaxConns: 8, AppName: "2Tell",
 		PublicDomain: "2tell.app", CookieSecure: false, DataKey: key(), SessionKey: key(),
 		SessionIdle: 30 * time.Minute, SessionAbsolute: 12 * time.Hour, ReauthWindow: 10 * time.Minute}
 	pool, err := db.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)

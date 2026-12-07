@@ -250,3 +250,18 @@ token model, Coolify's API switched on for the run, and both undone afterwards (
 9. Coolify router: read-only, tmpfs /data /config /tmp, cap_drop ALL + NET_BIND_SERVICE, no-new-privileges.
 10. THREAT_MODEL A1/A18–A22 and header; this file's DNS step.
 Commands: `go vet ./...`, `gofmt -l .` empty, `go test -count=1 -race ./...` (PostgreSQL 16.15) all ok; web tsc, lint.
+
+## 16. D31: email provider in the panel (Resend), 2026-12-07
+Owner decision D31 (relayed by the coordinator, recorded on main 53b49b9): email goes through Resend; the super admin
+chooses the provider. Built: `internal/mail/resend.go` (HTTPS API, Idempotency-Key = outbox id, classified errors,
+20 s timeout, production base fixed to api.resend.com), SMTP errors classified too; migration 0007 (`mail_settings`,
+`mail_outbox.failed_class`); `internal/server/mailsettings.go` (GET/PUT settings, remove secret, test email);
+DeliverMail does nothing while on hold (no attempts spent) and stops permanent failures; `MAIL_MODE=panel`;
+web page `/admin/email`. Status: IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host); not switched on (MAIL_MODE=hold on the
+server; the owner turns it on).
+Tests: `internal/mail` TestResendSendAndClasses (headers, idempotency key, 6 error classes, timeout, hold, base host);
+`TestMailSettingsResend` (permissions, validation, key never in clear in settings/audit/replays/GET, test email
+classes via a fake provider, outbox send with idempotency key, permanent failure stops and clears bodies, remove →
+hold); `TestEnvHoldStopsEverything`; e2e `settings-email.spec.ts` against a fake Resend on 127.0.0.1:18089.
+Commands: go vet, gofmt (empty), `go test -count=1 -race ./...` all ok; web tsc, lint, unit 10/10;
+`scripts/admin-e2e.sh` 13 passed.
