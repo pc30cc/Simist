@@ -115,6 +115,7 @@
 "sim.service.radio_off" = "رادیوی تلفن همراه خاموش است";
 "sim.service.unknown" = "وضعیت سرویس نامشخص";
 "device.details_not_shared" = "این نسخه هنوز این را به اشتراک نمی‌گذارد";
+"device.last_reported" = "آخرین گزارش گوشی Android شما";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "راه‌اندازی %1$lld از %2$lld";

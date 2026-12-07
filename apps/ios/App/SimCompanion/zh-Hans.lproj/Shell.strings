@@ -113,6 +113,7 @@
 "sim.service.radio_off" = "蜂窝无线电已关闭";
 "sim.service.unknown" = "服务状态未知";
 "device.details_not_shared" = "此版本暂未共享";
+"device.last_reported" = "你的 Android 手机上次报告的情况";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "设置 %1$lld/%2$lld";

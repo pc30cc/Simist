@@ -114,6 +114,7 @@
 "sim.service.radio_off" = "موبائل ریڈیو بند ہے";
 "sim.service.unknown" = "سروس کی حالت نامعلوم";
 "device.details_not_shared" = "یہ ورژن ابھی یہ شیئر نہیں کرتا";
+"device.last_reported" = "آپ کے Android فون کی آخری رپورٹ";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "سیٹ اپ %1$lld از %2$lld";

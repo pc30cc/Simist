@@ -112,6 +112,7 @@
 "sim.service.radio_off" = "Radio seluler mati";
 "sim.service.unknown" = "Layanan tidak diketahui";
 "device.details_not_shared" = "Belum dibagikan oleh versi ini";
+"device.last_reported" = "Terakhir dilaporkan oleh ponsel Android Anda";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "Penyiapan %1$lld dari %2$lld";

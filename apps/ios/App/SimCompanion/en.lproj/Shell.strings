@@ -114,6 +114,7 @@
 "sim.service.radio_off" = "Mobile radio off";
 "sim.service.unknown" = "Service unknown";
 "device.details_not_shared" = "Not shared by this version yet";
+"device.last_reported" = "Last reported by your Android phone";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "Setup %1$lld of %2$lld";

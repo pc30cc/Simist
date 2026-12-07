@@ -81,6 +81,19 @@ private func report(_ s: SCv1_DeviceStatus) -> GatewayReport? {
         #expect(ChargingState.charging.word == .batteryCharging)
     }
 
+    @Test func aReportShownWhileNotLinkedSaysItIsTheLastOne() {
+        // The command client keeps the last status after the link drops (only Forget clears it): the card says the
+        // values are the last report while not linked (review H2), never while linked, for the sample phone, or before
+        // any report.
+        let card = GatewayCard.of(status(battery: 80, charging: true, sims: [sim(carrier: "Example Mobile", signal: 4)]))
+        #expect(card.lastReportedNote(badge: .notLinked) == .deviceLastReported)
+        #expect(card.lastReportedNote(badge: .notPaired) == .deviceLastReported)
+        #expect(card.lastReportedNote(badge: .linked) == nil)
+        #expect(card.lastReportedNote(badge: .sample) == nil)
+        for badge in LinkBadge.allCases { #expect(GatewayCard.checking.lastReportedNote(badge: badge) == nil) }
+        #expect(ShellKey.deviceLastReported.rawValue == "device.last_reported")
+    }
+
     @Test func noStatusIsCheckingNeverNoSim() {
         #expect(GatewayCard.of(nil) == .checking)
         #expect(GatewayCard.of(nil).deviceDetails == .notSharedByThisVersion)

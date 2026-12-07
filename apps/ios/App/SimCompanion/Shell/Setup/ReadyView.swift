@@ -83,6 +83,12 @@ struct AndroidPhoneCard: View {
             case .checking:
                 StatusPill(word: .pillChecking, tone: .info)
             case .reported(let report):
+                // Not linked: the values are the last report, not now (review H2).
+                if let note = source.card.lastReportedNote(badge: badge) {
+                    Text(shell: note)
+                        .font(.footnote)
+                        .foregroundStyle(ShellTheme.textSecondary)
+                }
                 BatteryLine(report: report)
                 Text(shell: .readySims)
                     .font(.subheadline.weight(.semibold))

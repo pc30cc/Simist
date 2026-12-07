@@ -118,6 +118,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case simServiceRadioOff = "sim.service.radio_off" // Mobile radio off
     case simServiceUnknown = "sim.service.unknown" // Service unknown
     case deviceDetailsNotShared = "device.details_not_shared" // Not shared by this version yet
+    case deviceLastReported = "device.last_reported" // Last reported by your Android phone
 
     // Setup (SetupFlow)
     case setupChip = "setup.chip" // Setup %1$lld of %2$lld

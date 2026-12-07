@@ -185,6 +185,18 @@ public enum GatewayCard: Equatable, Sendable {
 
     /// Always "Not shared by this version yet", whatever the status says.
     public var deviceDetails: DeviceDetails { .notSharedByThisVersion }
+
+    /// "Last reported by your Android phone" above a report while the link is not up (review H2): the command client
+    /// keeps the last status when a session ends (only Forget clears it), so battery, charging, signal and service may
+    /// be old; the line says so instead of showing them as now. Nil while linked, for the sample phone and before any
+    /// report.
+    public func lastReportedNote(badge: LinkBadge) -> ShellKey? {
+        guard case .reported = self else { return nil }
+        switch badge {
+        case .notLinked, .notPaired: return .deviceLastReported
+        case .linked, .sample: return nil
+        }
+    }
 }
 
 public struct GatewayReport: Equatable, Sendable {

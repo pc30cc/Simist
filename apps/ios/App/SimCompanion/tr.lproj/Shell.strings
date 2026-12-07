@@ -113,6 +113,7 @@
 "sim.service.radio_off" = "Mobil radyo kapalı";
 "sim.service.unknown" = "Hizmet durumu bilinmiyor";
 "device.details_not_shared" = "Bu sürüm bunu henüz paylaşmıyor";
+"device.last_reported" = "Android telefonunuzun en son bildirdiği";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "Kurulum %1$lld/%2$lld";

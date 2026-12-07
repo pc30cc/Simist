@@ -115,6 +115,7 @@
 "sim.service.radio_off" = "راديو الجوال متوقف";
 "sim.service.unknown" = "الخدمة غير معروفة";
 "device.details_not_shared" = "لا يشاركه هذا الإصدار بعد";
+"device.last_reported" = "آخر ما أبلغ عنه هاتف Android";
 
 /* Setup (SetupFlow): our own wording "Setup n of m" (COPY-RULES section 9); no "step" word in any language */
 "setup.chip" = "الإعداد %1$lld من %2$lld";
