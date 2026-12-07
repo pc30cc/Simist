@@ -145,6 +145,9 @@ final class PhoneCenter {
     @ObservationIgnored private var threadRowsAsked: Set<UUID> = []
     /// The shown sheet's text (its composer, or its draft shown as text), posted as its draft notice at the background.
     @ObservationIgnored private var shownText = ""
+    /// The shown sheet's content disappeared while its sheet was still asked for: its close comes next (a swipe), or a
+    /// child sheet covers it. Settled by whichever comes next: the close, or its appearing again.
+    @ObservationIgnored private var threadSheetGone: UUID?
     /// NF-2: the key of the conversation tokens (`NoticeKeyFile`; PRIVACY_DATA_MAP C25), read once, deleted at Unpair.
     @ObservationIgnored private let noticeKeyFile = NoticeKeyFile.applicationSupport()
     @ObservationIgnored private var noticeKey: Data?
@@ -538,6 +541,7 @@ final class PhoneCenter {
         threadTargetShown = nil
         threadRowsAsked.removeAll()
         shownText = ""
+        threadSheetGone = nil
         threadRequest += 1
         noticeKey = nil
         noticeKeyFile.clear()
@@ -989,6 +993,7 @@ final class PhoneCenter {
     func threadTargetAppeared(_ id: UUID, text: String) {
         guard threadTargetPresented, pendingThreads.head?.id == id else { return }
         threadTargetShown = id
+        threadSheetGone = nil
         shownText = text
     }
 
@@ -1002,12 +1007,16 @@ final class PhoneCenter {
     /// The thread's sheet is to close (its Close button, a swipe, or a tap while nothing holds input).
     func dismissThreadSheet() {
         threadTargetPresented = false
+        if let id = threadSheetGone, id == threadTargetShown { threadSheetClosed(id) }
     }
 
-    /// The sheet of [id] closed (its content disappeared). Only that target leaves, and only if its sheet had been shown:
-    /// a retry or an eviction never removes one (review round 4). Its draft notice, if any, goes; the next one comes up.
+    /// The sheet of [id] closed (its content disappeared). Only that target leaves, only if its sheet had been shown,
+    /// and only once the person closed it (`dismissThreadSheet`, in either order): a retry, an eviction or a child sheet
+    /// over it never removes one (review round 4). Its draft notice, if any, goes; the next one comes up.
     func threadSheetClosed(_ id: UUID) {
         guard threadTargetShown == id else { return }
+        if threadTargetPresented { threadSheetGone = id; return } // still asked for: settled by what comes next
+        threadSheetGone = nil
         if let t = pendingThreads.targets.first(where: { $0.id == id }) { notifier.removeReply(identifier: t.noticeID) }
         pendingThreads.remove(id)
         threadRowsAsked.remove(id)
