@@ -1160,12 +1160,18 @@ MUTATIONS=(
   "UA6|apps/android/app/src/developmentDebug/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|shell_suite"
   # D17 shell, U6 review: the shell's Pair makes the pairing and starts the session but never opens the pairing window
   # (PairingLauncherTest) ...
-  "UA9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|p.begin()||shell_suite"
+  "UA9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }||shell_suite"
   # ... the SIM card's Allow asks for Place calls' permissions, so showing the SIM cards also shares call placement
   # (ShellHomeSemanticsTest) ...
   "UA10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/HomeScreen.kt|PermissionChecklist.request(PermissionChecklist.SIM_CARDS, facts.permissions)|PermissionChecklist.request(PermissionChecklist.Item.PLACE_CALLS, facts.permissions)|shell_suite"
   # ... or Back from Settings always goes to Home, so an unpaired phone leaves the setup (ShellNavigationTest).
   "UA11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellApp.kt|is ShellRoute.Settings -> go(r.from)|is ShellRoute.Settings -> go(GatewaySetupFlow.Step.HOME)|shell_suite"
+  # D17 shell, merge of main (review R1-DEV-2 / A1): the shell's Pair opens the window but no longer ends a running LK1
+  # session's idle pause, unlike MainActivity's Pair since main's a9515b7 (PairingLauncherTest) ...
+  "UA12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|controller.resumeDiscoveryNow(\"pairing window opened\") }|}|shell_suite"
+  # ... or the controller steps drop the window's callback, so the real session stays paused for up to 16 s while the
+  # iPhone scans the shell's QR (PairingLauncherPauseTest).
+  "UA13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/PairingLauncher.kt|Window { opened -> pairing.begin(opened) }|Window { _ -> pairing.begin() }|shell_suite"
   # D17 UI shell logic (D21, step U2; pure Swift, host-tested). The shell must not open on a launch that carries a
   # development argument (scripts and run texts keep the development screens), say "Linked" without an authenticated
   # command session, offer call audio on this iPhone, wait ten minutes before "Can't reach", or send an emergency number

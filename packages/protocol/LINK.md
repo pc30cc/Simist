@@ -630,9 +630,10 @@ advertise; `openConnection` is a no-op there), a `LinkClock` (one-shot timers) a
   ends a pending pause at once: it cancels the pause's timer, resets the failure count (the next failure pauses
   500 ms again), logs `idle pause ended (<why>) after n failure(s) in a row` and starts discovery (DISCONNECTED →
   DISCOVERING, advertising again). Only the gateway's own UI calls it: Pair, once its pairing window is open
-  (`MainActivity.beginPairing`, from the Pair button or the debug `sc_pairing_open` extra; `GatewayPairing.begin` runs
-  its callback only when the window opened, not when the flow refuses Begin; then `LinkTestController` and
-  `GatewayLinkSession`, why = `pairing window opened`). So a running session that paused for up to 16 s after a run of
+  (`MainActivity.beginPairing`, from the Pair button or the debug `sc_pairing_open` extra, and in debug builds of the
+  development flavor the D17 preview shell's "Pair an iPhone", which runs the same sequence through `PairingLauncher`;
+  `GatewayPairing.begin` runs its callback only when the window opened, not when the flow refuses Begin; then
+  `LinkTestController` and `GatewayLinkSession`, why = `pairing window opened`). So a running session that paused for up to 16 s after a run of
   failed handshakes advertises at once for the person who is pairing: for example an iPhone that still holds a pin the
   gateway forgot by its own Unpair (CLOSE_SESSION keeps the session running, and Pair is accepted in REVOKED), or,
   after a reinstall, a later Pair while the session that the first Pair started still runs (its window expired or was
