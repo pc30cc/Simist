@@ -193,7 +193,7 @@ is promised (several touch platform limits), and calling features stay under G2/
   UI branch), the Mac build with Xcode 27.2, the App Group registration (owner, kb-fa 04 row 16), the device tests
   T1–T16 of ADR-0010.
 - **It must feel as if the SIM were in the iPhone (D25).** Plan `docs/product/NATIVE-FEEL.md` (kb-fa/11): each item
-  with its honest limit; NF-1 done (above); NF-2 (reply from the notification) merged with the owner's D27 setting (ba020f5, TR #225–#226, host and CI only; device checks with the owner); NF-3 next; later items after the UI branch.
+  with its honest limit; NF-1 done (above); NF-2 (reply from the notification) merged with the owner's D27 setting (ba020f5, TR #225–#226, host and CI only; device checks with the owner); NF-3 (read state, app badge) merged 4b1c9a30 (D38, TR #238; host and CI only); NF-3 in the shell and D38 item 3 on `claude/nf3-shell`; later items after that.
 - **Call audio, audio r2 (2026-12-06/07; D18, D23).** U1–U6 and U8 merged (TR #209, #211, #214; host only); the U6
   gate failed (13 bounds), so U7 is not started and needs a new rule design; U5 (gateway timing, lab only: the
   capture backlog guard measures only by default) merged 45531de. The commercial route is ADR-0011 (PROPOSED; eight owner decisions, kb-fa 04 row 15).
