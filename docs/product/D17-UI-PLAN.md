@@ -75,8 +75,10 @@ D21 reads this narrowly:
   `-sc_ui product` or `-sc_ui_demo YES`, and forces the development surface whenever any argument the scripts use is
   present (`sc_link_mode`, `sc_lab_tools`, `sc_pairing_scan`, `sc_pairing_unpair`, `sc_link_unauthenticated`,
   `sc_replay_probe_after_pongs`, `sc_session_max_age_ms`, `sc_l2cap_probe_echo`, `sc_l2cap_probe_stale`,
-  `sc_noise_static`, `sc_noise_peer`, `sc_noise_psk`, `sc_pairing_qr`, `sc_pairing_autoconfirm`). A Linux test (U2)
-  scans `scripts/mac/*.sh` for every `-sc_*` token and requires it in that list. The choice is never persisted.
+  `sc_noise_static`, `sc_noise_peer`, `sc_noise_psk`, `sc_pairing_qr`, `sc_pairing_autoconfirm`, and since the merge
+  of main's D22 work `sc_lab_media`, the lab media route). Linux tests (U2) scan `scripts/mac/*.sh` for every `-sc_*`
+  token and `apps/ios/App` for every `forKey: "sc_…"` read, and require each in that list. The choice is never
+  persisted.
 - **No new log lines.** The shell writes no `LK1`, `LT1` or `DIAG1` line of its own. Pairing from the shell goes through
   the same calls as the development screens, so the logged pairing transitions are the same.
 

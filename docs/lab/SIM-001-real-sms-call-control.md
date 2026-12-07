@@ -1,6 +1,7 @@
 # SIM-001: real SMS and call control on the gateway phone (G2-CONTROL preparation)
 
-Status: **PROPOSED procedure, not run.** Nothing here has run: the gateway phone has no SIM. The procedure runs only
+Status: **PROPOSED procedure, not run; replaced by `docs/lab/SIM-CONTROL-1.md`**, which ran on 2026-12-06 with one
+SIM in the gateway (TEST_RESULTS #203–#206). Nothing here has run; when it was written the gateway phone had no SIM. The procedure runs only
 with the owner at the phones (D19 item 6: a real call or SMS is device work done with the owner). G2-CONTROL is "real
 permitted SMS and call-control operations on the target pair" (spec §07). This document says what will be run, in
 which order, what counts as a pass and what is never recorded. It does not cover G2-MEDIA (two-way cellular audio:

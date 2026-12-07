@@ -183,6 +183,10 @@ private final class World {
     var gatewayDisconnectIgnored = false
     var gwEnd: PipeEnd?
     var coEnd: PipeEnd?
+    /// The gateway driver's end of every connection it was given, in order: what it handed to its transport.
+    var gwEnds: [PipeEnd] = []
+    /// At each of the gateway's `closeConnection` calls: how many gateway diagnostics had been logged before it.
+    var gwCloseAt: [Int] = []
     var advertiseStarts = 0
     /// The gateway does not answer connects yet: `openConnection` leaves a pending connect (`answerConnect` ends it).
     var connectsWait = false
@@ -272,7 +276,10 @@ private final class World {
                                random: seededRandom(8), sessionRenewal: coRenewal, listener: coRec)
         gwPort.onStart = { [unowned self] in self.advertising = true; self.advertiseStarts += 1 }
         gwPort.onStop = { [unowned self] in self.advertising = false }
-        gwPort.onClose = { [unowned self] in if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) } }
+        gwPort.onClose = { [unowned self] in
+            self.gwCloseAt.append(self.gwRec.diagnostics.count)
+            if !self.gatewayDisconnectIgnored { self.breakLink(fromGateway: true) }
+        }
         // A new scan (the iPhone's transport stops a running scan first): it reports the gateway again.
         coPort.onStart = { [unowned self] in
             self.scanning = true
@@ -407,6 +414,7 @@ private final class World {
             return
         }
         if gatewayReportsLinkUp { gateway.linkUp() }
+        gwEnds.append(g)
         gateway.connected(g)
         companion.connected(c)
     }
@@ -1616,7 +1624,8 @@ struct LinkDriverTests {
 
 // MARK: NV1 and EV1 failures against a scripted peer
 
-/// A gateway driver connected to a scripted companion that speaks raw records.
+/// A gateway driver connected to a scripted companion that speaks raw records. `restartDiscoveryWhenIdle` as the app
+/// runs its gateway (GatewayLinkSession) when true.
 private final class Scripted {
     let clock = FakeClock()
     let net: Net
@@ -1627,9 +1636,11 @@ private final class Scripted {
     let c: PipeEnd
     let peer: RecordLink
     var received: [SCv1_Envelope] = []
+    /// The driver's `closeConnection` calls.
+    var closes = 0
     private var seq: UInt64 = 0
 
-    init() {
+    init(restartDiscoveryWhenIdle: Bool = false) {
         let n = Net()
         let pair = PipeEnd.pair(n)
         net = n
@@ -1638,7 +1649,8 @@ private final class Scripted {
         peer = RecordLink(transport: pair.1)
         driver = LinkDriver(localRole: .androidGateway, port: port, clock: clock,
                             authenticator: DevelopmentNoAuthentication(), appVersion: "0.1.0 (1)",
-                            random: seededRandom(3), listener: rec)
+                            random: seededRandom(3), restartDiscoveryWhenIdle: restartDiscoveryWhenIdle, listener: rec)
+        port.onClose = { [unowned self] in self.closes += 1 }
         peer.onRecord = { [unowned self] _, bytes in self.received.append(try! SCv1_Envelope(serializedBytes: bytes)) }
         driver.start()
         driver.connected(g)
@@ -1745,13 +1757,28 @@ struct LinkDriverNegotiationTests {
         #expect(s.rec.diagnostics.contains { $0.hasPrefix("protocol failure: EV1") })
     }
 
+    /// A peer that sends nothing in NEGOTIATING: the gateway's negotiate timeout is transient (RECONNECTING, the jittered
+    /// reconnect back-off), not a definitive failure. This is also where a replay of a recorded KK message 1 alone
+    /// leaves the gateway (ADR-0005 item 7, R23, pre-existing and not changed): it completes the KK responder (the
+    /// authenticator part: NoiseLinkAuthenticatorTest.aReplayedReconnectMessage1CompletesTheResponderButNothingOpens,
+    /// Kotlin :securesession), and if the replayer then sends nothing, the gateway, run as the app runs it, leaves
+    /// NEGOTIATING at exactly 5 000 ms for RECONNECTING, drops the connection once and does not announce its idle pause
+    /// (LINK.md 6). Not covered here: any further replayed or forged record fails to open, a definitive NEGOTIATE
+    /// failure (the sealed Close(PROTOCOL_ERROR), then the idle pause). Mirrors the Kotlin test.
     @Test func silentPeerTimesOutIntoReconnect() {
-        let s = Scripted()
+        let s = Scripted(restartDiscoveryWhenIdle: true)
         s.clock.advance(Int64(LinkPolicy.negotiateTimeoutMs) - 1)
         #expect(s.driver.state == .negotiating)
+        #expect(s.closes == 0)
         s.clock.advance(1)
         #expect(s.driver.state == .reconnecting)
-        #expect(s.g.closed)
+        #expect(s.g.closed, "the timed-out connection is dropped")
+        #expect(s.closes == 1, "closeConnection once")
+        #expect(s.rec.diagnostics.contains("NEGOTIATING -> RECONNECTING on timeout"), "\(s.rec.diagnostics)")
+        #expect(s.rec.diagnostics.last?.hasPrefix("reconnect attempt 1/\(LinkPolicy.reconnectMaxAttempts) in ") == true,
+                "\(s.rec.diagnostics.last ?? "")")
+        s.clock.advance(10 * 60_000) // the reconnect back-off, its exhaustion and the discovery that follows
+        #expect(!s.rec.diagnostics.contains { $0.hasPrefix("waiting for a new connection in ") }, "no idle pause: \(s.rec.diagnostics)")
     }
 
     @Test func ev1MessageRejectionAfterReadyIsIgnored() {
@@ -1983,6 +2010,135 @@ struct NoiseLinkDriverTests {
         #expect(w.gateway.state == .disconnected)
     }
 
+    // MARK: The idle pause ends early only from the gateway's own UI (ADR-0005 amendment 2026-12-06, item 5)
+
+    /// The companion (other keys) connects to the advertising gateway once and is refused there: the gateway's next
+    /// failure in a row. Its own reconnects are stopped right after, so every failure comes from a call of this.
+    private func connectAndBeRefused(_ w: World) {
+        #expect(w.advertising, "the gateway advertises")
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .disconnected, "refused")
+        w.companion.stop()
+        w.settle()
+    }
+
+    /// The gateway's pauses as "ms/n" (pause ms, failure number), for whole-list comparisons.
+    private func pauseList(_ w: World) -> [String] { gatewayPauses(w).map { "\($0.0)/\($0.1)" } }
+
+    /// A gateway refused three times in a row, now in its 2000 ms pause.
+    private func gatewayInItsThirdPause() -> World {
+        let (w, _, _) = noiseWorld(gw: 7, co: 8)
+        w.gateway.start()
+        w.settle()
+        connectAndBeRefused(w)
+        w.advance(500)
+        connectAndBeRefused(w)
+        w.advance(1_000)
+        connectAndBeRefused(w)
+        #expect(pauseList(w) == ["500/1", "1000/2", "2000/3"])
+        return w
+    }
+
+    /// The gateway's Pair opened a pairing window (MainActivity -> LinkTestController -> GatewayLinkSession on Android,
+    /// the only caller): the pause ends at once, the gateway advertises again, and the failure count starts again.
+    @Test func theGatewayEndsItsIdlePauseWhenAPairingWindowOpens() {
+        let w = gatewayInItsThirdPause()
+        let starts = w.advertiseStarts
+        w.advance(1_000) // halfway through the 2000 ms pause
+        #expect(w.advertiseStarts == starts)
+        #expect(w.gateway.state == .disconnected)
+        let lines = w.gwRec.diagnostics.count
+
+        w.gateway.resumeDiscoveryNow("pairing window opened")
+        w.settle()
+        #expect(w.gateway.state == .discovering, "advertising again at once")
+        #expect(w.advertiseStarts == starts + 1)
+        #expect(Array(w.gwRec.diagnostics.dropFirst(lines)) == [
+            "idle pause ended (pairing window opened) after 3 failure(s) in a row",
+            "DISCONNECTED -> DISCOVERING on startDiscovery",
+        ])
+        w.advance(1_000) // the end of the cancelled pause: nothing more happens
+        #expect(w.advertiseStarts == starts + 1)
+        #expect(w.gateway.state == .discovering)
+
+        // The count started again: the next refusal pauses 500 ms (failure 1 in a row), not 4000 ms.
+        connectAndBeRefused(w)
+        #expect(pauseList(w) == ["500/1", "1000/2", "2000/3", "500/1"])
+    }
+
+    /// Outside a pending pause nothing happens, the failure count included: a gateway not started, advertising, after a
+    /// pause ended at its own timer, stopped during a pause, or READY; the companion, which has no idle pause.
+    @Test func resumeDiscoveryNowOutsideAPauseDoesNothing() {
+        let (w, _, co) = noiseWorld(gw: 7, co: 8)
+        func nothingHappens(_ what: String, _ driver: LinkDriver, _ rec: Recorder) {
+            let state = driver.state
+            let lines = rec.diagnostics.count
+            let starts = w.advertiseStarts
+            let scanning = w.scanning
+            driver.resumeDiscoveryNow("pairing window opened")
+            w.settle()
+            #expect(driver.state == state, "\(what)")
+            #expect(Array(rec.diagnostics.dropFirst(lines)) == [], "\(what)")
+            #expect(w.advertiseStarts == starts, "\(what)")
+            #expect(w.scanning == scanning, "\(what)")
+        }
+        nothingHappens("a gateway not started", w.gateway, w.gwRec)
+        w.gateway.start()
+        w.settle()
+        nothingHappens("an advertising gateway", w.gateway, w.gwRec)
+        connectAndBeRefused(w)
+        w.advance(500)
+        #expect(w.gateway.state == .discovering)
+        nothingHappens("after the pause ended at its own timer", w.gateway, w.gwRec)
+        connectAndBeRefused(w)
+        #expect(pauseList(w) == ["500/1", "1000/2"], "the count was kept")
+        w.gateway.stop()
+        w.settle()
+        nothingHappens("a gateway stopped during its pause", w.gateway, w.gwRec)
+        w.advance(60_000)
+        #expect(w.gateway.state == .disconnected, "still stopped")
+        nothingHappens("the companion, stopped", w.companion, w.coRec)
+
+        co.secret = 7
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gateway.state == .ready)
+        #expect(w.companion.state == .ready)
+        nothingHappens("a READY gateway", w.gateway, w.gwRec)
+        nothingHappens("a READY companion", w.companion, w.coRec)
+    }
+
+    /// No peer event, timer or transport callback ends the pause early, and none resets the count: during the gateway's
+    /// 2000 ms pause the refused connection's late loss, a central connecting again (link up, then the connection, which
+    /// is closed, and a record on it that reaches nobody), a failed connect, a scan report, and the companion's own
+    /// reconnects and timers running meanwhile. The pause runs its full time, and the failure that follows it is the
+    /// fourth in a row (4000 ms).
+    @Test func aPeerCannotEndTheIdlePause() {
+        let w = gatewayInItsThirdPause()
+        let starts = w.advertiseStarts
+        if let refused = w.gwEnds.last { w.gateway.linkLost(refused) }
+        w.gateway.linkUp()
+        let (g, c) = PipeEnd.pair(w.net)
+        w.gateway.connected(g)
+        w.settle()
+        #expect(g.closed, "a connection during the pause is closed")
+        c.send([0x10, 0, 0, 0, 1, 0x55])
+        w.gateway.connectFailed()
+        w.gateway.peerFound()
+        w.companion.start() // its scan finds nothing while the gateway does not advertise; its timers run
+        w.settle()
+        w.advance(1_999)
+        #expect(w.advertiseStarts == starts, "the pause runs its full 2000 ms")
+        #expect(w.gateway.state == .disconnected)
+        w.advance(1)
+        #expect(w.advertiseStarts == starts + 1, "advertising again at the pause's end")
+        // The companion, still searching, connects at once and is refused: the fourth failure in a row.
+        #expect(pauseList(w) == ["500/1", "1000/2", "2000/3", "4000/4"])
+        #expect(!w.gwRec.diagnostics.contains { $0.hasPrefix("idle pause ended") }, "\(w.gwRec.diagnostics)")
+    }
+
     @Test func theReportingKeyringNamesEachHandshake() throws {
         var lines: [String] = []
         let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ReportingNoiseKeyring(ToyNoiseKeyring(secret: 7)) { lines.append("gw \($0)") }),
@@ -2032,6 +2188,10 @@ struct NoiseLinkDriverTests {
         #expect(w.gwRec.diagnostics.contains { $0.hasPrefix("handshake failed: noise") }, "\(w.gwRec.diagnostics)")
         #expect(!w.coRec.diagnostics.contains { $0.contains("handshake failed") }, "the companion's handshake finished")
         #expect(!co.pinned, "nothing from the gateway opened, so the companion has not pinned it")
+        // The gateway's drop in the driver turn of its failure (LINK.md 5.2 "Failure") ends the companion's NEGOTIATING
+        // as a lost link, before its negotiate timeout: transient, never a rejection.
+        #expect(w.coRec.diagnostics.filter { $0.hasPrefix("NEGOTIATING -> ") } == ["NEGOTIATING -> RECONNECTING on linkLost"],
+                "\(w.coRec.diagnostics)")
         w.advance(3 * 30_000)
         #expect(w.coRec.readyCount + w.gwRec.readyCount == 0)
         #expect(co.modes.count >= 2 && co.modes.allSatisfy { $0 == .pairing }, "it pairs again, never RECONNECT: \(co.modes)")
@@ -2487,6 +2647,73 @@ private final class FlakyKeyring: NoiseKeyring {
     func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
 }
 
+/// A gateway keyring that holds no pin (its app reinstalled, or unpaired while the iPhone was away): no RECONNECT.
+private final class NoPinKeyring: NoiseKeyring {
+    let inner: ToyNoiseKeyring
+    init(_ inner: ToyNoiseKeyring) { self.inner = inner }
+    func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+    func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        mode == .reconnect ? nil : try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue)
+    }
+    func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) { inner.handshakeFailed(mode: mode, initiator: initiator) }
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
+}
+
+/// The app's gateway keyring refuses a finished PAIRING whose window closed before message 3 (NoiseKeys.kt).
+private struct PairingRefused: Error {}
+
+/// A gateway keyring whose pairing window closes before message 3: the finished PAIRING responder is refused where the
+/// app's GatewayNoiseKeyring refuses it, when the handshake turns into its transport (`noise PairingRefused…`).
+private final class WindowClosesBeforeMessage3: NoiseKeyring {
+    let inner: ToyNoiseKeyring
+    init(_ inner: ToyNoiseKeyring) { self.inner = inner }
+    func initiatorMode() -> NoiseMode { inner.initiatorMode() }
+    func newHandshake(mode: NoiseMode, initiator: Bool, prologue: [UInt8]) throws -> NoiseHandshakeEngine? {
+        guard let e = try inner.newHandshake(mode: mode, initiator: initiator, prologue: prologue) else { return nil }
+        return mode == .pairing && !initiator ? RefusedAtTransport(e) : e
+    }
+    func pairingBinding() -> [UInt8]? { inner.pairingBinding() }
+    func handshakeFailed(mode: NoiseMode?, initiator: Bool) { inner.handshakeFailed(mode: mode, initiator: initiator) }
+    func sessionConfirmed(mode: NoiseMode, initiator: Bool) { inner.sessionConfirmed(mode: mode, initiator: initiator) }
+
+    private final class RefusedAtTransport: NoiseHandshakeEngine {
+        let inner: NoiseHandshakeEngine
+        init(_ inner: NoiseHandshakeEngine) { self.inner = inner }
+        func writeMessage(_ payload: [UInt8]) throws -> [UInt8] { try inner.writeMessage(payload) }
+        func readMessage(_ message: [UInt8]) throws -> [UInt8] { try inner.readMessage(message) }
+        func isFinished() -> Bool { inner.isFinished() }
+        func handshakeHash() throws -> [UInt8] { try inner.handshakeHash() }
+        func intoTransport() throws -> NoiseTransport { throw PairingRefused() }
+        func close() { inner.close() }
+    }
+}
+
+/// `inner`, with its first handshake record changed on its way out by `rewrite` (a peer that sends another one).
+private struct FirstRecordRewritten: LinkAuthenticator {
+    let inner: LinkAuthenticator
+    let rewrite: (LinkFraming.Channel, [UInt8]) -> (LinkFraming.Channel, [UInt8])
+    init(_ inner: LinkAuthenticator, rewrite: @escaping (LinkFraming.Channel, [UInt8]) -> (LinkFraming.Channel, [UInt8])) {
+        self.inner = inner
+        self.rewrite = rewrite
+    }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        final class First { var pending = true }
+        let first = First()
+        let rewrite = self.rewrite
+        return inner.start(localRole: localRole, send: { channel, record in
+            if first.pending {
+                first.pending = false
+                let (c, r) = rewrite(channel, record)
+                send(c, r)
+            } else {
+                send(channel, record)
+            }
+        }, done: done)
+    }
+}
+
 /// Noise on both phones, the companion's keyring `co`; the paired gateway out of range while a stray echo responder
 /// (an unpaired gateway's LT1 echo test) is rejected twelve times in a row and so passed over.
 private func strayTwelveWorld(_ co: NoiseKeyring, startDelaysIgnored: Bool) -> World {
@@ -2904,10 +3131,12 @@ struct RejectionBackoffTests {
         #expect(!nothingPending)
     }
 
-    /// Not covered (LINK.md 5.1 "Pending work", review round 5): a gateway that holds other keys (re-paired, reinstalled,
-    /// paired with another iPhone) fails the companion's first handshake message itself and ends the connection, so the
+    /// A gateway that holds other keys (re-paired, reinstalled, paired with another iPhone; LINK.md 5.1 "Unanswered
+    /// handshakes", review round 5) fails the companion's first handshake message itself and ends the connection, so the
     /// companion sees a lost link in AUTHENTICATING, never a rejection: the reconnect back-off and the gateway's idle
-    /// pause pace it, the rejection count stays at zero and there is no hold.
+    /// pause pace it, the rejection count stays at zero and there is no hold. Each such handshake is counted as
+    /// unanswered, and after ten minutes the hint is due, with nothing else changed: every handshake is still a
+    /// RECONNECT, the pin stays and no trust is erased (ADR-0005 amendment 2026-12-06, decisions 2 and 3).
     @Test func aGatewayWithOtherKeysIsNoRejection() {
         let co = ToyNoiseKeyring(secret: 7)
         co.pinned = true // RECONNECT, as for a stored pairing
@@ -2922,5 +3151,561 @@ struct RejectionBackoffTests {
         #expect(co.failures.isEmpty, "the companion's own handshake never fails: \(co.failures)")
         #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on linkLost"), "\(w.coRec.diagnostics.suffix(5))")
         #expect(rejectionLines(w).isEmpty && w.companion.rejectedHandshakesInARow == 0 && w.companion.peersExcludedAfterRejections == 0)
+        #expect(w.companion.unansweredHandshakesSinceReady >= LinkPolicy.unansweredHintAfterInARow, "\(w.companion.unansweredHandshakesSinceReady)")
+        #expect(w.companion.unansweredHandshakesSinceReady == gw.failures.count, "one per refused message 1")
+        #expect(w.companion.notRecognisedHintDue)
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 1, "\(unansweredLines(w.coRec).suffix(2))")
+        #expect(co.modes.count >= LinkPolicy.unansweredHintAfterInARow && co.modes.allSatisfy { $0 == .reconnect }, "\(co.modes)")
+        #expect(co.pinned, "the pin stays")
+        #expect(w.coPort.erased == 0, "no trust erased")
+        #expect(w.gateway.unansweredHandshakesSinceReady == 0)
+    }
+
+    /// The refusal contract before a session exists (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06,
+    /// decision 1; today's behaviour, locked): whatever the reason the gateway refuses the companion's message 1 (no
+    /// pin, other keys, no pairing window, an unknown mode, a handshake record on another channel, a message 1 with a
+    /// payload), it hands its transport nothing (counted where the gateway hands units to it, so a unit lost in the drop
+    /// would still count), asks for the central's drop once in the same driver turn, before it announces its pause, and
+    /// pauses alike; the companion sees only a lost link in AUTHENTICATING. A PAIRING refused at message 3 (a wrong PSK,
+    /// or the window closed before message 3) hands its transport message 2 and nothing after it, then the same drop
+    /// and pause; the companion, whose XK handshake finished, sees the lost link in NEGOTIATING. No reason reaches the
+    /// air. An empty first record (`unexpected first record`) cannot arrive: LF1 refuses an empty record (emptyRecord)
+    /// before the authenticator sees it. This runs toy keyrings on a fake clock, so it shows the same units, the same
+    /// drop and the same pause for every cause, not the same timing: with a pin or an open window the app's gateway
+    /// reads its sealed stored key before it fails (LINK.md 6, an open residual, device check D13). Mirrors the Kotlin
+    /// test.
+    @Test func everyPreReadyRefusalLooksTheSameOnTheWire() {
+        struct Case {
+            let name: String
+            let reason: (String) -> Bool
+            let gw: NoiseKeyring
+            let co: LinkAuthenticator
+        }
+        func pinned() -> ToyNoiseKeyring {
+            let k = ToyNoiseKeyring(secret: 7)
+            k.pinned = true // RECONNECT, as for a stored pairing
+            return k
+        }
+        let noWindow = ToyNoiseKeyring(secret: 7)
+        noWindow.binding = nil
+        let cases = [
+            Case(name: "no pin", reason: { $0 == "cannot run RECONNECT" },
+                 gw: NoPinKeyring(ToyNoiseKeyring(secret: 7)), co: NoiseLinkAuthenticator(keyring: pinned())),
+            Case(name: "other keys", reason: { $0.hasPrefix("noise ") },
+                 gw: ToyNoiseKeyring(secret: 9), co: NoiseLinkAuthenticator(keyring: pinned())),
+            Case(name: "no pairing window", reason: { $0 == "cannot run PAIRING: no pairing window" },
+                 gw: noWindow, co: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7))),
+            Case(name: "unknown mode", reason: { $0 == "unknown mode" }, gw: ToyNoiseKeyring(secret: 7),
+                 co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { c, r in
+                     var changed = r
+                     changed[0] = 9
+                     return (c, changed)
+                 }),
+            Case(name: "handshake record on bulk", reason: { $0 == "handshake record on bulk" }, gw: ToyNoiseKeyring(secret: 7),
+                 co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { _, r in (.bulk, r) }),
+            Case(name: "a message 1 with a payload", reason: { $0 == "unexpected handshake payload" }, gw: ToyNoiseKeyring(secret: 7),
+                 co: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinned())) { c, r in (c, r + [1]) }),
+        ]
+        // Refused at PAIRING message 3: the gateway already sent message 2 (one unit here).
+        let wrongPsk = ToyNoiseKeyring(secret: 7)
+        wrongPsk.psk = 5
+        let atMessage3 = [
+            Case(name: "wrong PSK", reason: { $0.hasPrefix("noise ") },
+                 gw: ToyNoiseKeyring(secret: 7), co: NoiseLinkAuthenticator(keyring: wrongPsk)),
+            Case(name: "window closed before message 3", reason: { $0.hasPrefix("noise PairingRefused") },
+                 gw: WindowClosesBeforeMessage3(ToyNoiseKeyring(secret: 7)),
+                 co: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7))),
+        ]
+        let expected = [
+            "units handed to the gateway's transport: 0",
+            "closeConnection: 1, before the pause: true",
+            "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
+            "companion: [\"AUTHENTICATING -> RECONNECTING on linkLost\"]",
+        ]
+        let expectedAtMessage3 = [
+            "units handed to the gateway's transport: 1",
+            "closeConnection: 1, before the pause: true",
+            "gateway: waiting for a new connection in 500 ms (failure 1 in a row)",
+            "companion: [\"AUTHENTICATING -> NEGOTIATING on authenticated\", \"NEGOTIATING -> RECONNECTING on linkLost\"]",
+        ]
+        for (c, want) in cases.map({ ($0, expected) }) + atMessage3.map({ ($0, expectedAtMessage3) }) {
+            let w = World(gwAuth: NoiseLinkAuthenticator(keyring: c.gw), coAuth: c.co)
+            w.gateway.start()
+            w.companion.start()
+            w.settle()
+            let gw = w.gwRec.diagnostics
+            let failed = gw.filter { $0.hasPrefix("handshake failed: ") }
+            #expect(failed.count == 1, "\(c.name): \(gw)")
+            #expect(failed.first.map { c.reason(String($0.dropFirst("handshake failed: ".count))) } == true,
+                    "\(c.name): \(failed)")
+            #expect(w.gwEnds.count == 1, "\(c.name)")
+            #expect(w.gwRec.readyCount + w.coRec.readyCount == 0, "\(c.name)")
+            guard let pause = gw.firstIndex(where: { $0.hasPrefix("waiting for a new connection in ") }), let end = w.gwEnds.first else {
+                Issue.record("\(c.name): no pause or no connection: \(gw)")
+                continue
+            }
+            let observed = [
+                "units handed to the gateway's transport: \(end.sentUnits)",
+                "closeConnection: \(w.gwCloseAt.count), before the pause: \(w.gwCloseAt.allSatisfy { $0 <= pause })",
+                "gateway: \(gw[pause])",
+                "companion: \(w.coRec.diagnostics.filter { $0.hasPrefix("AUTHENTICATING -> ") || $0.hasPrefix("NEGOTIATING -> ") })",
+            ]
+            #expect(observed == want, "\(c.name)")
+        }
+    }
+}
+
+// Unanswered handshakes (LINK.md 5.1 "Unanswered handshakes"; ADR-0005 amendment 2026-12-06, decision 3). Mirrors
+// LinkDriverTest.kt.
+
+/// The line logged once the not-answered hint is due (once since the last reset).
+private func isHintDueLine(_ line: String) -> Bool {
+    guard let re = try? Regex("handshake unanswered \\d+ times over \\d+ s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on") else { return false }
+    return line.wholeMatch(of: re) != nil
+}
+
+private func unansweredLines(_ r: Recorder) -> [String] { r.diagnostics.filter { $0.hasPrefix("handshake unanswered") } }
+
+/// The line of the `n`-th unanswered handshake, the link ended by `cause` `afterMs` after this side's first record.
+private func unansweredLine(_ cause: String, afterMs: Int64, _ n: Int) -> String {
+    "handshake unanswered: the link ended (\(cause)) \(afterMs) ms after this side's first handshake record, before any record from the peer: \(n) since the last authenticated READY (transient; nothing changed)"
+}
+
+private func pinnedKeyring() -> ToyNoiseKeyring {
+    let k = ToyNoiseKeyring(secret: 7)
+    k.pinned = true // RECONNECT, as for a stored pairing
+    return k
+}
+
+/// A handshake that sends one record on CONTROL when it starts, then waits: it never completes by itself.
+private final class OneRecordThenWait: LinkAuthenticator {
+    var received = 0
+    private final class Waiting: LinkHandshake {
+        let owner: OneRecordThenWait
+        init(_ owner: OneRecordThenWait) { self.owner = owner }
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) { owner.received += 1 }
+        func cancel() {}
+    }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        send(.control, [1, 2, 3])
+        return Waiting(self)
+    }
+}
+
+/// A handshake that waits for the peer to speak first and sends nothing: it never completes by itself.
+private struct WaitsForThePeer: LinkAuthenticator {
+    private final class Idle: LinkHandshake {
+        func onRecord(_ channel: LinkFraming.Channel, _ record: [UInt8]) {}
+        func cancel() {}
+    }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake { Idle() }
+}
+
+/// An authenticator that can be replaced between handshakes: `inner` at each start.
+private final class Swappable: LinkAuthenticator {
+    var inner: LinkAuthenticator
+    init(_ inner: LinkAuthenticator) { self.inner = inner }
+    func start(localRole: SCv1_PeerRole, send: @escaping (LinkFraming.Channel, [UInt8]) -> Void,
+               done: @escaping (HandshakeResult) -> Void) -> LinkHandshake {
+        inner.start(localRole: localRole, send: send, done: done)
+    }
+}
+
+/// The companion (Noise, a stored pairing) against a gateway that never answers, whose connects wait until the test
+/// answers them (`unansweredAt`); discovery restarts at once on DISCONNECTED, as for the stored pairing's session.
+private func silentWorld() -> World {
+    let w = World(coAuth: NoiseLinkAuthenticator(keyring: pinnedKeyring()))
+    w.silentGateway = true
+    w.advertising = true
+    w.connectsWait = true
+    restartOnDisconnect(w)
+    w.companion.start()
+    w.settle()
+    return w
+}
+
+/// At `atMs` (clock time) the silent gateway answers the pending connect; the radio drops it in AUTHENTICATING.
+private func unansweredAt(_ w: World, _ atMs: Int64) {
+    w.advance(atMs - w.clock.now)
+    #expect(w.connectPending, "no pending connect at \(w.clock.now) ms in \(w.companion.state)")
+    w.answerConnect()
+    w.settle()
+    #expect(w.companion.state == .authenticating)
+    w.radioLoss()
+    w.settle()
+}
+
+struct UnansweredHandshakeTests {
+    /// The refusal before a session as the companion sees it (LINK.md 5.2 "Failure"): a gateway with other keys fails
+    /// message 1 and drops the central in the same turn, so the companion's AUTHENTICATING ends at that drop, by a lost
+    /// link, not by its authenticate timeout. Counted as unanswered, never as a rejection.
+    @Test func aRefusedReconnectEndsAuthenticatingAtTheGatewaysDrop() {
+        let co = pinnedKeyring()
+        let gw = ToyNoiseKeyring(secret: 9)
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: gw), coAuth: NoiseLinkAuthenticator(keyring: co))
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(gw.failures == ["RECONNECT responder"], "\(gw.failures)")
+        #expect(w.gwCloseAt.count == 1)
+        let c = w.coRec.diagnostics
+        #expect(c.contains("AUTHENTICATING -> RECONNECTING on linkLost"), "\(c.suffix(5))")
+        #expect(!c.contains { $0.hasSuffix(" on timeout") }, "\(c)")
+        #expect(unansweredLines(w.coRec) == [unansweredLine("lost link", afterMs: 0, 1)])
+        if let counted = c.firstIndex(of: unansweredLine("lost link", afterMs: 0, 1)),
+           let lost = c.firstIndex(of: "AUTHENTICATING -> RECONNECTING on linkLost") {
+            #expect(counted < lost)
+        }
+        #expect(w.companion.unansweredHandshakesSinceReady == 1)
+        #expect(!w.companion.notRecognisedHintDue)
+        #expect(co.failures.isEmpty)
+        #expect(rejectionLines(w).isEmpty)
+        #expect(w.companion.rejectedHandshakesInARow == 0)
+        #expect(w.companion.state == .reconnecting)
+    }
+
+    /// A gateway whose drop does not reach the companion (TEST_RESULTS #106): the authenticate timeout still ends it.
+    @Test func withoutTheGatewaysDropTheAuthenticateTimeoutStillBounds() {
+        let co = pinnedKeyring()
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9)), coAuth: NoiseLinkAuthenticator(keyring: co))
+        w.gatewayDisconnectIgnored = true
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        #expect(w.gwCloseAt.count == 1)
+        #expect(w.companion.state == .authenticating)
+        w.advance(Int64(LinkPolicy.authenticateTimeoutMs) - 1)
+        #expect(w.companion.state == .authenticating)
+        #expect(w.companion.unansweredHandshakesSinceReady == 0)
+        w.advance(1)
+        #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on timeout"), "\(w.coRec.diagnostics.suffix(5))")
+        #expect(unansweredLines(w.coRec) == [unansweredLine("authenticate timeout", afterMs: 15_000, 1)])
+        #expect(w.companion.unansweredHandshakesSinceReady == 1)
+        #expect(rejectionLines(w).isEmpty)
+        #expect(co.failures.isEmpty)
+    }
+
+    /// The threshold (constants.json link.unanswered_hint): at least six unanswered handshakes since the last
+    /// authenticated READY, the first at least two minutes ago, on the driver's clock when read. The line saying so is
+    /// logged once, at the first unanswered handshake at which it holds: no timer is armed for it.
+    @Test func theHintNeedsSixUnansweredHandshakesOverTwoMinutes() {
+        // Five over ten minutes: not due.
+        let five = silentWorld()
+        for t: Int64 in [0, 150_000, 300_000, 450_000, 600_000] { unansweredAt(five, t) }
+        #expect(five.companion.unansweredHandshakesSinceReady == 5)
+        #expect(!five.companion.notRecognisedHintDue)
+        five.advance(3_600_000)
+        #expect(!five.companion.notRecognisedHintDue, "time alone does not make it due")
+        #expect(five.coRec.diagnostics.filter(isHintDueLine).isEmpty)
+
+        // Six within 119 999 ms: due 1 ms later, when read; the line waits for the next unanswered handshake.
+        let quick = silentWorld()
+        for t: Int64 in [0, 20_000, 40_000, 60_000, 80_000, 119_999] { unansweredAt(quick, t) }
+        #expect(quick.companion.unansweredHandshakesSinceReady == 6)
+        #expect(!quick.companion.notRecognisedHintDue)
+        quick.advance(1)
+        #expect(quick.companion.notRecognisedHintDue)
+        #expect(quick.coRec.diagnostics.filter(isHintDueLine).isEmpty)
+        unansweredAt(quick, 150_000)
+        #expect(quick.coRec.diagnostics.filter(isHintDueLine) == [
+            "handshake unanswered 7 times over 150 s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on",
+        ])
+        unansweredAt(quick, 200_000)
+        #expect(quick.coRec.diagnostics.filter(isHintDueLine).count == 1, "logged once")
+        #expect(unansweredLines(quick.coRec).last == unansweredLine("lost link", afterMs: 0, 8))
+
+        // The sixth exactly two minutes after the first: due at once, and said once.
+        let six = silentWorld()
+        for t: Int64 in [0, 24_000, 48_000, 72_000, 96_000, 120_000] { unansweredAt(six, t) }
+        #expect(six.companion.unansweredHandshakesSinceReady == 6)
+        #expect(six.companion.notRecognisedHintDue)
+        #expect(six.coRec.diagnostics.filter(isHintDueLine) == [
+            "handshake unanswered 6 times over 120 s since the last authenticated READY: the gateway may no longer know this iPhone, or the link is disturbed; nothing changed, the search goes on",
+        ])
+        #expect(unansweredLines(six.coRec).filter { $0.hasPrefix("handshake unanswered:") } == (1...6).map { unansweredLine("lost link", afterMs: 0, $0) })
+        #expect(rejectionLines(six).isEmpty)
+        #expect(six.companion.rejectedHandshakesInARow == 0)
+    }
+
+    /// Nothing but an authenticated READY resets the count (or a new driver): not a reset of the rejection back-off,
+    /// not a refreshed connect, a discovery timeout, exhausted reconnect attempts, a rejection, a stop or a development
+    /// READY (never authenticated). After that reset a new run of unanswered handshakes counts from one, and its "hint is
+    /// due" line is logged again: once per run since the last reset.
+    @Test func onlyAnAuthenticatedReadyClearsTheHint() {
+        let co = pinnedKeyring()
+        let gwAuth = Swappable(NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9)))
+        let coAuth = Swappable(NoiseLinkAuthenticator(keyring: co))
+        let w = World(gwAuth: gwAuth, coAuth: coAuth)
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        w.settle()
+        for _ in 0..<600 { w.advance(1_000) }
+        let n = w.companion.unansweredHandshakesSinceReady
+        #expect(n >= LinkPolicy.unansweredHintAfterInARow && w.companion.notRecognisedHintDue, "\(n)")
+        func unchanged(_ what: String) {
+            #expect(w.companion.unansweredHandshakesSinceReady == n, "\(what)")
+            #expect(w.companion.notRecognisedHintDue, "\(what)")
+            #expect(!w.coRec.diagnostics.contains { $0.hasPrefix("unanswered handshakes reset") }, "\(what)")
+        }
+
+        w.reachable = false // out of range: nothing more is counted
+        w.companion.resetRejectionBackoff("app in front")
+        w.companion.refreshPendingConnect()
+        w.settle()
+        unchanged("resetRejectionBackoff, refreshPendingConnect")
+        let mark = w.coRec.diagnostics.count
+        for _ in 0..<600 { w.advance(1_000) }
+        let later = Array(w.coRec.diagnostics[mark...])
+        #expect(later.contains("DISCOVERING -> DISCONNECTED on timeout"), "\(later.suffix(10))")
+        unchanged("discovery timeouts")
+
+        w.reachable = true
+        w.connectsFail = true // every connect fails: the reconnect attempts run out
+        let mark2 = w.coRec.diagnostics.count
+        for _ in 0..<600 { w.advance(1_000) }
+        let failing = Array(w.coRec.diagnostics[mark2...])
+        #expect(failing.contains { $0.hasSuffix(" on reconnectExhausted") }, "\(failing.suffix(10))")
+        unchanged("failed connects, exhausted reconnect attempts")
+        w.connectsFail = false
+
+        w.reachable = false
+        w.strayAdvertising = true // a stray echo responder: rejections, then a reset of the back-off
+        for _ in 0..<120 where w.companion.rejectedHandshakesInARow == 0 { w.advance(1_000) }
+        #expect(w.companion.rejectedHandshakesInARow > 0)
+        w.strayAdvertising = false
+        w.companion.resetRejectionBackoff("new pairing")
+        w.settle()
+        #expect(w.coRec.diagnostics.contains { $0.hasPrefix("rejection back-off reset (new pairing) after ") })
+        unchanged("a rejection and its reset")
+        w.companion.stop()
+        w.settle()
+        w.companion.start()
+        w.settle()
+        unchanged("stop")
+
+        // A development READY (never authenticated).
+        gwAuth.inner = DevelopmentNoAuthentication()
+        coAuth.inner = DevelopmentNoAuthentication()
+        w.reachable = true
+        for _ in 0..<600 where w.companion.state != .ready { w.advance(1_000) }
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.authenticated == false)
+        unchanged("development READY")
+
+        // An authenticated READY.
+        gwAuth.inner = NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 7))
+        coAuth.inner = NoiseLinkAuthenticator(keyring: co)
+        let ready = w.coRec.readyCount
+        w.radioLoss()
+        for _ in 0..<600 where w.coRec.readyCount == ready { w.advance(1_000) }
+        #expect(w.companion.state == .ready)
+        #expect(w.coRec.authenticated == true)
+        #expect(w.companion.unansweredHandshakesSinceReady == 0)
+        #expect(!w.companion.notRecognisedHintDue)
+        #expect(w.coRec.diagnostics.filter { $0.hasPrefix("unanswered handshakes reset") } == ["unanswered handshakes reset (authenticated READY) after \(n)"])
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 1, "the first run's due line")
+
+        // The gateway on other keys again: a second run counts from one and logs its own due line.
+        gwAuth.inner = NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9))
+        let second = w.coRec.diagnostics.count
+        w.radioLoss()
+        for _ in 0..<600 { w.advance(1_000) }
+        let m = w.companion.unansweredHandshakesSinceReady
+        #expect(m >= LinkPolicy.unansweredHintAfterInARow && w.companion.notRecognisedHintDue, "\(m)")
+        #expect(w.coRec.diagnostics.dropFirst(second).contains {
+            $0.hasPrefix("handshake unanswered: ") && $0.hasSuffix(": 1 since the last authenticated READY (transient; nothing changed)")
+        }, "\(unansweredLines(w.coRec).dropFirst(n).prefix(2))")
+        #expect(w.coRec.diagnostics.filter(isHintDueLine).count == 2, "once per run: \(w.coRec.diagnostics.filter(isHintDueLine))")
+        #expect(w.coRec.diagnostics.dropFirst(second).filter(isHintDueLine).count == 1)
+    }
+
+    /// Any whole record from the peer means answered: a peer that answers message 1 and is then rejected (the LT1 echo
+    /// test: a rejection, never unanswered), and a handshake that got an answer and then timed out or lost its link.
+    @Test func aRecordFromThePeerMeansAnswered() {
+        let echo = echoWorld()
+        echo.companion.start()
+        echo.settle()
+        for _ in 0..<300 { echo.advance(1_000) }
+        #expect(echo.companion.rejectedHandshakesInARow >= 2)
+        #expect(echo.companion.unansweredHandshakesSinceReady == 0)
+        #expect(unansweredLines(echo.coRec).isEmpty)
+
+        for lost in [false, true] {
+            let auth = OneRecordThenWait()
+            let w = World(coAuth: auth)
+            w.echoGateway = true
+            w.advertising = true
+            w.companion.start()
+            w.settle()
+            #expect(w.companion.state == .authenticating)
+            #expect(auth.received == 1, "the peer answered")
+            if lost { w.radioLoss() } else { w.advance(Int64(LinkPolicy.authenticateTimeoutMs)) }
+            w.settle()
+            let event = lost ? "linkLost" : "timeout"
+            #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on \(event)"), "\(w.coRec.diagnostics.suffix(5))")
+            #expect(w.companion.unansweredHandshakesSinceReady == 0, "\(event)")
+            #expect(unansweredLines(w.coRec).isEmpty)
+        }
+
+        // The same handshake against a gateway that never answers: unanswered.
+        for lost in [false, true] {
+            let w = World(coAuth: OneRecordThenWait())
+            w.silentGateway = true
+            w.advertising = true
+            w.companion.start()
+            w.settle()
+            if lost { w.radioLoss() } else { w.advance(Int64(LinkPolicy.authenticateTimeoutMs)) }
+            w.settle()
+            #expect(w.companion.unansweredHandshakesSinceReady == 1)
+        }
+    }
+
+    /// Bytes from the peer that are no LF1 record end the link (LF1 error): the peer sent something, so not unanswered.
+    @Test func anLf1ErrorFromThePeerIsNotUnanswered() {
+        let w = silentWorld()
+        w.answerConnect()
+        w.settle()
+        #expect(w.companion.state == .authenticating)
+        w.gwEnd?.send([0x10]) // a truncated header
+        w.settle()
+        #expect(w.coRec.diagnostics.contains { $0.hasPrefix("LF1 error ") && $0.hasSuffix(": link dropped") }, "\(w.coRec.diagnostics.suffix(5))")
+        #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on linkLost"))
+        #expect(w.companion.unansweredHandshakesSinceReady == 0)
+        #expect(unansweredLines(w.coRec).isEmpty)
+    }
+
+    /// This side ending the session (closeSession) in AUTHENTICATING is not an unanswered handshake.
+    @Test func aLocalCloseIsNotUnanswered() {
+        let w = silentWorld()
+        w.answerConnect()
+        w.settle()
+        #expect(w.companion.state == .authenticating)
+        w.companion.closeSession()
+        w.settle()
+        #expect(w.coRec.diagnostics.contains("session closed by this side"))
+        #expect(w.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on linkLost"))
+        #expect(w.companion.unansweredHandshakesSinceReady == 0)
+        #expect(unansweredLines(w.coRec).isEmpty)
+    }
+
+    /// Before this side's first handshake record was handed to the transport nothing is counted: a failed connect, a
+    /// GATT setup that timed out, a handshake that sends nothing first, a first record whose send throws, and a
+    /// failure of this side (no keys). Here the driver catches the throwing send itself and the handshake waits for
+    /// its timeout; the Kotlin driver passes the exception to the handshake, a failure of this side (a pre-existing
+    /// difference between the drivers, unchanged here): uncounted either way.
+    @Test func aLossBeforeTheFirstHandshakeRecordIsNotCounted() {
+        // A failed connect.
+        let failed = World(coAuth: NoiseLinkAuthenticator(keyring: pinnedKeyring()))
+        failed.silentGateway = true
+        failed.advertising = true
+        failed.connectsFail = true
+        restartOnDisconnect(failed)
+        failed.companion.start()
+        for _ in 0..<120 { failed.advance(1_000) }
+        #expect(failed.connects >= 2)
+        #expect(failed.companion.unansweredHandshakesSinceReady == 0)
+
+        // Link up, then service discovery and subscribing time out.
+        let gatt = silentWorld()
+        gatt.linkUpNow()
+        gatt.advance(Int64(LinkPolicy.connectTimeoutMs))
+        #expect(gatt.coRec.diagnostics.contains { $0.hasPrefix("CONNECTING -> ") && $0.hasSuffix(" on timeout") }, "\(gatt.coRec.diagnostics.suffix(5))")
+        #expect(gatt.companion.unansweredHandshakesSinceReady == 0)
+
+        // A handshake that waits for the peer: the authenticate timeout, then a lost link, in AUTHENTICATING.
+        for lost in [false, true] {
+            let w = World(coAuth: WaitsForThePeer())
+            w.silentGateway = true
+            w.advertising = true
+            w.companion.start()
+            w.settle()
+            #expect(w.companion.state == .authenticating)
+            if lost { w.radioLoss() } else { w.advance(Int64(LinkPolicy.authenticateTimeoutMs)) }
+            w.settle()
+            #expect(w.companion.state == .reconnecting)
+            #expect(w.companion.unansweredHandshakesSinceReady == 0, "lost: \(lost)")
+        }
+
+        // A first record whose send throws (an empty record): not sent, the handshake waits and times out.
+        let thrown = World(coAuth: FirstRecordRewritten(NoiseLinkAuthenticator(keyring: pinnedKeyring())) { c, _ in (c, []) })
+        thrown.silentGateway = true
+        thrown.advertising = true
+        thrown.companion.start()
+        thrown.settle()
+        #expect(thrown.companion.state == .authenticating)
+        #expect(thrown.coRec.diagnostics.contains { $0.hasPrefix("handshake record not sent: ") })
+        #expect(thrown.coEnd?.sentUnits == 0, "nothing reached the transport")
+        thrown.advance(Int64(LinkPolicy.authenticateTimeoutMs))
+        #expect(thrown.coRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on timeout"))
+        #expect(thrown.companion.unansweredHandshakesSinceReady == 0)
+
+        // No keys: this side fails before it sends anything.
+        let keys = FlakyKeyring(pinnedKeyring())
+        keys.failNext = 1
+        let noKeys = World(coAuth: NoiseLinkAuthenticator(keyring: keys))
+        noKeys.silentGateway = true
+        noKeys.advertising = true
+        noKeys.companion.start()
+        noKeys.settle()
+        #expect(keys.faults == 1)
+        #expect(rejectionLines(noKeys) == [localFailureLine(1, delay: 2_000)])
+        #expect(noKeys.companion.unansweredHandshakesSinceReady == 0)
+        #expect(unansweredLines(noKeys.coRec).isEmpty)
+    }
+
+    /// A pairing (PAIRING, no pin) whose message 1 the gateway refuses (another attempt's payload) is counted alike, and
+    /// changes nothing: every handshake stays a PAIRING, nothing is pinned, nothing erased, no rejection.
+    @Test func anUnansweredPairingIsCountedButChangesNothing() {
+        let gw = ToyNoiseKeyring(secret: 7)
+        let co = ToyNoiseKeyring(secret: 7)
+        gw.binding = PairingBootstrap.binding(format: 1, flags: 0, attemptId: [1, 2, 3, 4, 5, 6, 7, 8])
+        co.binding = PairingBootstrap.binding(format: 1, flags: 0, attemptId: [1, 2, 3, 4, 5, 6, 7, 9])
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: gw), coAuth: NoiseLinkAuthenticator(keyring: co))
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        for _ in 0..<600 { w.advance(1_000) }
+        #expect(!gw.failures.isEmpty && gw.failures.allSatisfy { $0 == "PAIRING responder" }, "\(gw.failures)")
+        #expect(w.companion.unansweredHandshakesSinceReady == gw.failures.count)
+        #expect(w.companion.unansweredHandshakesSinceReady >= 1)
+        #expect(!co.modes.isEmpty && co.modes.allSatisfy { $0 == .pairing }, "\(co.modes)")
+        #expect(!co.pinned && !gw.pinned)
+        #expect(w.coPort.erased == 0)
+        #expect(rejectionLines(w).isEmpty)
+        #expect(w.companion.rejectedHandshakesInARow == 0)
+        #expect(w.coRec.readyCount + w.gwRec.readyCount == 0)
+    }
+
+    /// The gateway (peripheral) never counts: not as the refusing side, and not when its own record goes unanswered.
+    @Test func theGatewayNeverCountsUnanswered() {
+        let w = World(gwAuth: NoiseLinkAuthenticator(keyring: ToyNoiseKeyring(secret: 9)),
+                      coAuth: NoiseLinkAuthenticator(keyring: pinnedKeyring()))
+        restartOnDisconnect(w)
+        w.gateway.start()
+        w.companion.start()
+        for _ in 0..<300 { w.advance(1_000) }
+        #expect(w.companion.unansweredHandshakesSinceReady >= 2)
+        #expect(w.gateway.unansweredHandshakesSinceReady == 0)
+        #expect(!w.gateway.notRecognisedHintDue)
+        #expect(unansweredLines(w.gwRec).isEmpty)
+
+        for lost in [false, true] {
+            let v = World(gwAuth: OneRecordThenWait(), coAuth: WaitsForThePeer())
+            v.gateway.start()
+            v.companion.start()
+            v.settle()
+            #expect(v.gateway.state == .authenticating)
+            #expect(v.gwEnds.count == 1 && v.gwEnds.first?.sentUnits == 1, "the gateway sent its record")
+            if lost { v.radioLoss() } else { v.advance(Int64(LinkPolicy.authenticateTimeoutMs)) }
+            v.settle()
+            let event = lost ? "linkLost" : "timeout"
+            #expect(v.gwRec.diagnostics.contains("AUTHENTICATING -> RECONNECTING on \(event)"), "\(v.gwRec.diagnostics.suffix(5))")
+            #expect(v.gateway.unansweredHandshakesSinceReady == 0, "\(event)")
+            #expect(unansweredLines(v.gwRec).isEmpty)
+            #expect(v.companion.unansweredHandshakesSinceReady == 0, "the companion sent nothing")
+        }
     }
 }

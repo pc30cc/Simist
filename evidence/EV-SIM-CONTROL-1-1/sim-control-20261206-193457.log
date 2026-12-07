@@ -1,0 +1,15 @@
+19:35:47.816 SIM-CONTROL-1 begins (capture 20261206-193457, consenting line sha256 <withheld>, cases C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1)
+19:35:48.008 gateway screen: isKeyguardShowing=false
+19:35:48.151 gateway holds the dialer role: yes
+19:35:48.196 C0 start
+19:36:07.930 C0 step done: iPhone: LK1 session tab > Command test (development) > Refresh status.
+19:36:07.974 C0 waiting 5 s for the gateway's answers
+19:36:13.024 C0 end
+19:36:13.067 S1 start
+19:38:17.881 S1 step done: iPhone: type the consenting line's number and a short made-up text (no personal content), tap 'Send SMS once'.
+19:38:17.926 S1 waiting 60 s for the gateway's answers
+19:39:22.324 S1 person received_one=yes
+19:39:22.368 S1 end
+19:39:22.411 X1 start
+19:41:37.819 X1 step done: iPhone: tap 'X1: send the newest operation again (same id)' (the newest operation must be S1's SMS).
+19:41:37.861 X1 waiting 30 s for the gateway's answers

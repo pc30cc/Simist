@@ -1,5 +1,8 @@
 package com.example.simcompanion.gateway.media
 
+import com.example.simcompanion.core.media.MediaConstants
+import com.example.simcompanion.core.media.MediaFrame
+import com.example.simcompanion.core.media.MediaStream
 import com.example.simcompanion.gateway.telephony.calls.CallDirection
 import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
 import com.example.simcompanion.gateway.telephony.calls.CallState
@@ -63,10 +66,20 @@ class CallMediaControllerTest {
         var closed = false
         var releases = 0
         val sent = mutableListOf<ByteArray>()
+        /** A stalled link: sent frames stay in the transport's queue (8 frames, then the stream refuses and closes). */
+        var stalled = false
+        var backlog = 0
+
+        override val sendBacklog: Int get() = if (bound && !closed) backlog else 0
 
         override fun send(record: ByteArray): Boolean {
             if (!bound || closed) return false
+            if (stalled && backlog >= 8) {
+                peerEnds(L2capReleaseReason.L2CAP_RELEASE_REASON_OPEN_FAILED) // the real stream closes on overflow
+                return false
+            }
             sent += record
+            if (stalled) backlog++
             return true
         }
 
@@ -102,9 +115,28 @@ class CallMediaControllerTest {
         val last: FakeChannel get() = channels.last()
     }
 
+    /** Keeps the sink it was started with, so a test can fail it on "the port's thread" (audio r2 U2). */
     private class FakePort : CallAudioPort {
-        override fun start(sink: CallAudioPort.Sink) = true
+        var sink: CallAudioPort.Sink? = null
+        override fun start(sink: CallAudioPort.Sink): Boolean {
+            this.sink = sink
+            return true
+        }
         override fun stop() {}
+    }
+
+    /** The flavor's provider with an observable port (the lab bridge connecting or going). */
+    private class Ports(var port: CallAudioPort?) : CallAudioPortSource {
+        val listeners = mutableListOf<() -> Unit>()
+        override fun current() = port
+        override fun observe(listener: () -> Unit): AutoCloseable {
+            listeners += listener
+            return AutoCloseable { listeners -= listener }
+        }
+        fun change(p: CallAudioPort?) {
+            port = p
+            listeners.toList().forEach { it() }
+        }
     }
 
     private class FakePump(val port: CallAudioPort, val channel: MediaRecordChannel, val accept: Boolean) : MediaPump {
@@ -112,10 +144,17 @@ class CallMediaControllerTest {
         var stopped = 0
         val records = mutableListOf<ByteArray>()
         val closedReasons = mutableListOf<String>()
+        val portFailures = mutableListOf<String>()
+
+        private val sink = object : CallAudioPort.Sink {
+            override fun onDownlink(frame: ShortArray) {}
+            override fun nextUplink() = ShortArray(0)
+            override fun onPortFailed(reason: String) { portFailures += reason }
+        }
 
         override fun start(): Boolean {
             started++
-            return accept
+            return accept && port.start(sink)
         }
 
         override fun stop() {
@@ -131,18 +170,17 @@ class CallMediaControllerTest {
         }
     }
 
-    private class Rig(port: CallAudioPort? = FakePort(), pumpAccepts: Boolean = true, maxInFlight: Int = 25) {
+    private class Rig(port: CallAudioPort? = FakePort(), pumpAccepts: Boolean = true) {
         val world = World()
         val opener = Opener()
         val pumps = mutableListOf<FakePump>()
         val log = mutableListOf<String>()
-        var port: CallAudioPort? = port
+        val ports = Ports(port)
         val controller = CallMediaController(
-            ports = { this.port },
+            ports = ports,
             clock = world,
             post = { task -> world.queue += task },
             newPump = { p, ch -> FakePump(p, ch, pumpAccepts).also { pumps += it } },
-            maxInFlight = maxInFlight,
             log = { log += it },
         )
         val pump: FakePump get() = pumps.last()
@@ -270,8 +308,14 @@ class CallMediaControllerTest {
         assertEquals(0, r.opener.channels.size)
         assertEquals(0, r.controller.offersMade)
         assertEquals(1, r.log.count { it.contains("no call audio port") })
-        // The real development class says the same.
+        // The real development class says the same, and its default observe never calls back (it never changes).
         assertNull(FlavorCallAudioPorts.current())
+        val c = CallMediaController(FlavorCallAudioPorts, r.world, { task -> r.world.queue += task }, log = { r.log += it })
+        c.onSessionReady(r.opener)
+        c.onCall(call("c9", CallState.ACTIVE))
+        r.world.advance(60_000)
+        c.onSessionEnded()
+        assertEquals(0, r.opener.channels.size)
     }
 
     @Test
@@ -337,15 +381,163 @@ class CallMediaControllerTest {
 
     @Test
     fun downlinkFramesWaitingForTheLinkAreBounded() {
-        val r = Rig(maxInFlight = 3)
+        val r = Rig()
         r.controller.onSessionReady(r.opener)
         r.controller.onCall(call("c1", CallState.ACTIVE))
         val ch = r.opener.last
         ch.bind()
-        val sends = (1..5).map { r.pump.channel.send(byteArrayOf(it.toByte())) }
-        assertEquals(listOf(true, true, true, false, false), sends)
+        // The link thread does not run meanwhile: at most media.send.max_queued_frames (5) wait, the oldest dropped,
+        // and a single drain waits on the link context however many frames came.
+        val sends = (1..8).map { r.pump.channel.send(byteArrayOf(it.toByte())) }
+        assertEquals(List(8) { true }, sends)
+        assertEquals(1, r.world.queue.size)
         r.world.drain()
-        assertEquals(3, ch.sent.size)
-        assertTrue(r.pump.channel.send(byteArrayOf(6)))
+        assertEquals(listOf(4, 5, 6, 7, 8), ch.sent.map { it.single().toInt() })
+        assertTrue(r.pump.channel.send(byteArrayOf(9)))
+        r.world.drain()
+        assertEquals(6, ch.sent.size)
+        r.controller.onCall(call("c1", CallState.ENDED))
+        assertTrue(r.log.last(), r.log.last().contains("sendq sent=6 dropped_late=0 dropped_overflow=3"))
+    }
+
+    /**
+     * Review round 1: the DISCONTINUITY carry through the controller, on real MF1 downlink records (12-byte header and
+     * a 4-byte payload). A new stream's flagged first record is dropped by the overflow while the link thread is
+     * busy: the first record the channel gets carries the flag, every other byte is as the pump made it, and the
+     * pump's own array is not changed.
+     */
+    @Test
+    fun aDroppedDiscontinuityReachesTheChannelOnTheNextRecord() {
+        val r = Rig()
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        val ch = r.opener.last
+        ch.bind()
+        val records = (0 until 7).map { seq ->
+            MediaFrame.encode(
+                MediaStream.DOWNLINK, seq, seq * 960L, byteArrayOf(seq.toByte(), 0x5A, 0xA5.toByte(), 0x3C),
+                flags = if (seq == 0) MediaConstants.FLAG_DISCONTINUITY else 0,
+            )
+        }
+        val copies = records.map { it.copyOf() }
+        for (rec in records) assertTrue(r.pump.channel.send(rec))
+        r.world.drain()
+        val frames = ch.sent.map { MediaFrame.decode(it, MediaStream.DOWNLINK) }
+        assertEquals(listOf(2, 3, 4, 5, 6), frames.map { it.sequence })
+        assertEquals(listOf(true, false, false, false, false), frames.map { it.discontinuity })
+        val expected = copies[2].copyOf().also { it[2] = (it[2].toInt() or MediaConstants.FLAG_DISCONTINUITY).toByte() }
+        assertTrue(ch.sent[0].size > MediaConstants.HEADER_BYTES)
+        assertArrayEquals("only the flags byte changed", expected, ch.sent[0])
+        for (i in 1 until 5) assertArrayEquals(copies[i + 2], ch.sent[i])
+        for (i in records.indices) assertArrayEquals("the pump's record $i is unchanged", copies[i], records[i])
+        r.controller.onCall(call("c1", CallState.ENDED))
+        assertTrue(r.log.last(), r.log.last().contains("dropped_overflow=2") && r.log.last().contains("carried_disc=1"))
+    }
+
+    /**
+     * A 400 ms Bluetooth hold-up (2tell-old measured 250-280 ms at every call start): the channel is never closed, it
+     * gets at most media.send.max_backlog_frames (4) frames while stalled, and when the stall ends only frames at most
+     * media.send.max_age_ms (60) old are sent.
+     */
+    @Test
+    fun aStalledLinkDropsStaleFramesInsteadOfClosingTheChannel() {
+        val r = Rig()
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        val ch = r.opener.last
+        ch.bind()
+        ch.stalled = true
+        val madeAt = mutableMapOf<Int, Long>()
+        for (i in 0 until 20) { // 400 ms of downlink, one 20 ms frame at a time, the link thread keeping up
+            madeAt[i] = r.world.now
+            assertTrue(r.pump.channel.send(byteArrayOf(i.toByte())))
+            r.world.drain()
+            r.world.now += 20
+        }
+        assertFalse("a stall never closes the channel", ch.closed)
+        assertEquals(4, ch.sent.size)
+        assertEquals(listOf(0, 1, 2, 3), ch.sent.map { it.single().toInt() })
+        // The stall ends: the transport writes what it held, and the next drain sends only fresh frames.
+        ch.stalled = false
+        ch.backlog = 0
+        val sentBefore = ch.sent.size
+        madeAt[20] = r.world.now
+        assertTrue(r.pump.channel.send(byteArrayOf(20)))
+        r.world.drain()
+        val after = ch.sent.drop(sentBefore).map { it.single().toInt() }
+        assertEquals(listOf(17, 18, 19, 20), after)
+        assertTrue("only frames at most 60 ms old", after.all { r.world.now - madeAt.getValue(it) <= 60 })
+        assertFalse(ch.closed)
+        assertTrue(r.controller.pumping)
+    }
+
+    @Test
+    fun aPortThatAppearsAfterActiveGivesExactlyOneOffer() {
+        val r = Rig(port = null)
+        r.controller.onSessionReady(r.opener)
+        assertEquals("observing from the session's start", 1, r.ports.listeners.size)
+        // A port with no ACTIVE call makes no offer.
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(0, r.opener.channels.size)
+        r.ports.change(null)
+        r.world.drain()
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        assertEquals(0, r.opener.channels.size)
+        // The lab bridge connects during the ACTIVE call: the change is posted to the link context, then offered.
+        r.ports.change(FakePort())
+        assertEquals("nothing off the link context", 0, r.opener.channels.size)
+        r.world.drain()
+        assertEquals(1, r.opener.channels.size)
+        // More changes while that offer stands make no second channel.
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(1, r.opener.channels.size)
+        r.opener.last.bind()
+        assertTrue(r.controller.pumping)
+        r.world.advance(60_000)
+        assertEquals(1, r.controller.offersMade)
+        // The session's end stops observing; a change after it offers nothing.
+        r.controller.onSessionEnded()
+        assertEquals(0, r.ports.listeners.size)
+        r.ports.change(FakePort())
+        r.world.drain()
+        assertEquals(1, r.opener.channels.size)
+    }
+
+    @Test
+    fun aPortFailureReleasesTheChannelAndUsesTheOneRetry() {
+        val port = FakePort()
+        val r = Rig(port = port)
+        r.controller.onSessionReady(r.opener)
+        r.controller.onCall(call("c1", CallState.ACTIVE))
+        val first = r.opener.last
+        first.bind()
+        assertTrue(r.controller.pumping)
+        val firstPump = r.pump
+        // The helper's START opened no capture: reported on the port's thread.
+        port.sink!!.onPortFailed("helper START opened no capture")
+        assertEquals("the pump hears it at once", listOf("helper START opened no capture"), firstPump.portFailures)
+        assertEquals("nothing released off the link context", 0, first.releases)
+        r.world.drain()
+        assertEquals(1, first.releases)
+        assertEquals(1, firstPump.stopped)
+        assertFalse(r.controller.active)
+        assertTrue(r.log.any { it == "media: call audio port failed (helper START opened no capture)" })
+        // The one retry, and its failure ends the offers for this call.
+        r.world.advance(CallMediaController.RETRY_DELAY_MS)
+        assertEquals("one retry", 2, r.opener.channels.size)
+        r.opener.last.bind()
+        assertTrue(r.controller.pumping)
+        port.sink!!.onPortFailed("helper connection ended")
+        r.world.advance(10 * 60_000)
+        assertEquals(1, r.opener.last.releases)
+        assertEquals("no loop", 2, r.opener.channels.size)
+        assertTrue(r.log.any { it.contains("no more MEDIA offers") })
+        // A failure reported after its attempt ended changes nothing.
+        port.sink!!.onPortFailed("helper connection ended")
+        r.world.advance(60_000)
+        assertEquals(1, r.opener.last.releases)
+        assertEquals(2, r.opener.channels.size)
     }
 }

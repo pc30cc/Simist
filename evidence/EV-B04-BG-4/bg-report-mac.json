@@ -1,0 +1,246 @@
+{
+ "stamp": "20261206-182716",
+ "clock_basis": "raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH queued' (two device clocks, network time); baseline-corrected = raw - median raw delay of B0 (app on screen)",
+ "baseline_delay_ms": null,
+ "states": [
+  {
+   "state": "B13",
+   "key": "B13",
+   "title": "iPhone restart with the gateway out of range; gateway back after the first unlock",
+   "iphone": {
+    "ble": [
+     "state restored by iOS: 7 peripheral(s), 0 connected, scan=yes, 7 pending connect(s) kept",
+     "SCANNING",
+     "FOUND (RSSI -48 dBm)",
+     "CONNECTING (RSSI -48 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [
+     "DISCONNECTED"
+    ],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "CONNECTING -> AUTHENTICATING on connected",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [],
+    "late_timers": 1
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     6
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "gateway_ack": "acked after 58 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 13,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 56 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 17,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 77 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 18,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 3,
+   "events_sent": 3,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 57 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": -2,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 293.1,
+    "iphone_ble": [
+     "DISCONNECTED (The connection has timed out unexpectedly.)",
+     "SCANNING",
+     "SCANNING"
+    ],
+    "iphone_down_states": [
+     "RECONNECTING",
+     "DISCONNECTED"
+    ],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "18:31:35.000 android: gateway not on adb (rebooting, unplugged or not yet connected), no logcat until it is back",
+    "18:34:01.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "18:37:38.000 iPhone relay back after 217 s (lines of that gap are not recoverable)",
+    "18:39:14.000 android: gateway rebooted or offline, logcat restarted (back on adb: lines since the last captured one)"
+   ],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time); B13: gateway back = the owner's Enter with the gateway next to the iPhone (its arrival, not its return into radio range: it may reconnect on the way, so after_gateway_back_s can be negative); gateway_first_central (the gateway's first 'central connected' after the first unlock, the gateway's clock) marks the reconnect",
+    "lock_screen_after_boot": "18:34:47.960",
+    "first_unlock": "18:37:40.654",
+    "lock_screen_to_first_unlock_s": 172.7,
+    "gateway_back": "18:39:25.010",
+    "restore_step_shown": "19:01:54.269",
+    "restore_step_basis": "logged",
+    "first_process_start": null,
+    "first_authenticated_ready": {
+     "at": "18:39:14.146",
+     "session": 1,
+     "app": null,
+     "after_lock_screen_s": 266.2,
+     "after_first_unlock_s": 93.5,
+     "after_restore_step_s": -1360.1,
+     "after_gateway_back_s": -10.9
+    },
+    "first_event_received": {
+     "at": "18:40:25.555",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 337.6,
+     "after_first_unlock_s": 164.9,
+     "after_restore_step_s": -1288.7,
+     "after_gateway_back_s": 60.5
+    },
+    "gateway_first_central": {
+     "at": "18:39:12.369",
+     "after_lock_screen_s": 264.4,
+     "after_first_unlock_s": 91.7,
+     "after_restore_step_s": -1361.9,
+     "after_gateway_back_s": -12.6,
+     "iphone_ready_after_it_s": 1.8
+    },
+    "scans": [
+     {
+      "at": "18:37:58.776",
+      "after_lock_screen_s": 190.8,
+      "after_first_unlock_s": 18.1,
+      "after_restore_step_s": -1435.5,
+      "after_gateway_back_s": -86.2,
+      "first_report": "FOUND (RSSI -48 dBm)",
+      "first_report_after_s": 73.4
+     }
+    ],
+    "first_found": {
+     "at": "18:39:12.165",
+     "detail": "RSSI -48 dBm",
+     "after_lock_screen_s": 264.2,
+     "after_first_unlock_s": 91.5,
+     "after_restore_step_s": -1362.1,
+     "after_gateway_back_s": -12.8
+    },
+    "connects": [
+     {
+      "at": "18:39:12.165",
+      "detail": "RSSI -48 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 264.2,
+      "after_first_unlock_s": 91.5,
+      "after_restore_step_s": -1362.1,
+      "after_gateway_back_s": -12.8,
+      "outcome": "link up",
+      "outcome_after_s": 1.1
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "18:39:11.097",
+      "after_lock_screen_s": 263.1,
+      "after_first_unlock_s": 90.4,
+      "after_restore_step_s": -1363.2,
+      "after_gateway_back_s": -13.9
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "18:39:13.263",
+     "line": "DISCOVERING_GATT",
+     "after_lock_screen_s": 265.3,
+     "after_first_unlock_s": 92.6,
+     "after_restore_step_s": -1361.0,
+     "after_gateway_back_s": -11.7
+    },
+    "connect_timeouts": [],
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  }
+ ],
+ "checks": {
+  "no_unauthenticated_session": true,
+  "events_only_over_authenticated_sessions": true,
+  "no_event_received_twice": true
+ },
+ "iphone_restart_pass": {
+  "criterion": "an authenticated READY on the iPhone before the run showed the RESTORE step, where the owner is asked to open the app (ready_before_restore_step; finding F5 of run 20261205-125741 as corrected in review), with the app not opened before it (else null, with ready_before_restore_step_reason, as when only the gateway's READY or SYNTH lines show the session before the step, or a relay gap after the first unlock may hide an opening); true also when read through the restart gap (the reason then states it); not the absence of a CONNECTING timeout. Reported, not a check; a run's B9 passes only with every B9 occurrence and B13 true, any false fails it, and a null occurrence is repeated, never counted (LINK.md 5.1)",
+  "occurrences": {
+   "B13": true
+  }
+ }
+}

@@ -3,8 +3,11 @@ package com.example.simcompanion.securesession
 import com.example.simcompanion.protocol.Handshake
 import com.example.simcompanion.protocol.HandshakeResult
 import com.example.simcompanion.protocol.LinkFraming
+import com.example.simcompanion.protocol.NoiseHandshakeEngine
+import com.example.simcompanion.protocol.NoiseKeyring
 import com.example.simcompanion.protocol.NoiseLinkAuthenticator
 import com.example.simcompanion.protocol.NoiseMode
+import com.example.simcompanion.protocol.PairingWindow
 import com.example.simcompanion.protocol.ProtocolLimits
 import com.example.simcompanion.protocol.v1.PeerRole
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.security.SecureRandom
 
 /**
  * NoiseLinkAuthenticator (:protocol) over the real secure-session library through the Kotlin binding:
@@ -181,6 +185,103 @@ class NoiseLinkAuthenticatorTest {
         assertNull(gs.open(r1), "the session ended with the failed record")
         assertNull(cs.seal(ByteArray(maxPayloadLen().toInt() + 1)), "too large to seal: null, not an exception")
         assertNotNull(cs.seal(ByteArray(maxPayloadLen().toInt())))
+    }
+
+    /** [inner], recording what the authenticator reports to it: failed handshakes and key confirmations. */
+    private class Recording(private val inner: NoiseKeyring) : NoiseKeyring {
+        val failed = mutableListOf<String>()
+        val confirmed = mutableListOf<String>()
+        override fun initiatorMode() = inner.initiatorMode()
+        override fun newHandshake(mode: NoiseMode, initiator: Boolean, prologue: ByteArray): NoiseHandshakeEngine? =
+            inner.newHandshake(mode, initiator, prologue)
+        override fun pairingBinding() = inner.pairingBinding()
+        override fun handshakeFailed(mode: NoiseMode?, initiator: Boolean) {
+            failed += "$mode ${if (initiator) "initiator" else "responder"}"
+            inner.handshakeFailed(mode, initiator)
+        }
+        override fun sessionConfirmed(mode: NoiseMode, initiator: Boolean) {
+            confirmed += "$mode ${if (initiator) "initiator" else "responder"}"
+            inner.sessionConfirmed(mode, initiator)
+        }
+    }
+
+    /** One record into a fresh gateway authenticator over [gw]: every record it sent, and what it reported. */
+    private fun intoFreshGateway(gw: NoiseKeyring, record: ByteArray): Pair<List<ByteArray>, HandshakeResult?> {
+        val sent = mutableListOf<ByteArray>()
+        var result: HandshakeResult? = null
+        NoiseLinkAuthenticator(gw).start(PeerRole.PEER_ROLE_ANDROID_GATEWAY, { _, r -> sent += r }) { result = it }
+            .onRecord(LinkFraming.Channel.CONTROL, record)
+        return sent to result
+    }
+
+    /**
+     * The refusal contract before a session exists (LINK.md 5.2 "Failure"; ADR-0005 amendment 2026-12-06, decision 1),
+     * over the real library and the gateway's own keyring: a gateway paired with another iPhone (another pinned key) and
+     * a gateway that lost its pin (reinstalled, or unpaired while the iPhone was away) each refuse the companion's real
+     * KK message 1, send nothing in answer, and report one failed RECONNECT as responder, which the pairing window does
+     * not count (PairingKeyringTest.aRefusedReconnectDoesNotCountAgainstTheWindow).
+     */
+    @Test
+    fun aRefusedReconnectSendsNothing() {
+        val co = companion()
+        pair(co, gateway()) // the companion pins the gateway: its next handshake is KK
+        assertEquals(NoiseMode.RECONNECT, co.initiatorMode())
+        val sent = mutableListOf<ByteArray>()
+        NoiseLinkAuthenticator(co).start(PeerRole.PEER_ROLE_IOS_COMPANION, { _, r -> sent += r }) {}
+        val message1 = sent.single()
+        assertEquals(NoiseMode.RECONNECT.wire, message1[0].toInt())
+        val rng = SecureRandom()
+        fun window() = PairingWindow(gatewayKeys.publicKey, { 0L }, { n -> ByteArray(n).also(rng::nextBytes) })
+        val gatewayKey = { gatewayKeys.privateKey.copyOf() }
+        val refusing = listOf(
+            "other keys" to GatewayNoiseKeyring(gatewayKey, window(), pinnedPeer = generateStaticKeypair().publicKey),
+            "no pin" to GatewayNoiseKeyring(gatewayKey, window()),
+        )
+        for ((name, keyring) in refusing) {
+            val gw = Recording(keyring)
+            val (answer, result) = intoFreshGateway(gw, message1)
+            assertTrue(result is HandshakeResult.Failure, "$name: $result")
+            assertEquals(0, answer.size, "$name: nothing is sent in answer")
+            assertEquals(listOf("RECONNECT responder"), gw.failed, name)
+            assertEquals(emptyList<String>(), gw.confirmed, name)
+        }
+        assertEquals(HandshakeResult.Failure("cannot run RECONNECT"), intoFreshGateway(GatewayNoiseKeyring(gatewayKey, window()), message1).second)
+        assertTrue((intoFreshGateway(refusing[0].second, message1).second as HandshakeResult.Failure).reason.startsWith("noise "))
+    }
+
+    /**
+     * Recorded with ADR-0005 item 7 and R23, pre-existing and not changed (ADR-0005 amendment 2026-12-06; LINK.md 6): a
+     * recorded real KK message 1, replayed by anyone in range, completes the gateway's KK responder each time (message 2
+     * and a session), but nothing opens in such a session, since the replayer has no keys: a record of the recorded
+     * session does not open, and no key confirmation happens. If the replayer then sends nothing, the gateway's driver
+     * leaves NEGOTIATING at its negotiate timeout for RECONNECTING (LinkDriverTest.silentPeerTimesOutIntoReconnect); a
+     * further replayed or forged record fails to open there, a definitive NEGOTIATE failure (the sealed
+     * Close(PROTOCOL_ERROR), then the idle pause; LINK.md 6).
+     */
+    @Test
+    fun aReplayedReconnectMessage1CompletesTheResponderButNothingOpens() {
+        val co = companion()
+        val gw = gateway()
+        pair(co, gw)
+        val recorded = run(co, gw) // a KK between the paired phones, recorded by a listener in range
+        assertEquals(listOf("co", "gw"), recorded.wire.map { it.first })
+        val message1 = recorded.wire[0].second
+        val record = recorded.companion.session().seal("an envelope".toByteArray())!!
+        val replayed = (1..2).map {
+            val rec = Recording(gw)
+            val (answer, result) = intoFreshGateway(rec, message1)
+            assertEquals(1, answer.size, "message 2")
+            assertEquals(48, answer.single().size, "KK message 2: e and the tag of an empty payload")
+            val s = result.session()
+            assertTrue(s.authenticated)
+            assertNull(s.open(record), "a record of the recorded session does not open in the replayed one")
+            assertEquals(emptyList<String>(), rec.confirmed, "no key confirmation")
+            assertEquals(emptyList<String>(), rec.failed)
+            s.sessionId
+        }
+        assertFalse(replayed[0].contentEquals(replayed[1]), "each replay gets a new responder ephemeral")
+        assertFalse(replayed.any { it.contentEquals(recorded.gateway.session().sessionId) })
+        assertArrayEquals("an envelope".toByteArray(), recorded.gateway.session().open(record), "the record opens in its own session")
     }
 
     @Test

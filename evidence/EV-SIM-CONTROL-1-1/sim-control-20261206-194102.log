@@ -1,0 +1,56 @@
+19:42:56.930 SIM-CONTROL-1 begins (capture 20261206-194102, consenting line sha256 <withheld>, cases C0 S1 X1 X2 S2 C1 C2 C3 C4 C5 E1)
+19:42:57.130 gateway screen: isKeyguardShowing=false
+19:42:57.271 gateway holds the dialer role: yes
+19:42:57.318 C0 start
+19:43:17.438 C0 step done: iPhone: LK1 session tab > Command test (development) > Refresh status.
+19:43:17.481 C0 waiting 5 s for the gateway's answers
+19:43:22.541 C0 end
+19:43:22.583 S1 start
+19:43:56.137 S1 step done: iPhone: type the consenting line's number and a short made-up text (no personal content), tap 'Send SMS once'.
+19:43:56.181 S1 waiting 60 s for the gateway's answers
+19:45:17.792 S1 person received_one=yes
+19:45:17.835 S1 end
+19:45:17.878 X1 start
+19:45:43.106 X1 step done: iPhone: tap 'X1: send the newest operation again (same id)' (the newest operation must be S1's SMS).
+19:45:43.150 X1 waiting 30 s for the gateway's answers
+19:46:41.927 X1 person still_one=yes
+19:46:41.968 X1 end
+19:46:42.012 X2 start
+19:47:50.100 X2 step done: Wait until the session has been READY for more than 35 s, then on the iPhone tap 'X2: send a stale SMS command'.
+19:47:50.143 X2 waiting 30 s for the gateway's answers
+19:48:40.457 X2 person none_received=yes
+19:48:40.500 X2 end
+19:48:40.543 S2 start
+19:49:56.925 S2 step done: Participant: send one short made-up SMS to the gateway's SIM.
+19:49:56.968 S2 waiting 20 s for the gateway's answers
+19:51:36.939 S2 person iphone_shows=yes
+19:51:36.982 S2 end
+19:51:37.024 C1 start
+19:53:28.209 C1 step done: iPhone: tap 'Place call' to the consenting line. Participant: answer. Then iPhone: tap END.
+19:53:28.252 C1 waiting 5 s for the gateway's answers
+19:57:26.608 C1 person ended_both=yes
+19:57:26.651 C1 end
+19:57:26.693 C2 start
+20:02:40.864 C2 step done: iPhone: tap 'Place call' to the consenting line. Participant: answer, talk briefly, then hang up.
+20:02:40.906 C2 waiting 5 s for the gateway's answers
+20:02:48.938 C2 person ended_both=yes
+20:02:48.981 C2 end
+20:02:49.024 C3 start
+20:10:28.338 C3 step done: Participant: call the gateway's SIM. iPhone: tap ANSWER, then HOLD, UNHOLD, 'DTMF 1', END (wait a few s between).
+20:10:28.383 C3 waiting 5 s for the gateway's answers
+20:10:35.713 C3 person heard_tone=no
+20:10:35.756 C3 end
+20:10:35.798 C4 start
+20:16:02.463 C4 step done: Participant: call the gateway's SIM. iPhone: tap REJECT while it rings.
+20:16:02.506 C4 waiting 5 s for the gateway's answers
+20:16:20.870 C4 person rejected=yes
+20:16:20.913 C4 end
+20:16:20.956 C5 start
+20:17:44.232 C5 step done: Participant: call the gateway's SIM and hang up after 2-3 rings. Nobody answers.
+20:17:44.276 C5 waiting 10 s for the gateway's answers
+20:17:54.324 C5 end
+20:17:54.366 E1 start
+20:17:54.405 E1 HOST_ONLY: never dialled on a phone (CommandRouterTest.anEmergencyNumberIsRefusedWithoutDialing)
+20:17:54.447 E1 end
+20:17:54.639 gateway screen: isKeyguardShowing=false
+20:17:54.681 SIM-CONTROL-1 ends

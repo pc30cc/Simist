@@ -82,7 +82,8 @@ class ServedFeaturesParityTest {
         override fun callLogNewest(limit: Int, minDateMs: Long, maxId: Long?) = emptyList<CallLogEntry>()
         override fun callLogMaxId() = 0L
         override fun callLogIds() = emptyList<Long>()
-        override fun contacts() = emptyList<ContactRecord>()
+        override fun contacts(epoch: String): List<ContactRecord>? = emptyList()
+        override fun contactsVersion() = ""
         override fun ussdConsent() = consent
         override fun smsEventsFromNow() = Unit
         override fun subscribe(sink: GatewayData.Sink) = Unit

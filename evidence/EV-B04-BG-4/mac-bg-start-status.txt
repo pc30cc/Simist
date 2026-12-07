@@ -1,0 +1,4 @@
+18:27:15 gateway app process: running
+18:27:18 capture 20261206-182716 (100 min); no install, no uninstall, pairing kept
+18:27:23 gateway last LK1 line: LK1 state READY
+start done

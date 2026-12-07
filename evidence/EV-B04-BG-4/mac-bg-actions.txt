@@ -1,0 +1,22 @@
+18:29:54.738 background run start silences=[60 300 900] states=[B13] restore_trigger=on
+18:29:54.779 B13 setup iPhone restart with the gateway out of range; gateway back after the first unlock
+18:34:47.899 B13 start iPhone restart with the gateway out of range; gateway back after the first unlock
+18:34:47.960 B13 iPhone lock screen after boot (owner)
+18:34:48.000 B13 waiting 120 s before the first unlock
+18:37:40.654 B13 iPhone first unlock (owner)
+18:39:25.010 B13 gateway back next to the iPhone (owner)
+18:39:25.102 B13 waiting 60 s of silence
+18:40:25.384 B13 trigger after 60 s silence rc=0
+18:40:54.915 B13 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+18:40:54.975 B13 waiting 300 s of silence
+18:45:55.209 B13 trigger after 300 s silence rc=0
+18:46:28.207 B13 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+18:46:28.267 B13 waiting 900 s of silence
+19:01:28.499 B13 trigger after 900 s silence rc=0
+19:01:54.207 B13 owner: Did a 'Test event' notification show on the iPhone within 15 s? -> y
+19:01:54.269 B13 restore step shown
+19:02:34.872 B13 restore done
+19:02:35.129 B13 trigger after restore rc=0
+19:02:57.341 B13 owner (after restore): Did a 'Test event' notification show on the iPhone within 15 s? -> y
+19:02:57.402 B13 end
+19:02:57.444 background run end

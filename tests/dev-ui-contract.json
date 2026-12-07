@@ -29,7 +29,7 @@
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
-      "sha256": "1baa5fe62fd503945032ed5cd12e07838977d60c0186def0b3e085d2e64703b9"
+      "sha256": "e95ae3f3633470664614bfd1f9d9fa33bf45b9a0b7d0f3a493b0d3216a70c387"
     },
     {
       "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
@@ -41,19 +41,19 @@
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
-      "sha256": "7329e2d13ed20210a20f9b310b546635660c8030c86c3802df88512732befdd9"
+      "sha256": "0626d2bf821c37c09f8b025314ca0545f9ca4b2d3c784761ac8651345af0a0f7"
     },
     {
       "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
-      "sha256": "151fb36e3861063661851fec07dadb8ea7d0844f6ec597ae003daae95f5731b6"
+      "sha256": "a0fbeed1884274b56bdc272add4a448ae0e37fa2eb6a084f8eb9005c9635d2c0"
     },
     {
       "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
-      "sha256": "2f3385044b9fc56bcd0426069d8335b2ba73e9c7a0eb919debd3b504b258238d"
+      "sha256": "51a8df842129c85b042eff6b5e7c037f69867b2abca246394296838f22ac0c20"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
-      "sha256": "f4c45db115b175e3b4a64759e4290f1707038ee15701b8bb9fd58668cdab6171"
+      "sha256": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt",
@@ -85,7 +85,7 @@
     },
     {
       "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
-      "sha256": "74ced8d6415f776c8b49d56fb4adc7e9e4bc80c4e959a749a70d568088f29351"
+      "sha256": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032"
     },
     {
       "path": "apps/android/app/src/main/res/values/strings.xml",
@@ -1403,5 +1403,48 @@
       "contract_suite"
     ]
   },
-  "hash_log": []
+  "hash_log": [
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
+      "from": "1baa5fe62fd503945032ed5cd12e07838977d60c0186def0b3e085d2e64703b9",
+      "to": "e95ae3f3633470664614bfd1f9d9fa33bf45b9a0b7d0f3a493b0d3216a70c387",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work (b72798f, 177d0e0, d6e7404, 920037c) adds the system call screen toggle to the More menu and the Contacts-app toggle above the contacts list; every quoted label and literal is unchanged (label, literal and anchor checks pass)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
+      "from": "7329e2d13ed20210a20f9b310b546635660c8030c86c3802df88512732befdd9",
+      "to": "0626d2bf821c37c09f8b025314ca0545f9ca4b2d3c784761ac8651345af0a0f7",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work (b72798f, 2ca642c) adds the Phone-app call confirmation to CallScreenPresenter; the call screen's labels and the presenter's cover are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "from": "151fb36e3861063661851fec07dadb8ea7d0844f6ec597ae003daae95f5731b6",
+      "to": "a0fbeed1884274b56bdc272add4a448ae0e37fa2eb6a084f8eb9005c9635d2c0",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work adds 13 keys (calls.notification.*, calls.contacts.provider.*, calls.setting.system_screen*, calls.intent.*); no existing value changed; the five generated development tables re-synced with scripts/l10n.py sync-dev",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "from": "2f3385044b9fc56bcd0426069d8335b2ba73e9c7a0eb919debd3b504b258238d",
+      "to": "51a8df842129c85b042eff6b5e7c037f69867b2abca246394296838f22ac0c20",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's D22 work adds the Persian copies of the same 13 keys; no existing value changed",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "from": "f4c45db115b175e3b4a64759e4290f1707038ee15701b8bb9fd58668cdab6171",
+      "to": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's a9515b7/f309f32 make beginPairing end the LK1 idle pause once the window opens (p.begin { controller.resumeDiscoveryNow(\"pairing window opened\") }); tabs, extras and labels unchanged; the shell's PairingLauncher follows the same sequence (fix R1-DEV-2/A1)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
+      "from": "74ced8d6415f776c8b49d56fb4adc7e9e4bc80c4e959a749a70d568088f29351",
+      "to": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032",
+      "reason": "merge of main a750b78 into claude/ws-u-ui: main's audio r2 U2 (8859363) lets the LAB-001 bridge connect and fail honestly; the lab screen's entry and the run scripts' am start form are unchanged",
+      "date": "2026-12-07"
+    }
+  ]
 }

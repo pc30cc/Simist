@@ -1,0 +1,10 @@
+capture 20261206-114230
+11:42:35 gateway update to ad99a58 (adb install -r: data and Keystore record kept; apk sha256 044e73a0e10b612d)
+gateway update rc=0 (Success)
+11:42:45 gateway session start sent (try 1) rc=0
+11:42:46 gateway session started (try 1)
+11:42:46 iPhone update to ad99a58 (devicectl install of the same bundle id: data and Keychain kept; no uninstall)
+iPhone update rc=0 (dylib sha256 9bdf771b0ce8e9d2)
+start done: the owner opens the iPhone app, waits for READY, allows test-event notifications; then lk1-background-run.sh
+Performing Streamed Install
+Success

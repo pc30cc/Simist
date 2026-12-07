@@ -66,6 +66,12 @@ public enum LinkPolicy {
     public static let rejectionBackoffMaxMs = 300_000
     public static let rejectionExcludeAfterInARow = 12
 
+    /// The companion's not-answered hint (constants.json `link.unanswered_hint`; local UI policy, never on the air): due
+    /// once at least `unansweredHintAfterInARow` handshakes were left unanswered since the last authenticated READY and
+    /// the first of them is at least `unansweredHintMinSpanMs` old (`LinkDriver.notRecognisedHintDue`).
+    public static let unansweredHintAfterInARow = 6
+    public static let unansweredHintMinSpanMs = 120_000
+
     /// The timeout the driver arms on entering a timed state, in milliseconds.
     public static func timeoutMs(for phase: LinkPhase) -> Int {
         switch phase {

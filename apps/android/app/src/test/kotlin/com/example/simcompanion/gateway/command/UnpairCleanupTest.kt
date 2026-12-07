@@ -5,19 +5,23 @@ import android.content.Context
 import android.provider.Telephony
 import com.example.simcompanion.gateway.telephony.FakeSmsProvider
 import com.example.simcompanion.gateway.telephony.Synthetic
+import com.example.simcompanion.gateway.telephony.contacts.ContactIdSalt
 import com.example.simcompanion.gateway.telephony.sms.SmsObserver
 import com.example.simcompanion.gateway.telephony.telephonyGraph
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
 /**
  * Unpair's cleanup ([CommandHost.forgetPairing], called by GatewayPairing at FORGET_PEER) over the app's real
- * SharedPreferences and the telephony graph's SMS observer on a fake provider (Robolectric; PRIVACY_DATA_MAP RG3, RG18).
+ * SharedPreferences and the telephony graph's SMS observer on a fake provider, and the contacts' id salt (Robolectric;
+ * PRIVACY_DATA_MAP RG3, RG18, G26).
  * Host-tested only; synthetic rows.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +43,7 @@ class UnpairCleanupTest {
             .putStringSet(SimRefs.keyFor(epoch), setOf("1:00112233445566778899aabb"))
             .putLong(EventSequence.keyFor(epoch), 5)
             .putLong(EventSequence.keyFor(older), 9)
+            .putStringSet(EventSequence.contactsKeyFor(epoch), setOf("0123456789abcdef"))
             .putLong("unrelated_setting", 1)
             .commit()
         val reported = row("reported while paired")
@@ -46,10 +51,15 @@ class UnpairCleanupTest {
         val newest = row("received after the unpair 2")
         val telephony = app.getSharedPreferences("telephony", Context.MODE_PRIVATE)
         telephony.edit().putLong(SmsObserver.KEY_CURSOR, reported).commit()
+        val salt = File(File(app.noBackupFilesDir, "telephony"), ContactIdSalt.FILE_NAME)
+        val before = app.telephonyGraph().contactIdSalt.get()
+        assertTrue("the contacts' id salt is in no-backup storage", salt.exists())
 
         CommandHost.forgetPairing(app)
 
         assertEquals("the epoch, the key's hash and every epoch's data are gone", setOf("unrelated_setting"), commands.all.keys)
+        assertFalse("the contacts' id salt is gone (ids of a later pairing are unlinkable)", salt.exists())
+        assertFalse(before.contentEquals(app.telephonyGraph().contactIdSalt.get()))
         assertEquals("the SMS on the phone now are never reported to a later pairing", newest,
             telephony.getLong(SmsObserver.KEY_CURSOR, -1))
     }

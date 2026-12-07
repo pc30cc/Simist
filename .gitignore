@@ -23,5 +23,6 @@ __pycache__/
 .DS_Store
 # Rust
 packages/secure-session/target/
-# Written by xcodegen generate from apps/ios/project.yml (info: properties)
+# Written by xcodegen generate from apps/ios/project.yml and project-contacts.yml (info: properties)
 apps/ios/Config/SimCompanion-Info.plist
+apps/ios/Config/SimCompanionContacts-Info.plist

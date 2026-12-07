@@ -65,6 +65,9 @@ private final class PipeEnd: ChannelStream {
     private(set) var closed = false
     var held = false
     private var heldBytes: [[UInt8]] = []
+    /// What the stream reports as frames not yet written (FRAMING.md 7.7), set by a test.
+    var pending = 0
+    var pendingSends: Int { pending }
 
     init(_ world: World) { self.world = world }
 
@@ -867,6 +870,36 @@ private func failedReason(_ r: L2capGatewayChannels.OpenResult) -> String? {
         #expect(ch.reason == "OPEN_FAILED" && ch.detail.contains("open failed"))
         #expect(p.cControl.releases().contains("OPEN_FAILED"))
         #expect(!p.companion.inUse())
+    }
+
+    /// FRAMING.md 7.7: a media sender reads the channel's send backlog; it is the stream's pending count while the
+    /// channel is bound and 0 otherwise (offered, in the handshake, closed), on both sides.
+    @Test func sendBacklogForwardsTheStreamsPendingCountOnlyWhileBound() {
+        let p = Pair()
+        p.ports.holdNewPipes = true
+        let gh = Recorder(), ch = Recorder()
+        p.companion.setAcceptor(.media) { _ in ch }
+        guard case .offered(let gch) = p.gateway.open(purpose: .media, validForMs: 10_000, handler: gh) else {
+            Issue.record("open failed")
+            return
+        }
+        #expect(gch.sendBacklog == 0, "offered")
+        p.world.drain()
+        let pipe = p.ports.pipes[0]
+        pipe.g.pending = 3
+        pipe.c.pending = 2
+        #expect(!gch.bound && gch.sendBacklog == 0, "the handshake is held: not bound yet")
+        pipe.c.releaseHeld()
+        pipe.g.releaseHeld()
+        p.world.drain()
+        #expect(gch.bound && gch.sendBacklog == 3)
+        #expect(ch.channel?.bound == true && ch.channel?.sendBacklog == 2)
+        pipe.g.pending = 0
+        #expect(gch.sendBacklog == 0)
+        gch.release()
+        p.world.drain()
+        pipe.c.pending = 5
+        #expect(gch.sendBacklog == 0 && ch.channel?.sendBacklog == 0, "a closed channel has no backlog")
     }
 
     // ---- a companion written by hand, for the gateway's bind checks ----

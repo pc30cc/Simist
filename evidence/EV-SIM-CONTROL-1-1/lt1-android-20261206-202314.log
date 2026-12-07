@@ -1,0 +1,28 @@
+--------- beginning of main
+12-06 19:29:49.372 I/SCLinkTest( 7257): central disconnected
+12-06 19:29:49.373 I/SCLinkTest( 7257): LK1 READY -> RECONNECTING on LinkLost
+12-06 19:29:49.373 I/SCLinkTest( 7257): LK1 reconnect attempt 1/6 in 500 ms
+12-06 19:29:49.377 I/SCLinkTest( 7257): LK1 state RECONNECTING
+12-06 19:29:49.414 I/SCLinkTest( 7257): advertising service
+12-06 19:29:57.033 I/SCLinkTest( 7257): holding the link for the central
+12-06 19:29:57.034 I/SCLinkTest( 7257): central connected (connection 14)
+12-06 19:29:57.431 I/SCLinkTest( 7257): ATT MTU 517 → unit 512 bytes
+12-06 19:29:58.180 I/SCLinkTest( 7257): notifications enabled
+12-06 19:29:58.183 I/SCLinkTest( 7257): LK1 RECONNECTING -> AUTHENTICATING on ReconnectSucceeded
+12-06 19:29:58.189 I/SCLinkTest( 7257): LK1 state AUTHENTICATING
+12-06 19:29:58.303 I/SCLinkTest( 7257): LK1 Noise RECONNECT as responder
+12-06 19:29:58.316 I/SCLinkTest( 7257): LK1 AUTHENTICATING -> NEGOTIATING on Authenticated
+12-06 19:29:58.322 I/SCLinkTest( 7257): LK1 state NEGOTIATING
+12-06 19:29:58.387 I/SCLinkTest( 7257): LK1 Noise RECONNECT confirmed as responder: first record from the peer opened
+12-06 19:29:58.390 I/SCLinkTest( 7257): LK1 NV1 agreed 1.1, send limit 66560 B
+12-06 19:29:58.409 I/SCLinkTest( 7257): LK1 local capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3
+12-06 19:29:58.433 I/SCLinkTest( 7257): LK1 NEGOTIATING -> READY on Negotiated
+12-06 19:29:58.435 I/SCLinkTest( 7257): LK1 peer capabilities 11 reports, NOT_IMPLEMENTED=11: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED IOS_LOCKED_DELIVERY=NOT_IMPLEMENTED IOS_SUSPENDED_DELIVERY=NOT_IMPLEMENTED IOS_FORCE_QUIT_RECOVERY=NOT_IMPLEMENTED[requires_accessorysetupkit_eligibility_unknown] AIRPODS_ROUTE=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+12-06 19:29:58.435 I/SCLinkTest( 7257): LK1 READY v1.1 send_limit=66560 B authenticated session=7
+12-06 19:29:58.656 I/SCLinkTest( 7257): LK1 state READY
+12-06 19:55:04.527 I/SCLinkTest( 7257): LK1 media: no call audio port on this build: no MEDIA offer
+12-06 20:01:38.836 I/SCLinkTest( 7257): LK1 media: no call audio port on this build: no MEDIA offer
+12-06 20:02:25.782 I/SCLinkTest( 7257): LK1 media: no call audio port on this build: no MEDIA offer
+12-06 20:06:57.819 I/SCLinkTest( 7257): LK1 media: no call audio port on this build: no MEDIA offer
+12-06 20:12:46.994 I/SCLinkTest( 7257): LK1 media: no call audio port on this build: no MEDIA offer
+12-06 20:25:20.462 I/SCLinkTest( 7257): LK1 media: no call audio port on this build: no MEDIA offer

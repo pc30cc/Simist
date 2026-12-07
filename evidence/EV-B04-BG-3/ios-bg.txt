@@ -1,0 +1,476 @@
+Dec  6 11:42:43.895830 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  6 11:42:43.896392 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  6 11:42:43.896565 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 reconnect attempt 1/6 in 381 ms
+Dec  6 11:42:43.896658 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 state RECONNECTING
+Dec  6 11:42:43.896786 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 PHONE session connected=false
+Dec  6 11:42:44.374459 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 BLE SCANNING
+Dec  6 11:42:47.051473 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 BLE CONNECTING (RSSI -53 dBm)
+Dec  6 11:42:47.646031 SimCompanion(SimCompanion.debug.dylib)[963] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  6 11:43:01.818782 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 process start: app=background protected_data=yes
+Dec  6 11:43:01.902027 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  6 11:43:01.907216 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 11:43:01.907242 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  6 11:43:01.907458 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 state CONNECTING
+Dec  6 11:43:01.970711 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 BLE CONNECTING (RSSI -51 dBm, replaces the pending connect)
+Dec  6 11:43:02.542637 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  6 11:43:02.542835 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 link up: service discovery and subscribing within 10000 ms
+Dec  6 11:43:03.299442 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  6 11:43:03.299544 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  6 11:43:03.300083 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  6 11:43:03.300187 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 state AUTHENTICATING
+Dec  6 11:43:03.511594 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  6 11:43:03.566507 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  6 11:43:03.566522 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  6 11:43:03.566557 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PHONE session connected=true
+Dec  6 11:43:03.637828 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 1827 ms
+Dec  6 11:43:03.637869 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 state READY
+Dec  6 11:43:03.642773 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  6 11:43:31.936919 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=3 rtt=58.8 ms median=59.1 ms session=1
+Dec  6 11:43:37.215731 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=4 rtt=51.6 ms median=59.1 ms session=1
+Dec  6 11:43:42.302068 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=5 rtt=56.9 ms median=58.8 ms session=1
+Dec  6 11:43:47.466146 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=6 rtt=70.9 ms median=59.1 ms session=1
+Dec  6 11:43:52.556598 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=7 rtt=75.5 ms median=59.1 ms session=1
+Dec  6 11:43:54.312877 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  6 11:43:55.882880 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  6 11:43:56.377739 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  6 11:43:56.994108 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 SYNTH notification authorization granted=true
+Dec  6 11:43:57.557278 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=8 rtt=86.2 ms median=61.1 ms session=1
+Dec  6 11:44:02.627096 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=9 rtt=89.1 ms median=61.1 ms session=1
+Dec  6 11:44:07.786907 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=10 rtt=46.1 ms median=61.1 ms session=1
+Dec  6 11:44:12.887277 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=11 rtt=55.5 ms median=59.1 ms session=1
+Dec  6 11:44:17.957663 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=12 rtt=50.0 ms median=59.1 ms session=1
+Dec  6 11:44:23.147111 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=13 rtt=94.3 ms median=59.1 ms session=1
+Dec  6 11:44:28.217364 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=14 rtt=86.7 ms median=61.1 ms session=1
+Dec  6 11:44:33.257664 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=15 rtt=75.7 ms median=61.1 ms session=1
+Dec  6 11:44:38.297782 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=16 rtt=77.3 ms median=70.9 ms session=1
+Dec  6 11:44:43.487648 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=17 rtt=96.6 ms median=70.9 ms session=1
+Dec  6 11:44:48.617140 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=18 rtt=83.2 ms median=75.5 ms session=1
+Dec  6 11:44:53.598379 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=19 rtt=60.8 ms median=70.9 ms session=1
+Dec  6 11:44:58.668090 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=20 rtt=84.7 ms median=75.5 ms session=1
+Dec  6 11:45:03.737773 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=21 rtt=40.9 ms median=70.9 ms session=1
+Dec  6 11:45:08.838163 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=22 rtt=54.3 ms median=70.9 ms session=1
+Dec  6 11:45:13.967685 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=23 rtt=68.3 ms median=68.3 ms session=1
+Dec  6 11:45:19.037554 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=24 rtt=52.0 ms median=68.3 ms session=1
+Dec  6 11:45:24.257754 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=25 rtt=66.7 ms median=66.7 ms session=1
+Dec  6 11:45:29.417956 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=26 rtt=85.0 ms median=68.3 ms session=1
+Dec  6 11:45:34.607734 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=27 rtt=71.0 ms median=68.3 ms session=1
+Dec  6 11:45:39.768960 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=28 rtt=83.8 ms median=70.9 ms session=1
+Dec  6 11:45:44.959048 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=29 rtt=82.9 ms median=70.9 ms session=1
+Dec  6 11:45:50.028334 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=30 rtt=77.3 ms median=71.0 ms session=1
+Dec  6 11:45:55.099251 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=31 rtt=39.6 ms median=70.9 ms session=1
+Dec  6 11:46:00.290500 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=32 rtt=104.1 ms median=71.0 ms session=1
+Dec  6 11:46:05.359571 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=33 rtt=82.4 ms median=71.0 ms session=1
+Dec  6 11:46:10.459763 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=34 rtt=87.7 ms median=75.5 ms session=1
+Dec  6 11:46:15.619341 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=35 rtt=83.3 ms median=75.5 ms session=1
+Dec  6 11:46:20.779779 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=36 rtt=61.0 ms median=75.5 ms session=1
+Dec  6 11:46:25.879750 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=37 rtt=84.2 ms median=75.5 ms session=1
+Dec  6 11:46:31.070012 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=38 rtt=88.9 ms median=75.7 ms session=1
+Dec  6 11:46:36.230077 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=39 rtt=92.7 ms median=75.7 ms session=1
+Dec  6 11:46:41.419748 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=40 rtt=82.8 ms median=77.3 ms session=1
+Dec  6 11:46:46.609450 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=41 rtt=73.8 ms median=75.7 ms session=1
+Dec  6 11:46:51.710497 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=42 rtt=69.0 ms median=75.7 ms session=1
+Dec  6 11:46:56.780383 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=43 rtt=84.9 ms median=75.7 ms session=1
+Dec  6 11:47:01.910341 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=44 rtt=43.8 ms median=75.7 ms session=1
+Dec  6 11:47:07.220104 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=45 rtt=73.0 ms median=75.5 ms session=1
+Dec  6 11:47:12.290099 SimCompanion(SimCompanion.debug.dylib)[2027] <Notice>: LK1 PONG n=46 rtt=84.7 ms median=75.7 ms session=1
+Dec  6 11:52:09.169130 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 process start: app=background protected_data=yes
+Dec  6 11:52:09.591482 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  6 11:52:09.605740 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 11:52:09.605788 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  6 11:52:09.605866 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state DISCOVERING
+Dec  6 11:52:16.724101 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 11:52:16.724110 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  6 11:52:16.724583 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state CONNECTING
+Dec  6 11:52:16.828113 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 2: peer found during the back-off after 2 failed connection(s): connecting, the connect starts when the back-off ends, in 1196 ms
+Dec  6 11:52:16.828141 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 11:52:16.828150 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 2: connect failed
+Dec  6 11:52:16.828160 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 3/6 in 1824 ms
+Dec  6 11:52:16.828177 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:52:17.188195 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:52:18.087083 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -53 dBm)
+Dec  6 11:52:18.087103 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5: peer found during the back-off after 5 failed connection(s): connecting, the connect starts when the back-off ends, in 7016 ms
+Dec  6 11:52:35.550966 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  6 11:52:35.550976 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 link up: service discovery and subscribing within 10000 ms
+Dec  6 11:52:49.271948 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 CONNECTING -> RECONNECTING on timeout
+Dec  6 11:52:49.271962 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 1/6 in 546 ms
+Dec  6 11:52:49.271984 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:52:49.271998 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state RECONNECTING
+Dec  6 11:53:02.442641 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  6 11:53:02.545203 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 link up: service discovery and subscribing within 10000 ms
+Dec  6 11:53:06.115089 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SUBSCRIBING
+Dec  6 11:53:07.371371 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  6 11:53:09.772170 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  6 11:53:15.136549 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state AUTHENTICATING
+Dec  6 11:53:16.540638 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  6 11:53:21.593417 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  6 11:53:25.142423 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  6 11:53:25.142576 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 NEGOTIATING -> RECONNECTING on linkLost
+Dec  6 11:53:25.142589 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 2/6 in 775 ms
+Dec  6 11:53:25.142608 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:53:25.142616 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state RECONNECTING
+Dec  6 11:53:26.299448 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -56 dBm)
+Dec  6 11:53:26.299456 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -56 dBm)
+Dec  6 11:53:33.919357 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  6 11:53:33.919403 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 2: connect failed
+Dec  6 11:53:33.919515 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 3/6 in 1975 ms
+Dec  6 11:53:35.166111 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:53:38.781809 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -53 dBm)
+Dec  6 11:53:38.781821 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -53 dBm)
+Dec  6 11:53:39.529200 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  6 11:53:39.529227 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 link up: service discovery and subscribing within 10000 ms
+Dec  6 11:53:45.089961 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -54 dBm)
+Dec  6 11:53:45.089974 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 4: peer found during the back-off after 4 failed connection(s): connecting, the connect starts when the back-off ends, in 1481 ms
+Dec  6 11:53:45.089989 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -54 dBm, starts in 1481 ms)
+Dec  6 11:53:46.732987 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:53:46.733029 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 4: connect failed
+Dec  6 11:53:46.733059 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5/6 in 7003 ms
+Dec  6 11:53:46.733178 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:53:50.749180 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -56 dBm)
+Dec  6 11:53:50.749189 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5: peer found during the back-off after 5 failed connection(s): connecting, the connect starts when the back-off ends, in 2836 ms
+Dec  6 11:53:50.749197 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -56 dBm, starts in 2836 ms)
+Dec  6 11:53:50.831728 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:53:50.831815 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5: connect failed
+Dec  6 11:53:50.832522 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 6/6 in 13642 ms
+Dec  6 11:53:50.833005 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:53:58.156049 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -60 dBm)
+Dec  6 11:53:58.156084 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 6: peer found during the back-off after 6 failed connection(s): connecting, the connect starts when the back-off ends, in 6358 ms
+Dec  6 11:53:58.156107 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -60 dBm, starts in 6358 ms)
+Dec  6 11:53:58.156215 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:53:58.156297 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 6: connect failed
+Dec  6 11:53:58.156313 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  6 11:53:58.156355 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state DISCONNECTED
+Dec  6 11:53:58.156429 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 restarting discovery (round 2)
+Dec  6 11:53:58.156543 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 11:53:58.158812 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:53:58.158874 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state DISCOVERING
+Dec  6 11:53:58.816557 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -63 dBm)
+Dec  6 11:53:58.816579 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  6 11:53:58.816608 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -63 dBm)
+Dec  6 11:53:58.816716 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state CONNECTING
+Dec  6 11:53:59.317504 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE DISCOVERING_GATT
+Dec  6 11:53:59.317620 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 link up: service discovery and subscribing within 10000 ms
+Dec  6 11:54:00.504743 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SUBSCRIBING
+Dec  6 11:54:00.855726 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  6 11:54:00.855935 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state NEGOTIATING
+Dec  6 11:54:01.063840 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  6 11:54:01.065535 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  6 11:54:02.368044 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  6 11:54:02.618968 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  6 11:54:02.639644 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PHONE session connected=true
+Dec  6 11:54:06.834219 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 117062 ms
+Dec  6 11:54:06.834256 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state READY
+Dec  6 11:54:07.278310 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  6 11:54:07.305793 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 READY -> RECONNECTING on linkLost
+Dec  6 11:54:07.394779 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 1/6 in 432 ms
+Dec  6 11:54:07.404158 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:54:07.404365 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state RECONNECTING
+Dec  6 11:54:07.459595 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PHONE session connected=false
+Dec  6 11:54:08.280922 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -64 dBm)
+Dec  6 11:54:08.280931 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -64 dBm)
+Dec  6 11:54:09.498116 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SUBSCRIBING
+Dec  6 11:54:09.710607 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  6 11:54:09.710617 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded
+Dec  6 11:54:09.710980 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  6 11:54:09.711121 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state AUTHENTICATING
+Dec  6 11:54:09.712374 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (gateway service invalidated)
+Dec  6 11:54:09.712618 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 AUTHENTICATING -> RECONNECTING on linkLost
+Dec  6 11:54:09.714260 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 2/6 in 821 ms
+Dec  6 11:54:09.718060 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:54:09.718069 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state RECONNECTING
+Dec  6 11:54:11.188399 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:54:11.188446 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 3: connect failed
+Dec  6 11:54:13.742018 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -61 dBm)
+Dec  6 11:54:13.742112 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 4: peer found during the back-off after 3 failed connection(s): connecting, the connect starts when the back-off ends, in 830 ms
+Dec  6 11:54:13.781412 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -61 dBm, starts in 830 ms)
+Dec  6 11:54:13.781610 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:54:13.781633 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 4: connect failed
+Dec  6 11:54:13.932533 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5/6 in 7080 ms
+Dec  6 11:54:13.932576 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:54:14.938888 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -64 dBm)
+Dec  6 11:54:14.938900 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5: peer found during the back-off after 4 failed connection(s): connecting, the connect starts when the back-off ends, in 6080 ms
+Dec  6 11:54:14.938907 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -64 dBm, starts in 6080 ms)
+Dec  6 11:54:14.940641 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:54:14.940650 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 5: connect failed
+Dec  6 11:54:14.940659 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 6/6 in 19286 ms
+Dec  6 11:54:15.031526 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:54:16.979402 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -59 dBm)
+Dec  6 11:54:16.979410 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 6: peer found during the back-off after 5 failed connection(s): connecting, the connect starts when the back-off ends, in 17248 ms
+Dec  6 11:54:16.979419 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -59 dBm, starts in 17248 ms)
+Dec  6 11:54:16.980961 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 11:54:16.980970 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 reconnect attempt 6: connect failed
+Dec  6 11:54:16.981112 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  6 11:54:16.981121 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state DISCONNECTED
+Dec  6 11:54:16.981129 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 restarting discovery (round 1)
+Dec  6 11:54:16.981137 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 11:54:16.982382 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE SCANNING
+Dec  6 11:54:16.982391 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state DISCOVERING
+Dec  6 11:54:17.695801 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE FOUND (RSSI -55 dBm)
+Dec  6 11:54:17.695810 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  6 11:54:17.695822 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 BLE CONNECTING (RSSI -55 dBm)
+Dec  6 11:54:17.696328 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state CONNECTING
+Dec  6 11:54:19.570167 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  6 11:54:19.570217 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state NEGOTIATING
+Dec  6 11:54:19.570269 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  6 11:54:19.570317 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  6 11:54:19.673036 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  6 11:54:19.673054 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  6 11:54:19.673083 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PHONE session connected=true
+Dec  6 11:54:19.673094 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=2 after 12033 ms
+Dec  6 11:54:19.673105 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 state READY
+Dec  6 11:54:19.673303 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  6 11:59:21.939473 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=302390
+Dec  6 11:59:22.150144 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:15:06.607440 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=1247197
+Dec  6 12:15:06.631866 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:21:08.295126 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  6 12:21:08.295135 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295148 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295158 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295167 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295177 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295186 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295205 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295232 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295267 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295278 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295289 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295301 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295308 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295316 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295327 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295337 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295346 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295354 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  6 12:21:08.295362 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295369 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295378 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295397 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295409 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295422 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295433 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295442 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:21:08.295449 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  6 12:21:08.295457 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: DIAG1 rows=27
+Dec  6 12:21:12.999498 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=2 rtt=84.5 ms median=99.5 ms session=2
+Dec  6 12:21:17.979268 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=3 rtt=62.8 ms median=84.5 ms session=2
+Dec  6 12:21:20.139942 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=1620764
+Dec  6 12:21:20.217097 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:21:23.079671 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=4 rtt=83.1 ms median=84.5 ms session=2
+Dec  6 12:21:28.270063 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=5 rtt=75.1 ms median=83.1 ms session=2
+Dec  6 12:21:33.400186 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=6 rtt=57.6 ms median=83.1 ms session=2
+Dec  6 12:21:38.530171 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=7 rtt=88.5 ms median=83.1 ms session=2
+Dec  6 12:21:43.750672 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=8 rtt=78.4 ms median=83.1 ms session=2
+Dec  6 12:21:48.879725 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=9 rtt=69.0 ms median=78.4 ms session=2
+Dec  6 12:21:54.010799 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=10 rtt=94.6 ms median=83.1 ms session=2
+Dec  6 12:21:59.290157 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=11 rtt=95.0 ms median=83.1 ms session=2
+Dec  6 12:22:04.421052 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=12 rtt=84.5 ms median=84.5 ms session=2
+Dec  6 12:22:09.430351 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=13 rtt=88.3 ms median=84.5 ms session=2
+Dec  6 12:22:14.741261 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=14 rtt=97.9 ms median=84.5 ms session=2
+Dec  6 12:22:19.961421 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 PONG n=15 rtt=45.6 ms median=84.5 ms session=2
+Dec  6 12:22:22.648971 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 app background state=READY
+Dec  6 12:22:22.648981 SimCompanion(SimCompanion.debug.dylib)[504] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  6 12:26:19.995798 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 pairing: install check: the stored trust belongs to this install
+Dec  6 12:26:19.997193 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 pairing state PAIRED; trust in the Keychain (this device only, after first unlock, bound to this install)
+Dec  6 12:26:21.243737 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  6 12:26:21.246345 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 12:26:21.246423 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  6 12:26:21.246495 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state DISCOVERING
+Dec  6 12:26:25.359712 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE state restored by iOS: 5 peripheral(s), 0 connected, scan=no, 5 pending connect(s) kept
+Dec  6 12:26:26.043035 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 12:26:26.139974 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  6 12:26:26.140064 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state CONNECTING
+Dec  6 12:26:26.141803 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 12:26:26.141818 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 CONNECTING -> RECONNECTING on failed(SimCompanionProtocol.LinkPhase.connect)
+Dec  6 12:26:26.141831 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 1/6 in 524 ms
+Dec  6 12:26:26.141848 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 12:26:26.141880 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state RECONNECTING
+Dec  6 12:26:26.142067 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 1: peer found during the back-off after 1 failed connection(s): connecting, the connect starts when the back-off ends, in 521 ms
+Dec  6 12:26:26.142345 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 12:26:26.142356 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 1: connect failed
+Dec  6 12:26:26.142653 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 2/6 in 1074 ms
+Dec  6 12:26:26.142673 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 12:26:26.142754 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 2: peer found during the back-off after 2 failed connection(s): connecting, the connect starts when the back-off ends, in 1074 ms
+Dec  6 12:26:26.142975 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 12:26:26.142997 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 2: connect failed
+Dec  6 12:26:26.143166 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 3/6 in 1907 ms
+Dec  6 12:26:26.143182 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 12:26:26.143200 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 3: peer found during the back-off after 3 failed connection(s): connecting, the connect starts when the back-off ends, in 1907 ms
+Dec  6 12:26:26.143224 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 12:26:26.143232 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 3: connect failed
+Dec  6 12:26:26.143239 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 4/6 in 4707 ms
+Dec  6 12:26:26.143264 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 12:26:26.143308 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 4: peer found during the back-off after 4 failed connection(s): connecting, the connect starts when the back-off ends, in 4707 ms
+Dec  6 12:26:26.376035 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 12:26:26.376070 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 4: connect failed
+Dec  6 12:26:26.376105 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 5/6 in 7260 ms
+Dec  6 12:26:26.376174 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE SCANNING
+Dec  6 12:26:27.051613 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FOUND (RSSI -75 dBm)
+Dec  6 12:26:27.052506 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 5: peer found during the back-off after 5 failed connection(s): connecting, the connect starts when the back-off ends, in 6622 ms
+Dec  6 12:26:27.052532 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (RSSI -75 dBm, starts in 6622 ms)
+Dec  6 12:26:27.707517 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FOUND (RSSI -72 dBm)
+Dec  6 12:26:27.707528 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 6: peer found during the back-off after 6 failed connection(s): connecting, the connect starts when the back-off ends, in 12152 ms
+Dec  6 12:26:27.707538 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE CONNECTING (RSSI -72 dBm, starts in 12152 ms)
+Dec  6 12:26:27.707831 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 12:26:27.707900 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 reconnect attempt 6: connect failed
+Dec  6 12:26:27.707924 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  6 12:26:27.707943 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state DISCONNECTED
+Dec  6 12:26:27.707964 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 restarting discovery (round 1)
+Dec  6 12:26:27.707983 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 12:26:27.708044 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE SCANNING
+Dec  6 12:26:27.708064 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state DISCOVERING
+Dec  6 12:26:27.941967 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE FOUND (RSSI -60 dBm)
+Dec  6 12:26:28.719569 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 link up: service discovery and subscribing within 10000 ms
+Dec  6 12:26:29.340425 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 BLE READY (unit 512 bytes)
+Dec  6 12:26:29.340434 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 CONNECTING -> AUTHENTICATING on connected
+Dec  6 12:26:29.458888 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 Noise RECONNECT as initiator
+Dec  6 12:26:29.459056 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state AUTHENTICATING
+Dec  6 12:26:29.466440 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  6 12:26:29.466488 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state NEGOTIATING
+Dec  6 12:26:29.466507 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  6 12:26:29.466529 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  6 12:26:29.796518 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  6 12:26:29.796604 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  6 12:26:29.796774 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PHONE session connected=true
+Dec  6 12:26:29.797023 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 8938 ms
+Dec  6 12:26:29.797149 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 state READY
+Dec  6 12:26:29.925057 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  6 12:27:15.831300 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=46383
+Dec  6 12:27:15.871470 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:32:44.253931 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=374830
+Dec  6 12:32:44.281523 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:48:09.765087 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=1300323
+Dec  6 12:48:09.792305 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:51:18.021252 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=2 rtt=73.6 ms median=73.6 ms session=1
+Dec  6 12:51:22.975666 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=3 rtt=68.1 ms median=68.1 ms session=1
+Dec  6 12:51:28.226124 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=4 rtt=68.7 ms median=68.7 ms session=1
+Dec  6 12:51:28.828508 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=front gw_session_ms=1499435
+Dec  6 12:51:28.911563 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 12:51:33.476184 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=5 rtt=60.2 ms median=68.1 ms session=1
+Dec  6 12:51:38.666260 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=6 rtt=95.8 ms median=68.7 ms session=1
+Dec  6 12:51:43.163496 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 app background state=READY
+Dec  6 12:51:43.163547 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 L2CAP app in the background: no channel opened or kept but a call's MEDIA
+Dec  6 12:51:47.290880 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 facts ios=27.2 bt_auth=allowedAlways bt_power=notObserved simulator=false trigger=app-active
+Dec  6 12:51:47.290905 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row LOCAL_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.290934 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row SECURE_PAIRING NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.290953 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row SMS_RECEIVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.290991 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row SMS_HISTORY_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291028 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row SMS_SEND NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291055 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CALL_STATE_OBSERVE NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291074 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CALL_ANSWER NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291091 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CALL_REJECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291130 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CALL_END NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291147 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CALL_OUTGOING NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291155 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row DTMF NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291164 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row DUAL_SIM_SELECT NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291181 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CELLULAR_AUDIO_DOWNLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291201 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CELLULAR_AUDIO_UPLINK NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291211 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row LOCAL_MEDIA_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291220 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row IOS_LOCKED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291260 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row IOS_SUSPENDED_DELIVERY NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291281 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row IOS_FORCE_QUIT_RECOVERY NOT_IMPLEMENTED findings=requires_accessorysetupkit_eligibility_unknown
+Dec  6 12:51:47.291310 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row ANDROID_REBOOT_RECOVERY NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291331 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row AIRPODS_ROUTE NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291353 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row LOCAL_WIFI NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291375 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row BLE_AUDIO_TRANSPORT NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291387 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row WIFI_AWARE NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291397 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CONTACTS_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291407 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row CALL_LOG_READ NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291417 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row USSD NOT_APPLICABLE_ON_THIS_DEVICE findings=evaluated_by_android_gateway
+Dec  6 12:51:47.291430 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 row L2CAP_CHANNEL NOT_IMPLEMENTED findings=
+Dec  6 12:51:47.291444 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: DIAG1 rows=27
+Dec  6 12:51:51.756063 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=8 rtt=74.8 ms median=73.6 ms session=1
+Dec  6 12:51:56.907077 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=9 rtt=75.7 ms median=73.6 ms session=1
+Dec  6 12:52:01.946650 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=10 rtt=40.1 ms median=73.6 ms session=1
+Dec  6 12:52:07.079139 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=11 rtt=42.0 ms median=68.7 ms session=1
+Dec  6 12:52:12.327125 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=12 rtt=94.3 ms median=73.6 ms session=1
+Dec  6 12:52:17.367099 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=13 rtt=72.7 ms median=72.7 ms session=1
+Dec  6 12:52:22.466296 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=14 rtt=40.2 ms median=72.7 ms session=1
+Dec  6 12:52:27.687502 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=15 rtt=77.8 ms median=72.7 ms session=1
+Dec  6 12:52:32.907501 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=16 rtt=76.8 ms median=73.6 ms session=1
+Dec  6 12:52:37.947590 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=17 rtt=82.1 ms median=73.6 ms session=1
+Dec  6 12:52:43.257764 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=18 rtt=123.7 ms median=74.8 ms session=1
+Dec  6 12:52:48.357894 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=19 rtt=96.6 ms median=74.8 ms session=1
+Dec  6 12:52:53.428041 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=20 rtt=69.3 ms median=74.8 ms session=1
+Dec  6 12:52:58.617649 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=21 rtt=81.4 ms median=74.8 ms session=1
+Dec  6 12:53:03.928234 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=22 rtt=97.9 ms median=75.7 ms session=1
+Dec  6 12:53:08.968217 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=23 rtt=93.1 ms median=75.7 ms session=1
+Dec  6 12:53:14.098634 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=24 rtt=81.9 ms median=76.8 ms session=1
+Dec  6 12:53:19.107929 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=25 rtt=70.2 ms median=75.7 ms session=1
+Dec  6 12:53:24.181075 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=26 rtt=88.0 ms median=76.8 ms session=1
+Dec  6 12:53:29.278692 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=27 rtt=83.4 ms median=76.8 ms session=1
+Dec  6 12:53:34.498017 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=28 rtt=46.5 ms median=76.8 ms session=1
+Dec  6 12:53:39.628463 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=29 rtt=94.5 ms median=76.8 ms session=1
+Dec  6 12:53:44.909350 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=30 rtt=79.5 ms median=77.8 ms session=1
+Dec  6 12:53:50.039302 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=31 rtt=89.1 ms median=77.8 ms session=1
+Dec  6 12:53:55.349282 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=32 rtt=75.5 ms median=77.8 ms session=1
+Dec  6 12:54:00.569546 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=33 rtt=93.3 ms median=77.8 ms session=1
+Dec  6 12:54:05.881892 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=34 rtt=71.4 ms median=77.8 ms session=1
+Dec  6 12:54:11.009499 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=35 rtt=85.3 ms median=77.8 ms session=1
+Dec  6 12:54:16.319320 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=36 rtt=76.7 ms median=77.8 ms session=1
+Dec  6 12:54:21.629194 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=37 rtt=76.6 ms median=76.8 ms session=1
+Dec  6 12:54:26.674426 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=38 rtt=50.9 ms median=76.8 ms session=1
+Dec  6 12:54:31.769548 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=39 rtt=75.1 ms median=76.7 ms session=1
+Dec  6 12:54:36.842735 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=40 rtt=78.7 ms median=76.8 ms session=1
+Dec  6 12:54:41.909717 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=41 rtt=82.2 ms median=76.8 ms session=1
+Dec  6 12:54:46.919978 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=42 rtt=91.0 ms median=77.8 ms session=1
+Dec  6 12:54:52.083173 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=43 rtt=65.7 ms median=76.8 ms session=1
+Dec  6 12:54:57.390397 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=44 rtt=88.2 ms median=77.8 ms session=1
+Dec  6 12:55:02.520063 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=45 rtt=69.5 ms median=76.8 ms session=1
+Dec  6 12:55:07.561052 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=46 rtt=97.6 ms median=77.8 ms session=1
+Dec  6 12:55:12.840974 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=47 rtt=80.0 ms median=77.8 ms session=1
+Dec  6 12:55:17.970998 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=48 rtt=85.6 ms median=78.7 ms session=1
+Dec  6 12:55:23.251140 SimCompanion(SimCompanion.debug.dylib)[436] <Notice>: LK1 PONG n=49 rtt=82.8 ms median=78.7 ms session=1
+Dec  6 13:01:23.322017 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 process start: app=background protected_data=no
+Dec  6 13:01:24.257498 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 start: session with the Noise handshake (stored companion key, pairing PAIRED)
+Dec  6 13:01:24.257857 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 13:01:24.258228 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE WAITING_FOR_BLUETOOTH
+Dec  6 13:01:24.258810 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 state DISCOVERING
+Dec  6 13:01:28.260397 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 13:01:28.260405 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 DISCOVERING -> CONNECTING on peerFound
+Dec  6 13:01:28.260414 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 state CONNECTING
+Dec  6 13:01:28.260514 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 13:01:28.260548 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 CONNECTING -> RECONNECTING on failed(SimCompanionProtocol.LinkPhase.connect)
+Dec  6 13:01:28.260599 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 1/6 in 494 ms
+Dec  6 13:01:28.260651 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 13:01:28.571574 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 state RECONNECTING
+Dec  6 13:01:28.571600 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 1: peer found during the back-off after 1 failed connection(s): connecting, the connect starts when the back-off ends, in 491 ms
+Dec  6 13:01:28.696902 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 13:01:28.696910 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 1: connect failed
+Dec  6 13:01:28.697061 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 2/6 in 902 ms
+Dec  6 13:01:28.697078 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 13:01:28.697097 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 2: peer found during the back-off after 2 failed connection(s): connecting, the connect starts when the back-off ends, in 902 ms
+Dec  6 13:01:28.697246 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 13:01:28.697262 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 2: connect failed
+Dec  6 13:01:28.697271 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 3/6 in 1749 ms
+Dec  6 13:01:28.697287 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 13:01:28.697313 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 3: peer found during the back-off after 3 failed connection(s): connecting, the connect starts when the back-off ends, in 1749 ms
+Dec  6 13:01:28.697512 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE FAILED (connect failed: Device is invalid.)
+Dec  6 13:01:28.697521 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 3: connect failed
+Dec  6 13:01:28.697529 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 4/6 in 3032 ms
+Dec  6 13:01:28.804645 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE CONNECTING (restored peripheral, pending connect)
+Dec  6 13:01:28.804692 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 4: peer found during the back-off after 4 failed connection(s): connecting, the connect starts when the back-off ends, in 3032 ms
+Dec  6 13:01:29.158248 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE SCANNING
+Dec  6 13:01:34.014215 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE FOUND (RSSI -63 dBm)
+Dec  6 13:01:34.014227 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 6: peer found during the back-off after 6 failed connection(s): connecting, the connect starts when the back-off ends, in 8657 ms
+Dec  6 13:01:34.014237 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE CONNECTING (RSSI -63 dBm, starts in 8657 ms)
+Dec  6 13:01:34.014834 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE FAILED (connect failed: One or more parameters were invalid.)
+Dec  6 13:01:34.014842 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 reconnect attempt 6: connect failed
+Dec  6 13:01:34.014987 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 RECONNECTING -> DISCONNECTED on reconnectExhausted
+Dec  6 13:01:34.020902 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 restarting discovery (round 1)
+Dec  6 13:01:34.021627 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 DISCONNECTED -> DISCOVERING on startDiscovery
+Dec  6 13:01:34.021685 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 BLE SCANNING
+Dec  6 13:01:34.021723 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 state DISCOVERING
+Dec  6 13:01:35.754476 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 AUTHENTICATING -> NEGOTIATING on authenticated
+Dec  6 13:01:35.755943 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 state NEGOTIATING
+Dec  6 13:01:35.758605 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened
+Dec  6 13:01:35.761410 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 NV1 agreed 1.1, send limit 66560 B
+Dec  6 13:01:35.860021 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 NEGOTIATING -> READY on negotiated
+Dec  6 13:01:35.968982 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 peer capabilities 23 reports, NOT_IMPLEMENTED=20, UNAVAILABLE=3: LOCAL_TRANSPORT=NOT_IMPLEMENTED SECURE_PAIRING=NOT_IMPLEMENTED SMS_RECEIVE=NOT_IMPLEMENTED SMS_HISTORY_READ=NOT_IMPLEMENTED SMS_SEND=NOT_IMPLEMENTED CALL_STATE_OBSERVE=NOT_IMPLEMENTED CALL_ANSWER=NOT_IMPLEMENTED CALL_REJECT=NOT_IMPLEMENTED CALL_END=NOT_IMPLEMENTED CALL_OUTGOING=NOT_IMPLEMENTED DTMF=NOT_IMPLEMENTED DUAL_SIM_SELECT=NOT_IMPLEMENTED CELLULAR_AUDIO_DOWNLINK=UNAVAILABLE[permission_reserved_for_system:CAPTURE_AUDIO_OUTPUT] CELLULAR_AUDIO_UPLINK=UNAVAILABLE[no_public_uplink_injection_api_found,injection_api_system_only:CALL_AUDIO_INTERCEPTION] LOCAL_MEDIA_TRANSPORT=NOT_IMPLEMENTED ANDROID_REBOOT_RECOVERY=NOT_IMPLEMENTED LOCAL_WIFI=NOT_IMPLEMENTED BLE_AUDIO_TRANSPORT=NOT_IMPLEMENTED WIFI_AWARE=UNAVAILABLE[feature_missing:wifi_aware] CONTACTS_READ=NOT_IMPLEMENTED CALL_LOG_READ=NOT_IMPLEMENTED USSD=NOT_IMPLEMENTED L2CAP_CHANNEL=NOT_IMPLEMENTED
+Dec  6 13:01:35.969006 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 PHONE session connected=true
+Dec  6 13:01:35.969026 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 READY v1.1 send_limit=66560 B authenticated session=1 after 11728 ms
+Dec  6 13:01:35.969036 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 state READY
+Dec  6 13:01:35.969057 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 CMD status sims=0 features=[] roles=0
+Dec  6 13:08:09.118366 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=393502
+Dec  6 13:08:09.158887 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 SYNTH notification posted seq=1 ok=true
+Dec  6 13:28:36.052089 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 SYNTH recv seq=1 state=READY authenticated=true app=locked-protected-data gw_session_ms=1620417
+Dec  6 13:28:36.081305 SimCompanion(SimCompanion.debug.dylib)[444] <Notice>: LK1 SYNTH notification posted seq=1 ok=true

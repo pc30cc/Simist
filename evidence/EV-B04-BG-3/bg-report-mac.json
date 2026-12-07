@@ -1,0 +1,1293 @@
+{
+ "stamp": "20261206-114230",
+ "clock_basis": "raw delay = iPhone syslog time of 'SYNTH recv' - gateway logcat time of 'SYNTH queued' (two device clocks, network time); baseline-corrected = raw - median raw delay of B0 (app on screen)",
+ "baseline_delay_ms": null,
+ "states": [
+  {
+   "state": "B9",
+   "key": "B9",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "SCANNING",
+     "SCANNING",
+     "FOUND (RSSI -53 dBm)",
+     "DISCOVERING_GATT",
+     "SCANNING",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "FOUND (RSSI -56 dBm)",
+     "CONNECTING (RSSI -56 dBm)",
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "FOUND (RSSI -53 dBm)",
+     "CONNECTING (RSSI -53 dBm)",
+     "DISCOVERING_GATT",
+     "FOUND (RSSI -54 dBm)",
+     "CONNECTING (RSSI -54 dBm, starts in 1481 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -56 dBm)",
+     "CONNECTING (RSSI -56 dBm, starts in 2836 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -60 dBm)",
+     "CONNECTING (RSSI -60 dBm, starts in 6358 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -63 dBm)",
+     "CONNECTING (RSSI -63 dBm)",
+     "DISCOVERING_GATT",
+     "SUBSCRIBING",
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "FOUND (RSSI -64 dBm)",
+     "CONNECTING (RSSI -64 dBm)",
+     "SUBSCRIBING",
+     "READY (unit 512 bytes)",
+     "FAILED (gateway service invalidated)",
+     "SCANNING",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "FOUND (RSSI -61 dBm)",
+     "CONNECTING (RSSI -61 dBm, starts in 830 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -64 dBm)",
+     "CONNECTING (RSSI -64 dBm, starts in 6080 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -59 dBm)",
+     "CONNECTING (RSSI -59 dBm, starts in 17248 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -55 dBm)",
+     "CONNECTING (RSSI -55 dBm)"
+    ],
+    "down_states": [
+     "RECONNECTING",
+     "RECONNECTING",
+     "DISCONNECTED",
+     "RECONNECTING",
+     "RECONNECTING",
+     "DISCONNECTED"
+    ],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "CONNECTING -> RECONNECTING on timeout",
+     "RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> RECONNECTING on linkLost",
+     "RECONNECTING -> DISCONNECTED on reconnectExhausted",
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated",
+     "READY -> RECONNECTING on linkLost",
+     "RECONNECTING -> AUTHENTICATING on reconnectSucceeded",
+     "AUTHENTICATING -> RECONNECTING on linkLost",
+     "RECONNECTING -> DISCONNECTED on reconnectExhausted",
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 2,
+    "new_sessions_epochs": [
+     1,
+     2
+    ],
+    "handshakes": [
+     "RECONNECT",
+     "RECONNECT"
+    ],
+    "app": [],
+    "process_starts": [
+     "app=background protected_data=yes"
+    ],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected",
+     "disconnected",
+     "connected",
+     "disconnected",
+     "connected",
+     "disconnected",
+     "connected",
+     "disconnected",
+     "connected",
+     "disconnected",
+     "connected",
+     "disconnected",
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "RECONNECTING",
+     "RECONNECTING"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     2
+    ],
+    "handshakes": [
+     "RECONNECT",
+     "RECONNECT",
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": [
+     "SYNTH refused: no authenticated READY session"
+    ]
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": false,
+     "gateway_ack": null,
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "n"
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 189 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 204,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 71 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 65,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 2,
+   "events_sent": 2,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 42 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": 33,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 213.8,
+    "iphone_ble": [],
+    "iphone_down_states": [],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "11:47:27.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "11:52:01.000 iPhone relay back after 274 s (lines of that gap are not recoverable)"
+   ],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time)",
+    "lock_screen_after_boot": "11:48:32.048",
+    "first_unlock": "11:52:15.392",
+    "lock_screen_to_first_unlock_s": 223.3,
+    "restore_step_shown": "12:18:57.334",
+    "restore_step_basis": "logged",
+    "first_process_start": {
+     "at": "11:52:09.169",
+     "app": "background",
+     "protected_data": "yes",
+     "after_lock_screen_s": 217.1,
+     "after_first_unlock_s": -6.2,
+     "after_restore_step_s": -1608.2
+    },
+    "first_authenticated_ready": {
+     "at": "11:54:06.834",
+     "session": 1,
+     "app": "background",
+     "after_lock_screen_s": 334.8,
+     "after_first_unlock_s": 111.4,
+     "after_restore_step_s": -1490.5
+    },
+    "first_event_received": {
+     "at": "11:59:21.939",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 649.9,
+     "after_first_unlock_s": 426.5,
+     "after_restore_step_s": -1175.4
+    },
+    "scans": [
+     {
+      "at": "11:52:16.828",
+      "after_lock_screen_s": 224.8,
+      "after_first_unlock_s": 1.4,
+      "after_restore_step_s": -1600.5,
+      "first_report": null,
+      "first_report_after_s": null
+     },
+     {
+      "at": "11:52:17.188",
+      "after_lock_screen_s": 225.1,
+      "after_first_unlock_s": 1.8,
+      "after_restore_step_s": -1600.1,
+      "first_report": "FOUND (RSSI -53 dBm)",
+      "first_report_after_s": 0.9
+     },
+     {
+      "at": "11:52:49.272",
+      "after_lock_screen_s": 257.2,
+      "after_first_unlock_s": 33.9,
+      "after_restore_step_s": -1568.1,
+      "first_report": null,
+      "first_report_after_s": null
+     },
+     {
+      "at": "11:53:25.143",
+      "after_lock_screen_s": 293.1,
+      "after_first_unlock_s": 69.8,
+      "after_restore_step_s": -1532.2,
+      "first_report": "FOUND (RSSI -56 dBm)",
+      "first_report_after_s": 1.2
+     },
+     {
+      "at": "11:53:35.166",
+      "after_lock_screen_s": 303.1,
+      "after_first_unlock_s": 79.8,
+      "after_restore_step_s": -1522.2,
+      "first_report": "FOUND (RSSI -53 dBm)",
+      "first_report_after_s": 3.6
+     },
+     {
+      "at": "11:53:46.733",
+      "after_lock_screen_s": 314.7,
+      "after_first_unlock_s": 91.3,
+      "after_restore_step_s": -1510.6,
+      "first_report": "FOUND (RSSI -56 dBm)",
+      "first_report_after_s": 4.0
+     },
+     {
+      "at": "11:53:50.833",
+      "after_lock_screen_s": 318.8,
+      "after_first_unlock_s": 95.4,
+      "after_restore_step_s": -1506.5,
+      "first_report": "FOUND (RSSI -60 dBm)",
+      "first_report_after_s": 7.3
+     },
+     {
+      "at": "11:53:58.159",
+      "after_lock_screen_s": 326.1,
+      "after_first_unlock_s": 102.8,
+      "after_restore_step_s": -1499.2,
+      "first_report": "FOUND (RSSI -63 dBm)",
+      "first_report_after_s": 0.7
+     },
+     {
+      "at": "11:54:07.404",
+      "after_lock_screen_s": 335.4,
+      "after_first_unlock_s": 112.0,
+      "after_restore_step_s": -1489.9,
+      "first_report": "FOUND (RSSI -64 dBm)",
+      "first_report_after_s": 0.9
+     },
+     {
+      "at": "11:54:09.718",
+      "after_lock_screen_s": 337.7,
+      "after_first_unlock_s": 114.3,
+      "after_restore_step_s": -1487.6,
+      "first_report": "FOUND (RSSI -61 dBm)",
+      "first_report_after_s": 4.0
+     },
+     {
+      "at": "11:54:13.933",
+      "after_lock_screen_s": 341.9,
+      "after_first_unlock_s": 118.5,
+      "after_restore_step_s": -1483.4,
+      "first_report": "FOUND (RSSI -64 dBm)",
+      "first_report_after_s": 1.0
+     },
+     {
+      "at": "11:54:15.032",
+      "after_lock_screen_s": 343.0,
+      "after_first_unlock_s": 119.6,
+      "after_restore_step_s": -1482.3,
+      "first_report": "FOUND (RSSI -59 dBm)",
+      "first_report_after_s": 1.9
+     },
+     {
+      "at": "11:54:16.982",
+      "after_lock_screen_s": 344.9,
+      "after_first_unlock_s": 121.6,
+      "after_restore_step_s": -1480.4,
+      "first_report": "FOUND (RSSI -55 dBm)",
+      "first_report_after_s": 0.7
+     }
+    ],
+    "first_found": {
+     "at": "11:52:18.087",
+     "detail": "RSSI -53 dBm",
+     "after_lock_screen_s": 226.0,
+     "after_first_unlock_s": 2.7,
+     "after_restore_step_s": -1599.2
+    },
+    "connects": [
+     {
+      "at": "11:52:16.724",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 224.7,
+      "after_first_unlock_s": 1.3,
+      "after_restore_step_s": -1600.6,
+      "outcome": "failed",
+      "outcome_after_s": 0.1
+     },
+     {
+      "at": "11:53:26.299",
+      "detail": "RSSI -56 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 294.3,
+      "after_first_unlock_s": 70.9,
+      "after_restore_step_s": -1531.0,
+      "outcome": "failed",
+      "outcome_after_s": 7.6
+     },
+     {
+      "at": "11:53:38.782",
+      "detail": "RSSI -53 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 306.7,
+      "after_first_unlock_s": 83.4,
+      "after_restore_step_s": -1518.6,
+      "outcome": "link up",
+      "outcome_after_s": 0.7
+     },
+     {
+      "at": "11:53:45.090",
+      "detail": "RSSI -54 dBm, starts in 1481 ms",
+      "start_delay_ms": 1481,
+      "after_lock_screen_s": 313.0,
+      "after_first_unlock_s": 89.7,
+      "after_restore_step_s": -1512.2,
+      "outcome": "failed",
+      "outcome_after_s": 1.6
+     },
+     {
+      "at": "11:53:50.749",
+      "detail": "RSSI -56 dBm, starts in 2836 ms",
+      "start_delay_ms": 2836,
+      "after_lock_screen_s": 318.7,
+      "after_first_unlock_s": 95.4,
+      "after_restore_step_s": -1506.6,
+      "outcome": "failed",
+      "outcome_after_s": 0.1
+     },
+     {
+      "at": "11:53:58.156",
+      "detail": "RSSI -60 dBm, starts in 6358 ms",
+      "start_delay_ms": 6358,
+      "after_lock_screen_s": 326.1,
+      "after_first_unlock_s": 102.8,
+      "after_restore_step_s": -1499.2,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "11:53:58.817",
+      "detail": "RSSI -63 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 326.8,
+      "after_first_unlock_s": 103.4,
+      "after_restore_step_s": -1498.5,
+      "outcome": "link up",
+      "outcome_after_s": 0.5
+     },
+     {
+      "at": "11:54:08.281",
+      "detail": "RSSI -64 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 336.2,
+      "after_first_unlock_s": 112.9,
+      "after_restore_step_s": -1489.1,
+      "outcome": "link up",
+      "outcome_after_s": 1.2
+     },
+     {
+      "at": "11:54:13.781",
+      "detail": "RSSI -61 dBm, starts in 830 ms",
+      "start_delay_ms": 830,
+      "after_lock_screen_s": 341.7,
+      "after_first_unlock_s": 118.4,
+      "after_restore_step_s": -1483.6,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "11:54:14.939",
+      "detail": "RSSI -64 dBm, starts in 6080 ms",
+      "start_delay_ms": 6080,
+      "after_lock_screen_s": 342.9,
+      "after_first_unlock_s": 119.5,
+      "after_restore_step_s": -1482.4,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "11:54:16.979",
+      "detail": "RSSI -59 dBm, starts in 17248 ms",
+      "start_delay_ms": 17248,
+      "after_lock_screen_s": 344.9,
+      "after_first_unlock_s": 121.6,
+      "after_restore_step_s": -1480.4,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "11:54:17.696",
+      "detail": "RSSI -55 dBm",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 345.6,
+      "after_first_unlock_s": 122.3,
+      "after_restore_step_s": -1479.6,
+      "outcome": null,
+      "outcome_after_s": null
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "11:48:38.089",
+      "after_lock_screen_s": 6.0,
+      "after_first_unlock_s": -217.3,
+      "after_restore_step_s": -1819.2
+     },
+     {
+      "at": "11:48:48.148",
+      "after_lock_screen_s": 16.1,
+      "after_first_unlock_s": -207.2,
+      "after_restore_step_s": -1809.2
+     },
+     {
+      "at": "11:49:18.184",
+      "after_lock_screen_s": 46.1,
+      "after_first_unlock_s": -177.2,
+      "after_restore_step_s": -1779.2
+     },
+     {
+      "at": "11:49:48.204",
+      "after_lock_screen_s": 76.2,
+      "after_first_unlock_s": -147.2,
+      "after_restore_step_s": -1749.1
+     },
+     {
+      "at": "11:50:18.269",
+      "after_lock_screen_s": 106.2,
+      "after_first_unlock_s": -117.1,
+      "after_restore_step_s": -1719.1
+     },
+     {
+      "at": "11:50:48.314",
+      "after_lock_screen_s": 136.3,
+      "after_first_unlock_s": -87.1,
+      "after_restore_step_s": -1689.0
+     },
+     {
+      "at": "11:51:18.355",
+      "after_lock_screen_s": 166.3,
+      "after_first_unlock_s": -57.0,
+      "after_restore_step_s": -1659.0
+     },
+     {
+      "at": "11:51:48.401",
+      "after_lock_screen_s": 196.4,
+      "after_first_unlock_s": -27.0,
+      "after_restore_step_s": -1628.9
+     },
+     {
+      "at": "11:52:18.461",
+      "after_lock_screen_s": 226.4,
+      "after_first_unlock_s": 3.1,
+      "after_restore_step_s": -1598.9
+     },
+     {
+      "at": "11:52:39.930",
+      "after_lock_screen_s": 247.9,
+      "after_first_unlock_s": 24.5,
+      "after_restore_step_s": -1577.4
+     },
+     {
+      "at": "11:52:48.513",
+      "after_lock_screen_s": 256.5,
+      "after_first_unlock_s": 33.1,
+      "after_restore_step_s": -1568.8
+     },
+     {
+      "at": "11:53:23.360",
+      "after_lock_screen_s": 291.3,
+      "after_first_unlock_s": 68.0,
+      "after_restore_step_s": -1534.0
+     },
+     {
+      "at": "11:53:33.227",
+      "after_lock_screen_s": 301.2,
+      "after_first_unlock_s": 77.8,
+      "after_restore_step_s": -1524.1
+     },
+     {
+      "at": "11:53:43.099",
+      "after_lock_screen_s": 311.1,
+      "after_first_unlock_s": 87.7,
+      "after_restore_step_s": -1514.2
+     },
+     {
+      "at": "11:53:57.887",
+      "after_lock_screen_s": 325.8,
+      "after_first_unlock_s": 102.5,
+      "after_restore_step_s": -1499.4
+     },
+     {
+      "at": "11:54:07.226",
+      "after_lock_screen_s": 335.2,
+      "after_first_unlock_s": 111.8,
+      "after_restore_step_s": -1490.1
+     },
+     {
+      "at": "11:54:09.686",
+      "after_lock_screen_s": 337.6,
+      "after_first_unlock_s": 114.3,
+      "after_restore_step_s": -1487.6
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "11:52:35.551",
+     "line": "DISCOVERING_GATT",
+     "after_lock_screen_s": 243.5,
+     "after_first_unlock_s": 20.2,
+     "after_restore_step_s": -1581.8
+    },
+    "connect_timeouts": [
+     {
+      "at": "11:52:49.272",
+      "transition": "CONNECTING -> RECONNECTING on timeout",
+      "after_lock_screen_s": 257.2,
+      "after_first_unlock_s": 33.9,
+      "after_restore_step_s": -1568.1,
+      "after_first_authenticated_ready_s": -77.6,
+      "link_up_before_it": true
+     }
+    ],
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  },
+  {
+   "state": "B9",
+   "key": "B9#2",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "state restored by iOS: 5 peripheral(s), 0 connected, scan=no, 5 pending connect(s) kept",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -75 dBm)",
+     "CONNECTING (RSSI -75 dBm, starts in 6622 ms)",
+     "FOUND (RSSI -72 dBm)",
+     "CONNECTING (RSSI -72 dBm, starts in 12152 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING",
+     "FOUND (RSSI -60 dBm)",
+     "READY (unit 512 bytes)"
+    ],
+    "down_states": [
+     "RECONNECTING",
+     "DISCONNECTED"
+    ],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "CONNECTING -> RECONNECTING on failed",
+     "RECONNECTING -> DISCONNECTED on reconnectExhausted",
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "CONNECTING -> AUTHENTICATING on connected",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "app": [
+     "background"
+    ],
+    "process_starts": [],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     3
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "gateway_ack": "acked after 98 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 77,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 65 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 50,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 84 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 59,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 3,
+   "events_sent": 3,
+   "after_restore_event": {
+    "restore": "done",
+    "triggered": true,
+    "trigger_rc": 0,
+    "sent": true,
+    "gateway_ack": "acked after 67 ms",
+    "received": true,
+    "notification": "posted",
+    "owner_saw_notification": "y",
+    "seq": 1,
+    "link_state": "READY",
+    "authenticated": true,
+    "app": "front",
+    "delay_raw_ms": 22,
+    "delay_baseline_corrected_ms": null
+   },
+   "during_setup": {
+    "seconds": 110.4,
+    "iphone_ble": [],
+    "iphone_down_states": [],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "12:22:46.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "12:26:09.000 iPhone relay back after 203 s (lines of that gap are not recoverable)"
+   ],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time)",
+    "lock_screen_after_boot": "12:23:36.372",
+    "first_unlock": "12:26:15.212",
+    "lock_screen_to_first_unlock_s": 158.8,
+    "restore_step_shown": "12:50:55.288",
+    "restore_step_basis": "logged",
+    "first_process_start": null,
+    "first_authenticated_ready": {
+     "at": "12:26:29.797",
+     "session": 1,
+     "app": null,
+     "after_lock_screen_s": 173.4,
+     "after_first_unlock_s": 14.6,
+     "after_restore_step_s": -1465.5
+    },
+    "first_event_received": {
+     "at": "12:27:15.831",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 219.5,
+     "after_first_unlock_s": 60.6,
+     "after_restore_step_s": -1419.5
+    },
+    "scans": [
+     {
+      "at": "12:26:26.376",
+      "after_lock_screen_s": 170.0,
+      "after_first_unlock_s": 11.2,
+      "after_restore_step_s": -1468.9,
+      "first_report": "FOUND (RSSI -75 dBm)",
+      "first_report_after_s": 0.7
+     },
+     {
+      "at": "12:26:27.708",
+      "after_lock_screen_s": 171.3,
+      "after_first_unlock_s": 12.5,
+      "after_restore_step_s": -1467.6,
+      "first_report": "FOUND (RSSI -60 dBm)",
+      "first_report_after_s": 0.2
+     }
+    ],
+    "first_found": {
+     "at": "12:26:27.052",
+     "detail": "RSSI -75 dBm",
+     "after_lock_screen_s": 170.7,
+     "after_first_unlock_s": 11.8,
+     "after_restore_step_s": -1468.2
+    },
+    "connects": [
+     {
+      "at": "12:26:26.043",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 169.7,
+      "after_first_unlock_s": 10.8,
+      "after_restore_step_s": -1469.2,
+      "outcome": "failed",
+      "outcome_after_s": 0.1
+     },
+     {
+      "at": "12:26:26.142",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 169.8,
+      "after_first_unlock_s": 10.9,
+      "after_restore_step_s": -1469.1,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "12:26:26.143",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 169.8,
+      "after_first_unlock_s": 10.9,
+      "after_restore_step_s": -1469.1,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "12:26:26.143",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 169.8,
+      "after_first_unlock_s": 10.9,
+      "after_restore_step_s": -1469.1,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "12:26:26.143",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 169.8,
+      "after_first_unlock_s": 10.9,
+      "after_restore_step_s": -1469.1,
+      "outcome": "failed",
+      "outcome_after_s": 0.2
+     },
+     {
+      "at": "12:26:27.053",
+      "detail": "RSSI -75 dBm, starts in 6622 ms",
+      "start_delay_ms": 6622,
+      "after_lock_screen_s": 170.7,
+      "after_first_unlock_s": 11.8,
+      "after_restore_step_s": -1468.2,
+      "outcome": "replaced",
+      "outcome_after_s": 0.7
+     },
+     {
+      "at": "12:26:27.708",
+      "detail": "RSSI -72 dBm, starts in 12152 ms",
+      "start_delay_ms": 12152,
+      "after_lock_screen_s": 171.3,
+      "after_first_unlock_s": 12.5,
+      "after_restore_step_s": -1467.6,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "12:23:58.254",
+      "after_lock_screen_s": 21.9,
+      "after_first_unlock_s": -137.0,
+      "after_restore_step_s": -1617.0
+     },
+     {
+      "at": "12:24:08.272",
+      "after_lock_screen_s": 31.9,
+      "after_first_unlock_s": -126.9,
+      "after_restore_step_s": -1607.0
+     },
+     {
+      "at": "12:24:38.333",
+      "after_lock_screen_s": 62.0,
+      "after_first_unlock_s": -96.9,
+      "after_restore_step_s": -1577.0
+     },
+     {
+      "at": "12:25:08.365",
+      "after_lock_screen_s": 92.0,
+      "after_first_unlock_s": -66.8,
+      "after_restore_step_s": -1546.9
+     },
+     {
+      "at": "12:25:38.407",
+      "after_lock_screen_s": 122.0,
+      "after_first_unlock_s": -36.8,
+      "after_restore_step_s": -1516.9
+     },
+     {
+      "at": "12:26:08.481",
+      "after_lock_screen_s": 152.1,
+      "after_first_unlock_s": -6.7,
+      "after_restore_step_s": -1486.8
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": {
+     "at": "12:26:28.720",
+     "line": "link up",
+     "after_lock_screen_s": 172.3,
+     "after_first_unlock_s": 13.5,
+     "after_restore_step_s": -1466.6
+    },
+    "connect_timeouts": [],
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  },
+  {
+   "state": "B9",
+   "key": "B9#3",
+   "title": "iPhone restart",
+   "iphone": {
+    "ble": [
+     "WAITING_FOR_BLUETOOTH",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "FAILED (connect failed: Device is invalid.)",
+     "CONNECTING (restored peripheral, pending connect)",
+     "SCANNING",
+     "FOUND (RSSI -63 dBm)",
+     "CONNECTING (RSSI -63 dBm, starts in 8657 ms)",
+     "FAILED (connect failed: One or more parameters were invalid.)",
+     "SCANNING"
+    ],
+    "down_states": [
+     "RECONNECTING"
+    ],
+    "transitions": [
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "DISCOVERING -> CONNECTING on peerFound",
+     "CONNECTING -> RECONNECTING on failed",
+     "RECONNECTING -> DISCONNECTED on reconnectExhausted",
+     "DISCONNECTED -> DISCOVERING on startDiscovery",
+     "AUTHENTICATING -> NEGOTIATING on authenticated",
+     "NEGOTIATING -> READY on negotiated"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     1
+    ],
+    "handshakes": [],
+    "app": [],
+    "process_starts": [
+     "app=background protected_data=no"
+    ],
+    "late_timers": 0
+   },
+   "gateway": {
+    "central": [
+     "connected"
+    ],
+    "down_states": [
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED",
+     "DISCONNECTED"
+    ],
+    "authenticated_ready": 1,
+    "new_sessions_epochs": [
+     4
+    ],
+    "handshakes": [
+     "RECONNECT"
+    ],
+    "probe_misses": 0,
+    "boot_starts": [],
+    "synthetic_refusals": []
+   },
+   "events": [
+    {
+     "silence_s": 60,
+     "sent": true,
+     "gateway_ack": "acked after 3896 ms",
+     "received": false,
+     "notification": null,
+     "owner_saw_notification": "y",
+     "seq": 1
+    },
+    {
+     "silence_s": 300,
+     "sent": true,
+     "gateway_ack": "acked after 69 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "y",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 66,
+     "delay_baseline_corrected_ms": null
+    },
+    {
+     "silence_s": 900,
+     "sent": true,
+     "gateway_ack": "acked after 93 ms",
+     "received": true,
+     "notification": "posted",
+     "owner_saw_notification": "?",
+     "seq": 1,
+     "link_state": "READY",
+     "authenticated": true,
+     "app": "locked-protected-data",
+     "delay_raw_ms": 80,
+     "delay_baseline_corrected_ms": null
+    }
+   ],
+   "events_received": 2,
+   "events_sent": 3,
+   "after_restore_event": {
+    "restore": "skipped by the owner",
+    "triggered": false
+   },
+   "during_setup": {
+    "seconds": 264.8,
+    "iphone_ble": [],
+    "iphone_down_states": [],
+    "gateway_central": [
+     "disconnected"
+    ],
+    "gateway_down_states": [
+     "RECONNECTING"
+    ]
+   },
+   "capture_notes": [
+    "12:55:36.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "13:01:11.000 iPhone relay back after 334 s (lines of that gap are not recoverable)",
+    "13:04:11.000 iPhone relay ended (iPhone off, restarting or unplugged, or the relay quit); starting it again 2 s after each end, and again when it prints nothing in its first 4 s, until it delivers",
+    "13:04:14.000 iPhone relay back after 3 s (lines of that gap are not recoverable)"
+   ],
+   "ended_by_the_owner": null,
+   "iphone_restart": {
+    "clock_basis": "owner's steps (lock screen, first unlock, gateway back): the Mac's clock when the owner pressed Enter; restore step shown: the Mac's clock when the run showed the RESTORE step; process start, READY, event: the iPhone's clock (both on network time)",
+    "lock_screen_after_boot": "12:56:24.027",
+    "first_unlock": "13:01:16.633",
+    "lock_screen_to_first_unlock_s": 292.6,
+    "restore_step_shown": "13:29:13.785",
+    "restore_step_basis": "logged",
+    "first_process_start": {
+     "at": "13:01:23.322",
+     "app": "background",
+     "protected_data": "no",
+     "after_lock_screen_s": 299.3,
+     "after_first_unlock_s": 6.7,
+     "after_restore_step_s": -1670.5
+    },
+    "first_authenticated_ready": {
+     "at": "13:01:35.969",
+     "session": 1,
+     "app": "background",
+     "after_lock_screen_s": 311.9,
+     "after_first_unlock_s": 19.3,
+     "after_restore_step_s": -1657.8
+    },
+    "first_event_received": {
+     "at": "13:08:09.118",
+     "app": "locked-protected-data",
+     "after_lock_screen_s": 705.1,
+     "after_first_unlock_s": 412.5,
+     "after_restore_step_s": -1264.7
+    },
+    "scans": [
+     {
+      "at": "13:01:29.158",
+      "after_lock_screen_s": 305.1,
+      "after_first_unlock_s": 12.5,
+      "after_restore_step_s": -1664.6,
+      "first_report": "FOUND (RSSI -63 dBm)",
+      "first_report_after_s": 4.9
+     },
+     {
+      "at": "13:01:34.022",
+      "after_lock_screen_s": 310.0,
+      "after_first_unlock_s": 17.4,
+      "after_restore_step_s": -1659.8,
+      "first_report": null,
+      "first_report_after_s": null
+     }
+    ],
+    "first_found": {
+     "at": "13:01:34.014",
+     "detail": "RSSI -63 dBm",
+     "after_lock_screen_s": 310.0,
+     "after_first_unlock_s": 17.4,
+     "after_restore_step_s": -1659.8
+    },
+    "connects": [
+     {
+      "at": "13:01:28.260",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 304.2,
+      "after_first_unlock_s": 11.6,
+      "after_restore_step_s": -1665.5,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "13:01:28.261",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 304.2,
+      "after_first_unlock_s": 11.6,
+      "after_restore_step_s": -1665.5,
+      "outcome": "failed",
+      "outcome_after_s": 0.4
+     },
+     {
+      "at": "13:01:28.697",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 304.7,
+      "after_first_unlock_s": 12.1,
+      "after_restore_step_s": -1665.1,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "13:01:28.697",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 304.7,
+      "after_first_unlock_s": 12.1,
+      "after_restore_step_s": -1665.1,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     },
+     {
+      "at": "13:01:28.805",
+      "detail": "restored peripheral, pending connect",
+      "start_delay_ms": null,
+      "after_lock_screen_s": 304.8,
+      "after_first_unlock_s": 12.2,
+      "after_restore_step_s": -1665.0,
+      "outcome": "replaced",
+      "outcome_after_s": 5.2
+     },
+     {
+      "at": "13:01:34.014",
+      "detail": "RSSI -63 dBm, starts in 8657 ms",
+      "start_delay_ms": 8657,
+      "after_lock_screen_s": 310.0,
+      "after_first_unlock_s": 17.4,
+      "after_restore_step_s": -1659.8,
+      "outcome": "failed",
+      "outcome_after_s": 0.0
+     }
+    ],
+    "gateway_advertising": [
+     {
+      "at": "12:56:47.491",
+      "after_lock_screen_s": 23.5,
+      "after_first_unlock_s": -269.1,
+      "after_restore_step_s": -1946.3
+     },
+     {
+      "at": "12:56:57.519",
+      "after_lock_screen_s": 33.5,
+      "after_first_unlock_s": -259.1,
+      "after_restore_step_s": -1936.3
+     },
+     {
+      "at": "12:57:27.579",
+      "after_lock_screen_s": 63.6,
+      "after_first_unlock_s": -229.1,
+      "after_restore_step_s": -1906.2
+     },
+     {
+      "at": "12:57:57.634",
+      "after_lock_screen_s": 93.6,
+      "after_first_unlock_s": -199.0,
+      "after_restore_step_s": -1876.2
+     },
+     {
+      "at": "12:58:27.681",
+      "after_lock_screen_s": 123.7,
+      "after_first_unlock_s": -169.0,
+      "after_restore_step_s": -1846.1
+     },
+     {
+      "at": "12:58:57.737",
+      "after_lock_screen_s": 153.7,
+      "after_first_unlock_s": -138.9,
+      "after_restore_step_s": -1816.0
+     },
+     {
+      "at": "12:59:27.797",
+      "after_lock_screen_s": 183.8,
+      "after_first_unlock_s": -108.8,
+      "after_restore_step_s": -1786.0
+     },
+     {
+      "at": "12:59:57.844",
+      "after_lock_screen_s": 213.8,
+      "after_first_unlock_s": -78.8,
+      "after_restore_step_s": -1755.9
+     },
+     {
+      "at": "13:00:27.891",
+      "after_lock_screen_s": 243.9,
+      "after_first_unlock_s": -48.7,
+      "after_restore_step_s": -1725.9
+     },
+     {
+      "at": "13:00:57.955",
+      "after_lock_screen_s": 273.9,
+      "after_first_unlock_s": -18.7,
+      "after_restore_step_s": -1695.8
+     },
+     {
+      "at": "13:01:28.001",
+      "after_lock_screen_s": 304.0,
+      "after_first_unlock_s": 11.4,
+      "after_restore_step_s": -1665.8
+     }
+    ],
+    "refreshes": [],
+    "first_link_up": null,
+    "connect_timeouts": [],
+    "ready_before_restore_step": true,
+    "ready_before_restore_step_reason": null,
+    "first_event_before_restore_step": true
+   }
+  }
+ ],
+ "checks": {
+  "no_unauthenticated_session": true,
+  "events_only_over_authenticated_sessions": true,
+  "no_event_received_twice": true
+ },
+ "iphone_restart_pass": {
+  "criterion": "an authenticated READY on the iPhone before the run showed the RESTORE step, where the owner is asked to open the app (ready_before_restore_step; finding F5 of run 20261205-125741 as corrected in review), with the app not opened before it (else null, with ready_before_restore_step_reason, as when only the gateway's READY or SYNTH lines show the session before the step, or a relay gap after the first unlock may hide an opening); true also when read through the restart gap (the reason then states it); not the absence of a CONNECTING timeout. Reported, not a check; a run's B9 passes only with every B9 occurrence and B13 true, any false fails it, and a null occurrence is repeated, never counted (LINK.md 5.1)",
+  "occurrences": {
+   "B9": true,
+   "B9#2": true,
+   "B9#3": true
+  }
+ }
+}

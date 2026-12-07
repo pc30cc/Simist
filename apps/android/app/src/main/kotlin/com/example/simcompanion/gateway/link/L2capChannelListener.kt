@@ -131,6 +131,8 @@ class HandlerChannelStream(private val channel: L2capStreamChannel, private val 
     }
 
     override fun describe(): String = channel.describe()
+
+    override val pendingSends: Int get() = channel.pendingSends
 }
 
 /**
@@ -148,6 +150,8 @@ class L2capStreamChannel internal constructor(
     private val ready = lock.newCondition()
     private val queue = BoundedUnitQueue(maxFrames, maxBytes)
     private var closed = false
+    /** The writer thread holds a frame it took from [queue] and has not finished writing (under [lock]). */
+    private var writing = false
     private var onRecord: (ByteArray) -> Unit = {}
     private var onClosed: (String?) -> Unit = {}
 
@@ -168,6 +172,9 @@ class L2capStreamChannel internal constructor(
 
     /** The channel handshake finished: records up to max_record_bytes from now on (both directions). */
     fun handshakeFinished() = lock.withLock { deframer.handshakeFinished() }
+
+    /** Frames queued plus the one the writer thread is writing (FRAMING.md 7.7); any thread. */
+    val pendingSends: Int get() = lock.withLock { queue.size + if (writing) 1 else 0 }
 
     /** Queues one record as an LS1 frame; false (and the channel closes) when it is refused or the queue is full. */
     fun send(record: ByteArray): Boolean {
@@ -235,8 +242,10 @@ class L2capStreamChannel internal constructor(
         }
         while (true) {
             val frame = lock.withLock {
+                writing = false
                 while (!closed && queue.peek() == null) ready.await()
                 if (closed) return
+                writing = true
                 queue.poll()!!
             }
             try {

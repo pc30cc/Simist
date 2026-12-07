@@ -136,6 +136,11 @@
       "base_ms": 2000,
       "max_ms": 300000,
       "exclude_after_in_a_row": 12
+    },
+    "unanswered_hint": {
+      "$comment": "Local UI policy of the companion, never a wire value (LINK.md section 5.1 'Unanswered handshakes', ADR-0005 amendment 2026-12-06 decision 3, PROPOSED). The central counts in memory the handshakes left unanswered since its last authenticated READY: the link ended, by the transport's loss or the authenticate timeout, after this side's first handshake record was sent and before any record from the peer. Nothing but an authenticated READY (or a new driver) resets the count, so 'in a row' means since that READY. Once at least after_in_a_row are counted and the first is at least min_span_ms old (the driver's clock, read when asked: no timer), the iPhone may show its not-answered hint while PAIRED. The count and the hint never change keys, the pin, the pairing state, a timeout, the pacing or a rejection count, and are never persisted.",
+      "after_in_a_row": 6,
+      "min_span_ms": 120000
     }
   },
   "pairing": {
@@ -179,6 +184,7 @@
     "max_name_chars": 128,
     "max_label_chars": 32,
     "max_contact_phones": 16,
+    "contact_stable_id_bytes": 16,
     "max_carrier_name_chars": 64,
     "max_signal_level": 4,
     "max_slot_index": 3,
@@ -471,6 +477,12 @@
       "drift_slack_frames": 2,
       "drift_window_pulls": 50,
       "shrink_after_pulls": 500
+    },
+    "send": {
+      "$comment": "FRAMING.md 7.7 (PROPOSED, not measured on our link): the sender's bounded, age-limited queue in front of the media channel, on both phones. A record is dropped before sealing, never after. It waits while the channel's send backlog (frames queued or being written) is at least max_backlog_frames and is dropped once older than max_age_ms when the channel's context reaches it; at most max_queued_frames wait, the oldest is dropped on overflow. A dropped record's DISCONTINUITY flag passes to the next record sent.",
+      "max_queued_frames": 5,
+      "max_age_ms": 60,
+      "max_backlog_frames": 4
     },
     "push_results": [
       "ACCEPTED",

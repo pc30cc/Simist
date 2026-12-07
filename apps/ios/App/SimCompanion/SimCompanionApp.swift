@@ -32,6 +32,13 @@ struct SimCompanionApp: App {
                         #endif
                     }
                 }
+                // D22 switch 2: a call started from the Phone app's Recents or a contact card (INStartCallIntent).
+                .onContinueUserActivity(CallIntentRoute.activityType) { activity in
+                    #if DEBUG
+                    tab = 1 // the session screens show the confirmation naming the Android SIM
+                    #endif
+                    CallIntentRoute.continueActivity(activity)
+                }
         }
     }
 

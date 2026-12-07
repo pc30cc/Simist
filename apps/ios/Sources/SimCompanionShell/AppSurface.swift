@@ -35,6 +35,7 @@ public enum AppSurface: Equatable, Sendable {
         "sc_link_unauthenticated", "sc_replay_probe_after_pongs", "sc_session_max_age_ms",
         "sc_l2cap_probe_echo", "sc_l2cap_probe_stale",
         "sc_noise_static", "sc_noise_peer", "sc_noise_psk",
+        "sc_lab_media",
     ]
 
     /// The surface for this launch. `argument` returns a launch argument's value, nil when it is absent.

@@ -2,7 +2,8 @@
 
 Status: **STARTED 2026-12-04** under the owner's development direction recorded as D04 (DECISIONS.md).
 - **H1: PASS** on the gateway test phone (`evidence/EV-LAB-001-H1-android-1.json`).
-- **H2–H4:** not run. They need a live consenting call, and the gateway phone has no SIM yet.
+- **H2–H4:** not run. They need a live consenting call (the gateway phone has one SIM since 2026-12-06,
+  TEST_RESULTS #203).
 - **H5/H6:** not run.
 
 This remains research under spec §19 item 4. A PASS here does not establish a production path.
@@ -77,7 +78,8 @@ Its reported failure modes are taken over as **H5 test cases**:
 - `VOICE_UPLINK` self-checks being blind to injected audio (so H4 must be judged on line C, as planned).
 
 The gateway test phone available to us is a different Samsung model and SoC (`environment.md`, 2026-12-04), so
-none of these results transfer. H1 is a single read-only command, but it is **not run** before D04.
+none of these results transfer. H1 is a single read-only command; it was run under D04 (2026-12-04) and
+passed (status above; `evidence/EV-LAB-001-H1-android-1.json`).
 
 ## Distribution questions (desk research, before any decision)
 - Store policies (Google Play, Cafe Bazaar, Myket) on apps that require Developer options,

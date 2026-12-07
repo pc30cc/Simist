@@ -117,15 +117,19 @@ class CallLogReader(
         null
     }
 
-    fun observe(onChange: () -> Unit, handler: Handler = Handler(Looper.getMainLooper())) {
-        if (observer != null) return
+    @Synchronized
+    fun observe(onChange: () -> Unit, handler: Handler = Handler(Looper.getMainLooper())): Boolean {
+        if (observer != null) return true
         val o = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) = onChange()
         }
+        // Kept only once registered: a refused registration (no READ_CALL_LOG yet) is tried again by the next call.
+        if (runCatching { resolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, o) }.isFailure) return false
         observer = o
-        runCatching { resolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, o) }
+        return true
     }
 
+    @Synchronized
     fun stop() {
         observer?.let { runCatching { resolver.unregisterContentObserver(it) } }
         observer = null

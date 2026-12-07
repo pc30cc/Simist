@@ -4,6 +4,8 @@
 source "$(dirname "$0")/lib.sh"
 status=0
 say "== Vector freshness"; "$ROOT/scripts/generate-vectors.sh" --check || status=$EXIT_FAIL
+say "== Media playout traces (r1/r2, audio r2 U6: fails on the detector self-check, the r2 invariant or any change from the pinned output; the gate decision is printed)"
+python3 -I "$ROOT/packages/test-vectors/generator/gen_media_vectors.py" --trace-check || status=$EXIT_FAIL
 say "== Kotlin (:protocol, :core)"
 ( cd "$ROOT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :protocol:test :core:test ) || status=$EXIT_FAIL
 say "== Swift package (SimCompanionKit)"

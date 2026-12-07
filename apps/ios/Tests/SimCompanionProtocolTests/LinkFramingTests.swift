@@ -241,5 +241,10 @@ struct XorShift: RandomNumberGenerator {
         #expect(b["base_ms"] as? Int == LinkPolicy.rejectionBackoffBaseMs)
         #expect(b["max_ms"] as? Int == LinkPolicy.rejectionBackoffMaxMs)
         #expect(b["exclude_after_in_a_row"] as? Int == LinkPolicy.rejectionExcludeAfterInARow)
+        let u = link["unanswered_hint"] as! [String: Any]
+        #expect(Set(u.keys) == ["$comment", "after_in_a_row", "min_span_ms"])
+        #expect(u["after_in_a_row"] as? Int == LinkPolicy.unansweredHintAfterInARow)
+        #expect(u["min_span_ms"] as? Int == LinkPolicy.unansweredHintMinSpanMs)
+        #expect(LinkPolicy.unansweredHintAfterInARow == 6 && LinkPolicy.unansweredHintMinSpanMs == 120_000)
     }
 }

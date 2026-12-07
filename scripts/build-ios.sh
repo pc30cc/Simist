@@ -8,9 +8,12 @@
 # done by the owner in Xcode with their own team (spec §32), never configured here.
 # First executed on macOS on 2026-12-04 (Intel Mac, Xcode 26.4; TEST_RESULTS 2026-12-04 #34-#35).
 # Outside a git checkout (e.g. a source tarball) set SC_SOURCE_COMMIT to the source commit.
+# SC_CONTACT_PROVIDER=1 (opt-in, D22 switch 3): generate from apps/ios/project-contacts.yml instead, which adds the
+# Contact Provider extension (iOS 18+) and the App Group entitlement; unset, the default build is unchanged.
 source "$(dirname "$0")/lib.sh"
 [[ $# -eq 2 ]] || { say "usage: $0 <simulator|device> <debug|release>"; exit $EXIT_USAGE; }
 dest=$1; type=$2
+spec=project.yml; [[ "${SC_CONTACT_PROVIDER:-0}" == "1" ]] && spec=project-contacts.yml
 PINNED_XCODE="27.2"; MIN_XCODE_MAJOR=26; PINNED_XCODEGEN="2.49.0"
 [[ "$(uname -s)" == "Darwin" ]] || blocked "iOS builds require macOS with Xcode (host is $(uname -s))"
 command -v xcodebuild >/dev/null || blocked "xcodebuild not found"
@@ -31,13 +34,14 @@ mkdir -p "$ROOT/build/ios"
   echo "swift: $(xcrun swift --version 2>&1 | head -1)"
   echo "xcodegen: ${xcodegen_version:-unknown}"
   echo "destination: $dest"
+  echo "spec: $spec"
 } | tee "$ROOT/build/ios/build-info.txt"
 [[ "${xcode_version%%.*}" -ge $MIN_XCODE_MAJOR ]] || { say "FAIL: Xcode $xcode_version < $MIN_XCODE_MAJOR.0 (swift-protobuf 1.42.1 needs Swift 6.2+)"; exit $EXIT_BLOCKED; }
 [[ "$xcode_version" == "$PINNED_XCODE" ]] || say "WARNING: Xcode $xcode_version differs from the pinned $PINNED_XCODE (record this in TEST_RESULTS)"
 [[ "$xcodegen_version" == "$PINNED_XCODEGEN" ]] || say "WARNING: XcodeGen ${xcodegen_version:-unknown} differs from the pinned $PINNED_XCODEGEN"
 
 cd "$ROOT/apps/ios"
-xcodegen generate
+xcodegen generate --spec "$spec"
 # The secure-session xcframework has one simulator slice, for this Mac's architecture
 # (scripts/mac/build-secure-xcframework.sh); a generic simulator build would also link the other
 # architecture and fail (GitHub Actions run 1 on macos-26: x86_64 link of an arm64-only library).
@@ -63,6 +67,13 @@ fi
 /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$plist" >/dev/null 2>&1 \
   || { say "FAIL: NSMicrophoneUsageDescription missing from the app's Info.plist"; exit $EXIT_FAIL; }
 say "OK: Info.plist UIBackgroundModes = audio, bluetooth-central; NSMicrophoneUsageDescription present"
+if [[ "$spec" == project-contacts.yml ]]; then
+  appex="$ROOT/build/ios/DerivedData/Build/Products/$products/SimCompanion.app/Extensions/SimCompanionContacts.appex"
+  point=$(/usr/libexec/PlistBuddy -c "Print :EXAppExtensionAttributes:EXExtensionPointIdentifier" "$appex/Info.plist" 2>/dev/null || true)
+  [[ "$point" == "com.apple.contact.provider.extension" ]] \
+    || { say "FAIL: the Contact Provider extension is missing or has extension point '${point}'"; exit $EXIT_FAIL; }
+  say "OK: SimCompanionContacts.appex embedded (com.apple.contact.provider.extension)"
+fi
 
 # D17 (step U7): the development display name, never localized (COPY-RULES section 1), and the seven language folders
 # the app ships in every configuration, each with the shell's tables and the localized Bluetooth and camera prompts
