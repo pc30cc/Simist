@@ -41,6 +41,8 @@ public struct KeypadState: Equatable, Sendable {
     public let placeCalls: FeatureAvailability
     /// The text shown while an emergency number is typed; nil otherwise.
     public let emergencyMessage: ShellKey?
+    /// Delete appears once something is typed, as on the iPhone's keypad.
+    public let showsDelete: Bool
 }
 
 /// One key of the keypad: what it types, and the letters printed under it (the same in every language, as on a phone).
@@ -101,27 +103,30 @@ public enum KeypadPresenter {
     public static func state(_ typed: String, context: ListContext) -> KeypadState {
         let placeCalls = context.availability(.placeCalls)
         let display = PhoneFormat.format(typed, region: context.region)
+        let showsDelete = !typed.isEmpty
         switch NumberShape.of(typed) {
         case .empty:
             return KeypadState(display: display, name: nil, route: .empty, callButton: .unavailable(nil),
-                               placeCalls: placeCalls, emergencyMessage: nil)
+                               placeCalls: placeCalls, emergencyMessage: nil, showsDelete: showsDelete)
         case .serviceCode, .invalidServiceCode:
             let reason = ussdReason(context)
             return KeypadState(display: display, name: nil, route: .serviceCode(reason: reason),
-                               callButton: .unavailable(reason), placeCalls: placeCalls, emergencyMessage: nil)
+                               callButton: .unavailable(reason), placeCalls: placeCalls, emergencyMessage: nil,
+                               showsDelete: showsDelete)
         case .invalid:
             return KeypadState(display: display, name: nil, route: .invalid, callButton: .unavailable(nil),
-                               placeCalls: placeCalls, emergencyMessage: nil)
+                               placeCalls: placeCalls, emergencyMessage: nil, showsDelete: showsDelete)
         case .dialable(let number):
             let name = context.name(number)
             if EmergencyNumbers.route(number) == .system {
                 return KeypadState(display: display, name: name,
                                    route: .emergency(url: EmergencyNumbers.systemDialURL(number)),
                                    callButton: .available, placeCalls: placeCalls,
-                                   emergencyMessage: .emergencyUseOwnPhoneApp)
+                                   emergencyMessage: .emergencyUseOwnPhoneApp, showsDelete: showsDelete)
             }
             return KeypadState(display: display, name: name, route: .call(number),
-                               callButton: context.action(.placeCalls), placeCalls: placeCalls, emergencyMessage: nil)
+                               callButton: context.action(.placeCalls), placeCalls: placeCalls, emergencyMessage: nil,
+                               showsDelete: showsDelete)
         }
     }
 
