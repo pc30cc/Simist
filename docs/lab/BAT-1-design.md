@@ -14,7 +14,7 @@ nothing installed or run on a phone; the record is `docs/workstreams/BAT-1.md`):
   (`scripts/mac/lk1-battery-readback.sh`), the clocks and brackets of §6 as far as the report needs them, the report
   of §7 (`scripts/mac/lk1-battery-report.py`, with `--self-test` and `--merge-ios-dump`), the release-clean check of
   §9.5, and the §10 mutation entries that need no series (KH8–KH11, KH13, SH1–SH7, PH1–PH10, plus new KH17–KH18).
-- **Not implemented: waits for owner Q1 (§13).** The timed series of §3.1–§3.3 and everything that only serves it:
+- **Owner Q1 answered (D26, 2026-12-07): yes, as the coordinator judged the alarm needed; being implemented, not merged.** Until it is merged: not implemented. The timed series of §3.1–§3.3 and everything that only serves it:
   `SeriesPlan`, `SyntheticSeries`, `SeriesAlarmReceiver`, any `AlarmManager` use, `SCHEDULE_EXACT_ALARM` or any other
   new permission, the debug manifest, the `sc_synthetic_series` arm extra and its state file, `sendOne` /
   `sendOneSyntheticEvent`, `lk1-battery-start.sh`, the MESSAGES §10a note, and mutation entries KH1–KH7, KH12 and
@@ -98,7 +98,7 @@ The design has five parts:
 | "+776 lines" for the F13 report change | Wrong (judge 3) | Not repeated |
 | Series lines through `log()` | Re-enters the tap | The series logs with `Log.i(SCLinkTest, …)` directly and writes its own typed records |
 
-One owner decision blocks the run (§13, Q1).
+One owner decision blocked the run (§13, Q1); answered yes on 2026-12-07 (D26).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -194,7 +194,7 @@ EV-B04-BG-1…4. G2-LIFECYCLE stays BLOCKED, and the report has no pass criterio
 
 ## 3. Gateway: the timed series
 
-**Not implemented: waits for owner Q1 (§13).** Sections 3.1–3.3 are design only; 3.4 and 3.5 hold as far as the
+**Owner Q1 answered yes (D26, 2026-12-07); not implemented until the series is merged.** Sections 3.1–3.3 are design only until then; 3.4 and 3.5 hold as far as the
 history needs them (see the status at the top).
 
 ### 3.1 Trigger and its limits (ADR-0009 decision 8a, PROPOSED, owner Q1)
@@ -1126,7 +1126,10 @@ from earlier runs, and the evidence record says so.
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 13. Open question for the owner (blocking)
+## 13. Question for the owner (answered 2026-12-07: yes, D26)
+
+**Answer (D26):** «آیا این لازم هست اگر لازم هست انجام بده» (is this needed? if it is needed, do it). It is needed
+(no USB, no SIM and Doze leave no other way to fire an event at a planned time), so the answer is applied as **Yes**.
 
 **Q1. May the debug gateway wake itself at each planned test event (ADR-0009 decision 8a)?**
 - An exact alarm wakes the gateway's CPU once per event: at least 60 s apart, at most 24 times, only until the event

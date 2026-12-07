@@ -293,8 +293,10 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
    - Next with you, at a time you choose: repeat B9 (the null occurrence) in a run with the app's own debug history
      (BAT-1, so a relay gap cannot make an occurrence null) and F17 start diagnostics, both host work first;
      then a longer run on battery without a debugger (BAT-1: design in `docs/lab/BAT-1-design.md`; its debug-only
-     histories, report and read-back are on branch `claude/bat1-histories` (03a3321, reviewed, CI success, merge checks
-     running), not merged and not on a phone; the timed series is not built; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
+     histories, report and read-back are merged into main (0d0122d, TR #219, host only, not on a phone); the owner
+     answered Q1 on 2026-12-07 (D26: «اگر لازم هست انجام بده»; needed, so yes): the timed series with one exact
+     alarm per event (debug only) is being built, not merged; on the day of the run the owner turns on "Alarms &
+     reminders" for SIM Companion (dev) on the gateway).
    - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
      eight decisions (row 15); D20 (refusals, R23); ADR-0013 (sign-in in the gateway's debug build: may it be merged with
      INTERNET in that build?) once its review is done; register the App Group
@@ -305,7 +307,7 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
    - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). The Mac build of main
      257be67 (the F12 fixes and U5; build only) passed (TR #215); the B9 ×3 + B13 run with the owner on it is recorded
      (TR #217–#218, EV-B04-BG-5: B9 verdict not reached, B9#3 null; F17 and F18 open); the full mutation smoke on
-     a7e240f passed 796 of 796 (TR #216). Next: merge BAT-1 after its merge checks, then F17 diagnostics (host); the sign-in branch is reviewed and ready
+     a7e240f passed 796 of 796 (TR #216). BAT-1 histories merged (0d0122d, TR #219); owner Q1 answered yes (D26). Next: the BAT-1 timed series and F17 start diagnostics (host); the sign-in branch is reviewed and ready
      (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
      the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
