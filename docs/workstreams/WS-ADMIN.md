@@ -150,3 +150,6 @@ real customers or resellers use the panel.
 No path or payload field was removed or renamed; the only behaviour change is item 1 (a refresh that used to revoke now
 succeeds inside the grace rule). Commands: `go test -count=1 -race ./...` with PostgreSQL 16.15 (restarted after the
 container idled): all ok; `openapi-spec-validator` 0.7.2: valid.
+CI: on 5efc7c8 the `images` job failed after both images had built: `docker run … openapi | head -3` hit a broken pipe
+under `pipefail` once the document grew (a CI script defect, not an image defect). Fixed in 57be4c2 (output to a file);
+`admin.yml` on 57be4c2: all four jobs success.
