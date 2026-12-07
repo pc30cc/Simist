@@ -231,7 +231,7 @@ public final class ReadState {
         /// Received texts counted unread at the previous refresh that are read now (here, or on the Android phone: the
         /// read flag of a page or an event): their notices (`ReadNotices.texts`) go.
         public let read: [UInt64]
-        /// Missed calls seen now (the missed-calls list on screen in front).
+        /// Missed calls seen now (the missed-calls list opened).
         public let callsSeen: Int
         /// The app icon badge to set now; nil: leave it (not countable yet, or unchanged since the last one set).
         public let badge: Int?
@@ -253,6 +253,9 @@ public final class ReadState {
     private var readRows: Set<UInt64> = []
     /// Received texts counted unread at the last `refresh` (memory only).
     private var counted: Set<UInt64> = []
+    /// Received texts new to this iPhone whose id a mark of this iPhone already covered (`arrived`): unread until their
+    /// conversation is read again. Memory only.
+    private var late: Set<UInt64> = []
     /// The badge set last in this process; nil: none yet.
     private var shown: Int?
     /// The store's texts can be counted from (`textsSettled`), since the launch or the last `clear`.
@@ -291,9 +294,18 @@ public final class ReadState {
         if marks.isEmpty { store.clear() } else { store.save(marks) }
     }
 
-    /// Read on this iPhone: its conversation's mark covers it, or (no conversation id) it was read in this process.
+    /// Read on this iPhone: its conversation's mark covers it (and it did not come in late), or (no conversation id) it
+    /// was read in this process.
     public func isReadHere(_ m: SCv1_SmsMessage) -> Bool {
-        marks.covers(m) || (m.threadID == 0 && readRows.contains(m.id))
+        (marks.covers(m) && !late.contains(m.id)) || (m.threadID == 0 && readRows.contains(m.id))
+    }
+
+    /// A received text new to this iPhone (the store notices it now: never held or notified here before). A mark that
+    /// covers it was set without it (its event was lost and it came back late, below a text read here): it stays unread
+    /// until its conversation is read again. Memory only: after a relaunch the mark covers it again.
+    public func arrived(_ m: SCv1_SmsMessage) {
+        prepare()
+        if m.box == .inbox, marks.covers(m) { late.insert(m.id) }
     }
 
     /// Counted unread: received, not marked read on the Android phone, not read here. Call `prepare()` first.
@@ -314,6 +326,7 @@ public final class ReadState {
                 if m.box == .inbox, !m.read, readRows.insert(m.id).inserted { changed = true }
             } else {
                 highest[m.threadID] = max(highest[m.threadID] ?? 0, m.id)
+                if late.remove(m.id) != nil { changed = true }
             }
         }
         var marked = false
@@ -368,13 +381,14 @@ public final class ReadState {
     }
 
     /// Follows the screens and the store: each conversation in [visible] (its thread on screen, the app in front) is
-    /// read, the missed calls are seen while [missedListVisible]; then the counts over [messages], the texts read since
+    /// read, and the missed calls are seen when [missedListOpened] (the list appeared, or the app came to the front with
+    /// it on screen; a missed call reported while it stays on screen counts until it is opened again); then the counts over [messages], the texts read since
     /// the last refresh (here, or by the Android phone's read flag), and the badge to set.
     public func refresh(_ messages: some Collection<SCv1_SmsMessage>, visible: Set<String>,
-                        missedListVisible: Bool) -> Refresh {
+                        missedListOpened: Bool) -> Refresh {
         prepare()
         for id in visible.sorted() { read(conversation: id, in: messages) }
-        let seen = missedListVisible ? missedCallsSeen() : 0
+        let seen = missedListOpened ? missedCallsSeen() : 0
         var unread = Set<UInt64>()
         var read = Set<UInt64>()
         for m in messages where m.box == .inbox {
@@ -401,6 +415,7 @@ public final class ReadState {
         marks = ReadMarks()
         readRows.removeAll()
         counted.removeAll()
+        late.removeAll()
         store.clear()
         loaded = true
         textsKnown = false

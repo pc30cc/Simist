@@ -96,7 +96,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         r.read(conversation: aliceID, in: [sms(10)])
         #expect(r.counts([sms(10)]) == .zero)
         r.textsSettled()
-        #expect(r.refresh([sms(10)], visible: [], missedListVisible: true).badge == 0)
+        #expect(r.refresh([sms(10)], visible: [], missedListOpened: true).badge == 0)
     }
 
     @Test func duplicatesAreCountedOnce() {
@@ -119,17 +119,18 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
     @Test func openingAThreadClearsThatThreadOnly() {
         let s = filledStore()
         s.readState.textsSettled()
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == 5)
-        let r = s.refreshReadState(visible: [aliceID], missedListVisible: false)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == 5)
+        let r = s.refreshReadState(visible: [aliceID], missedListOpened: false)
         #expect(r.read == [10, 11], "their notices go")
         #expect(r.counts == BadgeCounts(unreadTexts: 1, unseenMissedCalls: 2) && r.badge == 3)
         #expect(unread(s, aliceID) == 0 && unread(s, bobID) == 1)
         #expect(s.receivedRead(10) && !s.receivedRead(12) && !s.receivedRead(99))
+        #expect(s.receivedIDs(conversation: aliceID) == [10, 11] && s.receivedIDs(conversation: bobID) == [12, 13])
         // Closed again: a later text of the conversation is unread; an older row it brings later (a page, "Load
         // older") is covered by the conversation's mark.
         s.observe(event(.received, sms(16), seq: 1), authenticated: true)
         s.observe(page([sms(5)]), authenticated: true)
-        let later = s.refreshReadState(visible: [], missedListVisible: false)
+        let later = s.refreshReadState(visible: [], missedListOpened: false)
         #expect(later.read.isEmpty && later.counts.unreadTexts == 2 && later.badge == 4)
         #expect(unread(s, aliceID) == 1)
     }
@@ -137,29 +138,46 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
     @Test func aThreadOnScreenReadsTextsAsTheyArrive() {
         let s = filledStore()
         s.readState.textsSettled()
-        _ = s.refreshReadState(visible: [bobID], missedListVisible: false)
+        _ = s.refreshReadState(visible: [bobID], missedListOpened: false)
         s.observe(event(.received, sms(17, from: bob, thread: bobThread), seq: 1), authenticated: true)
         #expect(!s.receivedRead(17))
         // The app refreshes after the store took the text and before its notice: it is read then, so not posted.
-        let r = s.refreshReadState(visible: [bobID], missedListVisible: false)
+        let r = s.refreshReadState(visible: [bobID], missedListOpened: false)
         #expect(s.receivedRead(17))
         #expect(r.counts.unreadTexts == 2 && r.read.isEmpty)
         // A text without an Android conversation id is read as a row, in this process.
         s.observe(event(.received, sms(18, from: bob, thread: 0), seq: 2), authenticated: true)
         #expect(!s.receivedRead(18))
-        #expect(s.refreshReadState(visible: [bobID], missedListVisible: false).counts.unreadTexts == 2)
+        #expect(s.refreshReadState(visible: [bobID], missedListOpened: false).counts.unreadTexts == 2)
         #expect(s.receivedRead(18))
+    }
+
+    @Test func aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain() {
+        let s = filledStore()
+        s.readState.textsSettled()
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false) // read through 11
+        // Text 9 of the same conversation comes back late (its event was lost): new to this iPhone, so unread.
+        s.observe(page([sms(9)]), authenticated: true)
+        s.noticed([.message(id: 9, address: alice, body: "Invented text"), .messageSummary(count: 2, anchorID: 3)])
+        s.noticed([.message(id: 99, address: alice, body: "Not held")]) // not held: nothing
+        #expect(!s.receivedRead(9) && unread(s, aliceID) == 1)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 2)
+        // Its thread read again.
+        let r = s.refreshReadState(visible: [aliceID], missedListOpened: false)
+        #expect(r.read == [9] && r.counts.unreadTexts == 1 && s.receivedRead(9))
+        // The Android phone's own read flag (what the sweep after a launch removes notices for): received texts only.
+        #expect(!s.readOnAndroid(9) && s.readOnAndroid(13) && !s.readOnAndroid(14) && !s.readOnAndroid(99))
     }
 
     @Test func openingTheMissedListSeesEveryMissedCall() {
         let s = filledStore()
         s.readState.textsSettled()
-        _ = s.refreshReadState(visible: [], missedListVisible: false)
-        let r = s.refreshReadState(visible: [], missedListVisible: true)
+        _ = s.refreshReadState(visible: [], missedListOpened: false)
+        let r = s.refreshReadState(visible: [], missedListOpened: true)
         #expect(r.callsSeen == 2 && r.counts == BadgeCounts(unreadTexts: 3, unseenMissedCalls: 0) && r.badge == 3)
-        #expect(s.refreshReadState(visible: [], missedListVisible: true).callsSeen == 0)
+        #expect(s.refreshReadState(visible: [], missedListOpened: true).callsSeen == 0)
         s.observe(missed(3), authenticated: true)
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).counts.unseenMissedCalls == 1)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).counts.unseenMissedCalls == 1)
         // The texts are untouched by the missed list.
         #expect(unread(s, aliceID) == 2)
     }
@@ -169,30 +187,30 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
     @Test func aTextReadOnTheAndroidPhoneClearsTheSameWay() {
         let s = filledStore()
         s.readState.textsSettled()
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).counts.unreadTexts == 3)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 3)
         // The read flag in a sync page.
         s.observe(page([sms(11, read: true)]), authenticated: true)
-        var r = s.refreshReadState(visible: [], missedListVisible: false)
+        var r = s.refreshReadState(visible: [], missedListOpened: false)
         #expect(r.read == [11] && r.counts.unreadTexts == 2 && r.badge == 4)
         #expect(unread(s, aliceID) == 1 && s.receivedRead(11))
         // And in a CHANGED event.
         s.observe(event(.changed, sms(12, from: bob, thread: bobThread, read: true), seq: 1), authenticated: true)
-        r = s.refreshReadState(visible: [], missedListVisible: false)
+        r = s.refreshReadState(visible: [], missedListOpened: false)
         #expect(r.read == [12] && r.counts.unreadTexts == 1 && r.badge == 3)
         // Reported once.
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).read.isEmpty)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).read.isEmpty)
     }
 
     // MARK: When the badge is set
 
     @Test func theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges() {
         let s = filledStore()
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == nil, "not countable yet: left as it is")
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == nil, "not countable yet: left as it is")
         s.readState.textsSettled()
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == 5)
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == nil, "unchanged: not set again")
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == 5)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == nil, "unchanged: not set again")
         s.observe(event(.received, sms(19), seq: 1), authenticated: true)
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == 6)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == 6)
     }
 
     @Test func theTextsCanBeCountedOnceTheSessionsSmsSyncHasEnded() {
@@ -216,7 +234,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         let file = ReadMarksFile(directory: d)
         let s = filledStore(file)
         s.readState.textsSettled()
-        _ = s.refreshReadState(visible: [aliceID], missedListVisible: false)
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
         #expect(FileManager.default.fileExists(atPath: file.url!.path))
         s.clear() // `PhoneCenter.clear()`: Unpair, or a new pairing committed
         #expect(!FileManager.default.fileExists(atPath: file.url!.path), "the marks go with the pairing")
@@ -225,17 +243,17 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         #expect(!s.readState.textsKnown)
         // The new pairing's texts: a text read under the old pairing's mark is unread now; no badge until countable.
         s.observe(page([sms(10)]), authenticated: true)
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == nil)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == nil)
         s.readState.textsSettled()
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == 1)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == 1)
         // The app sets 0 at once (`clear` says so); with nothing unread afterwards it is not set again.
         let other = ReadState()
         other.noteMissedCall(callRef(5))
         other.textsSettled()
-        #expect(other.refresh([], visible: [], missedListVisible: false).badge == 1)
+        #expect(other.refresh([], visible: [], missedListOpened: false).badge == 1)
         #expect(other.clear() == 0)
         other.textsSettled()
-        #expect(other.refresh([], visible: [], missedListVisible: false) ==
+        #expect(other.refresh([], visible: [], missedListOpened: false) ==
             ReadState.Refresh(counts: .zero, read: [], callsSeen: 0, badge: nil))
     }
 
@@ -245,7 +263,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         let d = directory()
         defer { try? FileManager.default.removeItem(at: d) }
         let first = filledStore(ReadMarksFile(directory: d))
-        _ = first.refreshReadState(visible: [aliceID], missedListVisible: false)
+        _ = first.refreshReadState(visible: [aliceID], missedListOpened: false)
         first.observe(missed(3), authenticated: true)
         // A new process: the store is empty until the sync brings the texts back (unread on the Android phone still).
         let next = ConversationStore(readMarks: ReadMarksFile(directory: d))
@@ -297,7 +315,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         #expect(file.load() == .unreadable)
         let s = filledStore(file)
         s.readState.textsSettled()
-        let r = s.refreshReadState(visible: [aliceID], missedListVisible: false)
+        let r = s.refreshReadState(visible: [aliceID], missedListOpened: false)
         #expect(r.badge == nil, "no badge while the marks are not known")
         #expect(!s.readState.marksKnown)
         var isDir: ObjCBool = false
@@ -308,7 +326,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         #expect(s.readState.marksKnown)
         #expect(file.load() == .marks(ReadMarks(threads: [bobThread: 12, aliceThread: 11],
                                                 unseenCalls: [callRef(9), callRef(1), callRef(2)])))
-        #expect(s.refreshReadState(visible: [], missedListVisible: false).badge == 3)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).badge == 3)
 
         // The same with the memory store: nothing is written while it cannot be read.
         let memory = MemoryReadMarksStore(ReadMarks(threads: [bobThread: 12]))

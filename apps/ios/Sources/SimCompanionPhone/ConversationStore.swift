@@ -1097,9 +1097,28 @@ public final class ConversationStore {
     public var badgeCounts: BadgeCounts { readState.counts(messages.values) }
 
     /// The read state follows the screens ([visible]: conversations whose thread is on screen with the app in front;
-    /// [missedListVisible]: the missed-calls list is) and the store's texts (`ReadState.refresh`).
-    public func refreshReadState(visible: Set<String>, missedListVisible: Bool) -> ReadState.Refresh {
-        readState.refresh(messages.values, visible: visible, missedListVisible: missedListVisible)
+    /// [missedListOpened]: the missed-calls list was opened) and the store's texts (`ReadState.refresh`).
+    public func refreshReadState(visible: Set<String>, missedListOpened: Bool) -> ReadState.Refresh {
+        readState.refresh(messages.values, visible: visible, missedListOpened: missedListOpened)
+    }
+
+    /// The gateway ids of the received texts held in conversation [id] (`Conversation.id`): the notices that go when its
+    /// thread is opened (`ReadNotices.conversation`), also those posted in the shared thread.
+    public func receivedIDs(conversation id: String) -> Set<UInt64> {
+        Set(messages.values.filter { $0.box == .inbox && PhoneFormat.matchKey($0.address) == id }.map(\.id))
+    }
+
+    /// The texts of [notices] (the store's, from `observe` or `fetchGapIfDue`) are new to this iPhone (`ReadState.arrived`).
+    public func noticed(_ notices: [PhoneNotice]) {
+        for case .message(let id, _, _) in notices {
+            if let m = messages[id] { readState.arrived(m) }
+        }
+    }
+
+    /// The held received text [id] is marked read on the Android phone (its read flag); false when it is not held.
+    public func readOnAndroid(_ id: UInt64) -> Bool {
+        guard let m = messages[id] else { return false }
+        return m.box == .inbox && m.read
     }
 
     /// The held received text [id] is read (on the Android phone, or here); false when it is not held.
