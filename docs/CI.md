@@ -24,29 +24,20 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Never in CI: signing identities, release or store builds, store uploads, release keys, anything on a phone. CI
   results are host and build evidence only; they are never device or G1/G2 device evidence.
 
-## UI screenshots (`.github/workflows/ui-screenshots.yml`, D17 step U12, optional)
-A design-review set for the owner and the native reviewers of the D17 debug preview (owner decision D21); it is not
-part of `ci.yml` and never runs on a push.
-- Trigger: **manual start only** (`workflow_dispatch`), e.g. `gh workflow run ui-screenshots --ref claude/ws-u-ui`.
-  GitHub starts a `workflow_dispatch` workflow only once its file is on the default branch: while the file exists only
-  on claude/ws-u-ui, the start is refused (2026-12-07: `gh workflow run ui-screenshots.yml --ref claude/ws-u-ui` →
-  HTTP 404 "workflow ui-screenshots.yml not found on the default branch"), so the set cannot be made before the branch
-  is merged, which waits for the owner. No other trigger is added for it. Permissions `contents: read`, checkout without its token, no secrets; one `macos-26` standard job, 45 min limit
-  (free in the public repository, see below).
-- Steps: the secure-session xcframework (build only), `scripts/build-ios.sh simulator debug`, then
-  `scripts/ci/ios-ui-screenshots.sh`: it creates its own iPhone simulator (newest installed iOS runtime), installs the
-  Debug app and launches it with `-sc_ui product -sc_ui_demo YES` (the **sample phone only**: made-up data, no command
-  path, the sample banner on every screen) and `-AppleLanguages (xx) -AppleLocale xx_YY` for en, ar (ar_EG), zh-Hans,
-  id, fa, tr and ur, each at the default text size and at AX5 (`-UIPreferredContentSizeCategoryName
-  UICTContentSizeCategoryAccessibilityXXXL`, and the simulator's own text size setting where `simctl ui` accepts it);
-  `simctl io screenshot` after a short wait, once the app is checked to be still running. The simulator is deleted
-  at the end.
-- Artifact: `ui-screenshots-sample` (14 PNG files `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt` with the
-  commit, toolchain, simulator and sha256 of each file), **kept 7 days**. No app, log or key is uploaded.
-- Status: review material only. Never evidence of function, never DEVICE_VERIFIED (the simulator has no Bluetooth
-  link, no Android phone and no SIM); the live mode is never opened; the non-English text is a draft that needs
-  native review (`docs/l10n/REVIEW.md`). Only the first screen of the sample phone is captured: the script does not
-  tap (no XCUITest target, U14).
+## No UI screenshots in CI (owner decision D28, 2026-12-07)
+CI takes **no UI screenshots**. The owner answered the D17 plan's question 12 on 2026-12-07 (D28): «عکس صفحه در ci
+گرفته نشه», "do not take screenshots in CI" (the last two words were typed on an English keyboard layout as
+`'vtji kai`). The optional U12 workflow `ui-screenshots.yml` (manual start, iOS simulator pictures of the sample phone)
+was therefore removed from claude/ws-u-ui before that branch is merged, so it never reaches the default branch and
+cannot be dispatched. `ci.yml` is the only workflow, and none of its steps takes a screenshot.
+- `scripts/ci/ios-ui-screenshots.sh` stays in the repository as a **local Mac tool only**: nothing in CI calls it. A
+  person may run it on their own Mac with Xcode after `scripts/build-ios.sh simulator debug`; it makes its own iPhone
+  simulator, captures the sample phone (made-up data, no command path, the sample banner on every screen) in the seven
+  languages at the default text size and at AX5, writes `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt`
+  into the folder given (default `build/ui-screenshots`, not tracked) and deletes the simulator. It uploads nothing.
+- Its pictures are review material only: never evidence of function, never DEVICE_VERIFIED (the simulator has no
+  Bluetooth link, no Android phone and no SIM). The non-English text in them is a draft that needs native review,
+  except Persian, which the owner accepted as is on 2026-12-07 (D28) and checks in use (`docs/l10n/REVIEW.md`).
 
 ## Quota and cost (GitHub docs, read 2026-12-04 from the `github/docs` sources)
 - Standard GitHub-hosted runners are **free in public repositories** (`content/billing/concepts/product-billing/

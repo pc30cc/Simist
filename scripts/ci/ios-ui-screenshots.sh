@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Usage: scripts/ci/ios-ui-screenshots.sh [OUT_DIR]   (default build/ui-screenshots)
 #
-# D17 step U12 (owner decision D21; docs/product/D17-UI-PLAN.md, docs/CI.md "UI screenshots"): an optional
-# design-review set for the owner and the native reviewers. iOS simulator screenshots of the product shell's sample
+# LOCAL MAC TOOL ONLY: CI takes no UI screenshots (owner decision D28, 2026-12-07; docs/CI.md "No UI screenshots in
+# CI"), and nothing in CI calls this script; the U12 workflow that once did was removed before the branch was merged.
+#
+# D17 step U12 (owner decision D21; docs/product/D17-UI-PLAN.md): an optional design-review set a person makes on
+# their own Mac for the owner and the native reviewers. iOS simulator screenshots of the product shell's sample
 # phone only (`-sc_ui product -sc_ui_demo YES`: made-up data, no command path, the sample banner on every screen), in
 # the seven languages (en, ar, zh-Hans, id, fa, tr, ur; ar, fa and ur right to left), each at the default text size and
 # at the largest accessibility text size (AX5, UIPreferredContentSizeCategoryName). The live mode is never opened here.
 # The simulator has no Bluetooth link, no Android phone and no SIM: these pictures are review material, never evidence
-# of function and never DEVICE_VERIFIED. The non-English text in them is a draft that NEEDS NATIVE REVIEW.
+# of function and never DEVICE_VERIFIED. The non-English text in them is a draft that NEEDS NATIVE REVIEW, except
+# Persian, which the owner accepted as is on 2026-12-07 (D28) and checks in use (docs/l10n/REVIEW.md).
 #
 # Needs macOS with Xcode and the Debug simulator app built by `scripts/build-ios.sh simulator debug`
 # (build/ios/DerivedData/Build/Products/Debug-iphonesimulator/SimCompanion.app; the shell's entry is DEBUG only). On
@@ -18,7 +22,7 @@
 # `-AppleLanguages (xx) -AppleLocale xx_YY`, waits SHOT_WAIT seconds (default 8), checks the app process is still
 # running and saves `simctl io screenshot` as OUT_DIR/<lang>-<size>.png. Writes OUT_DIR/MANIFEST.txt (commit,
 # toolchain, simulator, files with sha256). The simulator it created is deleted at the end; no other simulator is
-# touched. Nothing is uploaded by this script; the workflow keeps OUT_DIR for 7 days.
+# touched. Nothing is uploaded: OUT_DIR stays on the Mac (build/ is not tracked).
 source "$(dirname "$0")/../lib.sh"
 [[ $# -le 1 ]] || { say "usage: $0 [OUT_DIR]"; exit "$EXIT_USAGE"; }
 OUT_ARG="${1:-$ROOT/build/ui-screenshots}"

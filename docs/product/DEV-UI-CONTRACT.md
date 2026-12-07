@@ -253,7 +253,9 @@ a tripwire to re-check the run texts below, not a ban.
   their wording. Keeping the drafts out of Release (`EXCLUDED_SOURCE_FILE_NAMES[config=Release]` for the shell tables
   and the draft `InfoPlist.strings`) would edit project.yml, whose lines `tests/dev-ui-contract.json` pins (UC6 among
   them); it is left for U7, which touches project.yml for the shell dependency, and needs the owner's agreement.
-  U7 added only the dependency: the exclusion is still not made and still waits for the owner. U7's
+  U7 added only the dependency. On 2026-12-07 (D28) the owner kept exactly the seven languages he listed for D17,
+  bundled as they are now («نه فقط همون زبان هایی که قبلا بهت گفتم», "no, only the languages I told you before"), so
+  the exclusion is not made: the drafts stay in Release, and project.yml keeps its pinned lines. U7's
   `scripts/build-ios.sh` checks that the Debug app carries the seven lproj folders, each with `Shell.strings`,
   `Shell.stringsdict` and `InfoPlist.strings` with both prompt texts, and the English display name;
   `scripts/check-ios-release-compile.sh` compiles the Release configuration (simulator, unsigned, no archive) in CI.

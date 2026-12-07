@@ -52,7 +52,7 @@ D21 reads this narrowly:
   | `scripts/build-ios.sh` | U7, U10 | checks after the build: display name, the lproj folders (U7), THIRD_PARTY_NOTICES in the app (U10) |
   | `apps/android/app/build.gradle.kts` | U6 | copy THIRD_PARTY_NOTICES into generated assets |
   | `THIRD_PARTY_NOTICES` | U6 | the Material Symbols Apache-2.0 entry, only if those glyphs are imported |
-  | `docs/CI.md` | U12 | the optional screenshot workflow |
+  | `docs/CI.md` | U12 | the note that CI takes no UI screenshots (owner decision D28, 2026-12-07) |
   | `docs/TEST_RESULTS.md`, `docs/STATE.md`, `docs/BACKLOG.md`, `docs/PRIVACY_DATA_MAP.md`, `docs/kb-fa/` | U13 | records, written by the integration lead |
 
   Everything else the steps add is a new file. The U14 items edit protected or anchored files and are not started
@@ -95,7 +95,8 @@ Only these status words are used for this work, and only after the step that ear
 | iOS views (U7–U11) | BUILD_VERIFIED (CI) | the CI simulator Debug build plus the new unsigned Release compile, on a pushed commit |
 
 Nothing here is DEVICE_VERIFIED. U15 (with the owner, after his device tests and his go-ahead) is observation only and
-is never G1 or G2 evidence. Simulator screenshots (U12) are a design-review set, never evidence of function.
+is never G1 or G2 evidence. Simulator screenshots (U12) are a design-review set, never evidence of function; CI takes
+none (owner decision D28, 2026-12-07), and the script that makes them is a local Mac tool (`docs/CI.md`).
 
 ## 4. Honesty rules
 1. Every feature shows real data only when the gateway's catalogue serves it (`DeviceStatus.features`, built by
@@ -424,7 +425,7 @@ without a decision and its own review.
 | U9 | iOS Calls, Keypad, Contacts, Messages | no | BUILD_VERIFIED (CI) |
 | U10 | iOS Settings (with the copied-data delete decision as a Linux-tested `SimCompanionShell` type), Help, Developer, guided tour UI | no | BUILD_VERIFIED (CI) |
 | U11 | iOS sample phone wiring, banner everywhere, sample call preview | no | BUILD_VERIFIED (CI) |
-| U12 | Optional CI screenshot set (manual dispatch; owner's CI answer first) | no | review material only |
+| U12 | Optional screenshot set: `scripts/ci/ios-ui-screenshots.sh`, a local Mac tool; no CI workflow (owner decision D28, 2026-12-07: CI takes no UI screenshots; the manual-dispatch workflow was removed) | no | review material only |
 | U13 | Records and the Persian owner note | yes | — |
 | U14 | Owner-gated follow-ups (copy choice, private previews, Bluetooth power state, Hello device label, release root, XCUITest, `beginPairing` delegation, CallKit presentation) | — | not started without a decision |
 | U15 | With the owner, after his device tests: install the branch builds, prove the development paths unchanged, walk both UIs | no (device) | observation only |
@@ -471,6 +472,10 @@ Mutation smoke: about 25 new entries in total across U1–U7 (`contract_suite`, 
 4. Arabic (Egypt): Modern Standard Arabic readable in Egypt, or Egyptian colloquial? Arabic-Indic or Western digits for
    counts and times? (Phone numbers and codes always stay in Western digits.)
 5. Who reviews the Arabic, Simplified Chinese, Indonesian, Turkish and Urdu drafts, and will the owner review Persian?
+   *Persian answered 2026-12-07 (D28): the owner accepts it as is and checks it in use (`docs/l10n/REVIEW.md`,
+   ACCEPTED_BY_OWNER); the other five stay DRAFT_NEEDS_NATIVE_REVIEW and their reviewers are still open. The same day
+   the owner kept exactly the seven languages of his D17 request, bundled as they are now, Release included: «نه فقط
+   همون زبان هایی که قبلا بهت گفتم», "no, only the languages I told you before".*
 6. Incoming calls: keep the iPhone's system call screen (CallKit, with mute and speaker buttons that do nothing while
    audio stays on the Android phone), or a notification plus our own in-app call screen?
 7. Should the gateway's new setup already ask for the default phone app role (it makes our development in-call screen
@@ -484,3 +489,5 @@ Mutation smoke: about 25 new entries in total across U1–U7 (`contract_suite`, 
 11. Leave hotspot, photos and files, Apple Watch, Live Activity and "ring the Android phone" out of the screens until
     they are feasible, rather than showing them as coming?
 12. May CI run the screenshot set of the new screens in all seven languages, on manual start only?
+    *Answered 2026-12-07 (D28): no. «عکس صفحه در ci گرفته نشه», "do not take screenshots in CI". The workflow
+    was removed before the merge; `scripts/ci/ios-ui-screenshots.sh` stays a local Mac tool (`docs/CI.md`).*

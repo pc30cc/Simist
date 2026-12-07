@@ -13,7 +13,8 @@ Status values:
 - `DRAFT_NEEDS_NATIVE_REVIEW`: written by the implementing session (machine-drafted), marked in its header. The
   shell's tables are shown only by the shell, which only a debug build can open. The iOS `InfoPlist.strings` drafts
   are bundled in every build configuration and give the system Bluetooth and camera prompts their text in Debug and
-  Release, on the development screens too (`docs/product/DEV-UI-CONTRACT.md` section 7), so review them first.
+  Release, on the development screens too (`docs/product/DEV-UI-CONTRACT.md` section 7), so review them first. They
+  stay bundled in Release: the owner keeps the seven languages as they are (D28, see "Languages" below).
 - `IN_REVIEW`: a named native reviewer is working on it.
 - `ACCEPTED_BY_OWNER`: the owner, a native speaker of the language, accepted the draft as it is on the given date and
   checks it in use, without a line-by-line review first (fa, owner decision D28, 2026-12-07: «ترجمه فارسی اوکیه خودم
@@ -29,6 +30,12 @@ development tables generated for ar, zh-Hans, id, tr and ur (U4) are not transla
 
 Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question. fa: accepted by the owner on 2026-12-07
 (D28), who checks it in use.
+
+Languages: exactly the seven the owner listed in his D17 request: English (en), Arabic (Egypt) (ar), Simplified
+Chinese (zh-Hans), Bahasa Indonesia (id), Persian (fa), Turkish (tr) and Urdu (ur). On 2026-12-07 (D28) the owner kept
+them as they are: none is added or removed, and all seven stay bundled as they are now, in Debug and Release
+(«نه فقط همون زبان هایی که قبلا بهت گفتم», "no, only the languages I told you before"). fa is `ACCEPTED_BY_OWNER`;
+ar, zh-Hans, id, tr and ur stay `DRAFT_NEEDS_NATIVE_REVIEW`.
 
 ## iOS (apps/ios/App/SimCompanion/<lang>.lproj: Shell.strings, Shell.stringsdict, InfoPlist.strings)
 | App | Language | lproj | Status | Reviewer | Date | Notes |
@@ -64,8 +71,9 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question. fa: 
 | both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as لنک شدہ (not منسلک, the usual "connected"): confirm the loan word reads naturally. "Saved pairing" re-drafted 2026-12-07 as محفوظ شدہ جوڑا, and "Your iPhone is saved on this phone" as محفوظ کر لیا گیا ہے (review HC2-2): the bare adjective محفوظ reads first as "safe / secure", a security claim the status copy must not make (COPY-RULES section 2, RA-001); confirm the participle reads as "saved" |
 
 ## How a review is recorded
-1. The reviewer reads the language's files in context (debug build or the optional U12 screenshot set) and the
-   glossary column.
+1. The reviewer reads the language's files in context (a debug build, or the optional U12 screenshot set that a person
+   makes on their own Mac with `scripts/ci/ios-ui-screenshots.sh`; CI takes no screenshots, owner decision D28 of
+   2026-12-07) and the glossary column.
 2. Corrections go into the glossary first, then into the string tables, in one commit.
 3. The row moves to `REVIEWED` with the reviewer's name or role (no contact details) and the date; the draft header is
    removed from that language's files in the same commit; `scripts/check-l10n.py` must still pass.
