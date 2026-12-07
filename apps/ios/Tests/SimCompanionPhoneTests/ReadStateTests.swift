@@ -303,6 +303,10 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         #expect(file.load() == .none)
         try Data(#"{"v":1,"threads":[{"t":4,"to":9}],"calls":["zz"]}"#.utf8).write(to: file.url!)
         #expect(file.load() == .none)
+        // Beyond its bounds: not this app's file as it writes it.
+        let calls = Array(repeating: #""aa""#, count: ReadMarks.maxUnseenCalls + 1).joined(separator: ",")
+        try Data((#"{"v":1,"threads":[],"calls":["# + calls + "]}").utf8).write(to: file.url!)
+        #expect(file.load() == .none)
         #expect(ReadMarksFile(directory: nil).load() == .none)
     }
 
