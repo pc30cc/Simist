@@ -97,7 +97,7 @@
     },
     {
       "path": "apps/android/app/src/main/AndroidManifest.xml",
-      "sha256": "6f04e76ee8be8e24fbd5270b485269563e620d4cbc4f5bf254dcf9c1c7d7bbf3"
+      "sha256": "18ca51d9d58847bb0290991d8627bbfa0f71a1c1598cf82cd40db2a11598285c"
     },
     {
       "path": "apps/android/app/src/development/AndroidManifest.xml",
@@ -1779,6 +1779,13 @@
       "from": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376",
       "to": "b9fcb4a88e8a6c7783e507bb162cbc44dbee16866e3ce17ac95a0f177f787eaa",
       "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's BAT-1 (2b1efbb) passes each launch intent to controller.syntheticRun (null in release; the debug-only extras sc_synthetic_history_new, sc_synthetic_series and sc_synthetic_series_stop, now launch_key pins); tabs, extras, saved-state keys and labels unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/AndroidManifest.xml",
+      "from": "6f04e76ee8be8e24fbd5270b485269563e620d4cbc4f5bf254dcf9c1c7d7bbf3",
+      "to": "18ca51d9d58847bb0290991d8627bbfa0f71a1c1598cf82cd40db2a11598285c",
+      "reason": "D35 app icons: android:icon=@mipmap/ic_launcher and android:roundIcon=@mipmap/ic_launcher_round on <application> (claude/app-icons-2tell c498255); the launcher activity, its intent filters and every quoted element are unchanged",
       "date": "2026-12-07"
     }
   ]
