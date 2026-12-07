@@ -19,6 +19,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -176,8 +177,12 @@ class ShellActivity : ComponentActivity() {
         if (!isFinishing) refresh()
     }
 
-    /** The buttons: the link controller, the pairing (PairingLauncher, as MainActivity's Pair) and system pages. */
-    private fun actions(controller: LinkTestController) = ShellActions(
+    /**
+     * The buttons: the link controller, the pairing (PairingLauncher, as MainActivity's Pair) and system pages.
+     * Internal only so ShellActivityActionsTest can press them on a real ShellActivity (review AND-R3-2).
+     */
+    @VisibleForTesting
+    internal fun actions(controller: LinkTestController) = ShellActions(
         requestPermissions = { permissions ->
             if (permissions.isNotEmpty()) {
                 rationaleBeforeRequest = permissions.filter { shouldShowRequestPermissionRationale(it) }.toSet()
