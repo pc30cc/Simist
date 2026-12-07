@@ -125,7 +125,7 @@
       of it has run on a phone. G2-MEDIA stays BLOCKED.
     - D25 (it must feel as if the SIM were in the iPhone): plan `docs/product/NATIVE-FEEL.md` and kb-fa/11 (merged
       28cf965), with honest limits per item.
-    - D21 (UI before the core is complete, debug builds only): branches `claude/ws-u-ui*`, not merged.
+    - D21 (UI before the core is complete, debug builds only): branches `claude/ws-u-ui*`, not merged. Final verification of `claude/ws-u-ui` at f7c4e31 passed (TR #227: host tests, Gradle, CI 47757194830, full mutation smoke 900/900); it needs main merged in for serde_json before its next CI run; it reaches a phone or main only after the B9 repeat and the battery run and the owner's agreement (kb-fa/04 row 20).
     - D24 (web admin and reseller panel, Persian): a separate child session; its API contract (ADR-0012) is on
       `claude/admin-panel` (c7a1fe3), not merged, nothing deployed. Customer sign-in in the Android gateway (D24 item 9):
       branch `claude/android-signin` (05a31ee, ADR-0013 PROPOSED: INTERNET only in the development debug build, in an
@@ -280,10 +280,26 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      EV-B04-BG-3, B13 here), so no per-run B9 verdict is claimed. New finding F16 (the gateway's reconnect timers ran
      9–21 s late 16 times while it was off USB power; bounded, by design); F13 continued (iPhone lines missing from the
      capture across the restart).
-   - Next with you, at a time you choose: the B9 ×3 + B13 re-run in one run with the F12 fixes (merged 3931ac5, TR #213;
-     built on the Mac as 257be67, TR #215; both apps are updated in place, pairing kept),
-     then a longer run on battery without a debugger (BAT-1, design PROPOSED in `docs/lab/BAT-1-design.md`, not
-     implemented; one owner question, kb-fa/04 row 13: may the debug gateway wake itself with an exact alarm at each event).
+   - Done with you on 2026-12-07 08:35–11:03 (Mac clock): the B9 ×3 + B13 run on 257be67 (the F12 fixes; both apps
+     updated in place, pairing kept; TR #217–#218, EV-B04-BG-5, synthetic events only, PARTIAL). Restart
+     criterion per occurrence: B9 true, B9#2 true, **B9#3 null** (the iPhone capture lost its READY line; the gateway's
+     READY and all four events were there), B13 true; **the run's B9 verdict is not reached** (a null occurrence is
+     repeated, never counted). New open findings: **F17** (B9: the app's first background process after the restart
+     logged no session start and nothing more while the gateway advertised; READY came from a new process about 4 min
+     15 s later, 263 s after the first unlock; the 60 s event was refused), **F18** (B9: the 900 s event was not
+     acknowledged; the suspended app woke only on the gateway's GATT re-registration 34 s later; event lost by design).
+     B9#2 READY 14.5 s and B13 READY 127 s after the first unlock (B13 reconnected while the gateway was carried back);
+     15 of 16 triggers sent, 14 received and seen. F12 continued (restored pending connects 8, 9, 11), F13 continued.
+   - Next with you, at a time you choose: repeat B9 (the null occurrence) in a run with the app's own debug history
+     (BAT-1, so a relay gap cannot make an occurrence null) and the F17/F18 diagnostics (merged cae4fc2, TR #220, host
+     only: the iPhone's start-request and manager lines, the history keeping them and iOS's restore line, and iOS's own
+     lifecycle lines of the app in `lt1-ios-STAMP.sys` on the Mac); the Mac build of main 16a7a30 with them passed (TR #221, build only);
+     then a longer run on battery without a debugger (BAT-1: design in `docs/lab/BAT-1-design.md`; its debug-only
+     histories, report and read-back are merged into main (0d0122d, TR #219, host only, not on a phone); the owner
+     answered Q1 on 2026-12-07 (D26: «اگر لازم هست انجام بده»; needed, so yes): the timed series with one exact
+     alarm per event (debug only) is merged (ab95c79, TR #223, host only, not on a phone); the Mac build of main 37bc0c6 with it passed (TR #224, build only; release-clean of the developmentRelease APK and of an unsigned iPhone Release binary OK); on
+     the day of the run the owner turns on "Alarms &
+     reminders" for SIM Companion (dev) on the gateway).
    - Open owner decisions from 2026-12-06/07 (each explained in Persian in `docs/kb-fa/04-owner-actions.md`): ADR-0011's
      eight decisions (row 15); D20 (refusals, R23); ADR-0013 (sign-in in the gateway's debug build: may it be merged with
      INTERNET in that build?) once its review is done; register the App Group
@@ -292,9 +308,14 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      reseller commission terms.
 2. **Next tasks (BACKLOG "Plan"):**
    - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). The Mac build of main
-     257be67 (the F12 fixes and U5; build only) passed (TR #215), so the B9 ×3 + B13 re-run with the owner is ready; the sign-in branch is reviewed and ready
+     257be67 (the F12 fixes and U5; build only) passed (TR #215); the B9 ×3 + B13 run with the owner on it is recorded
+     (TR #217–#218, EV-B04-BG-5: B9 verdict not reached, B9#3 null; F17 and F18 open); the full mutation smoke on
+     a7e240f passed 796 of 796 (TR #216). BAT-1 histories merged (0d0122d, TR #219); owner Q1 answered yes (D26). F17/F18 diagnostics merged (cae4fc2, TR #220,
+     host only); the Mac build of 16a7a30 for the B9 repeat passed (TR #221). The BAT-1 timed series merged (ab95c79,
+     TR #223, host only); mutation PC5 and serde_json (RUSTSEC-2026-0649/-0650, dev-dependency) fixed (TR #222). Next:
+     the full mutation smoke from a clean clone of ab95c79 (running); the Mac build of 37bc0c6 for the battery run passed (TR #224); the sign-in branch is reviewed and ready
      (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
-     the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
+     the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens. NF-2 (reply, open and group from the SMS notification, debug only; four independent review rounds, TR #225) is merged with the owner's agreement and their D27 setting (Lock Screen reply off by default, warned when turned on): ba020f5, TR #226, host and CI only, not on a phone; its device checks with the owner (WS-NF2). Next: NF-3 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),

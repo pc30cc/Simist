@@ -5,7 +5,8 @@
 # for the simulator (D17 step U7: the shell compiles where it has no entry; no archive, no export), the SIM-CONTROL
 # reports' self-tests, the run scripts' case lists under zsh, their keyed line tag (a fictional number only) and the
 # check that evidence withholds the line tag, the LAB-001 report's self-test and its run scripts' syntax, the ADR-0009
-# run report's self-test and the run scripts' zsh self-test.
+# run report's self-test and the run scripts' zsh self-test, the BAT-1 battery report's self-test with its read-back
+# scripts' syntax, and the BAT-1 release-clean check (no battery-run tooling in the developmentRelease APK).
 # Not covered, by design: signing, archives and release artefacts, store uploads, release keys, device tests. No
 # secrets are used.
 name: ci
@@ -86,6 +87,11 @@ jobs:
         run: |
           python3 -I scripts/mac/lk1-background-report.py --self-test
           zsh scripts/mac/zsh-self-test.zsh
+      - name: BAT-1 battery report (--self-test, synthetic lines) and the read-back scripts' syntax
+        run: |
+          python3 -I scripts/mac/lk1-battery-report.py --self-test
+          zsh -n scripts/mac/lk1-battery-readback.sh
+          bash -n scripts/mac/check-release-clean.sh
       - name: Protocol vectors, Kotlin, Swift, differential (scripts/test-protocol.sh)
         run: scripts/test-protocol.sh
       - name: Secure session (cargo test, cargo deny, bindings check, Kotlin binding tests)
@@ -143,6 +149,8 @@ jobs:
           ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' --tests 'com.example.simcompanion.gateway.shell.ShellLauncherTest' :app:assembleLabDebug
       - name: LAB-001 isolation check (no lab/helper/hidden-API symbols in the development variants)
         run: scripts/check-lab-isolation.sh
+      - name: BAT-1 release-clean check (no battery-run history, series or exact-alarm permission in developmentRelease)
+        run: scripts/mac/check-release-clean.sh
       - name: Keep test and lint reports (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

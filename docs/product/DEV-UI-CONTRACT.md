@@ -28,7 +28,7 @@ every plain, script or background launch.
 | iOS | `apps/ios/App/SimCompanion/Link/PairingScannerView.swift` | the development scanner; its `QRCameraView` stays private (the shell wraps the internal `QRCameraController` in a new representable) |
 | iOS | `apps/ios/App/SimCompanion/DiagnosticsView.swift`, `apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift` | DIAG-001; "Test event %u", "Debug link test (not a message or a call)" |
 | iOS | `apps/ios/App/SimCompanion/Calls/PhoneView.swift`, `Messages/MessagesView.swift`, `Calls/UssdSheet.swift`, `Calls/InCallView.swift` | development phone and messages screens; `CallScreenPresenter` (white on `Color.green`, about 2.0–2.2:1) stays on `LinkSessionView`, the development surface only; the shell presents the unchanged `InCallView` with its own `ShellCallPresenter` (D17-UI-PLAN section 5) |
-| iOS | `apps/ios/App/SimCompanion/en.lproj/Localizable.strings`, `fa.lproj/Localizable.strings` | 177 keys each, line-aligned; every label the scripts quote |
+| iOS | `apps/ios/App/SimCompanion/en.lproj/Localizable.strings`, `fa.lproj/Localizable.strings` | 207 keys each since the merge of main b4031c4 (177 at U0; main's D22 added 13, NF-2 and D27 17), in the same order; line-aligned up to main's NF-2 block, whose two Persian comments are one line longer each; every label the scripts quote, and NF-2's notice and D27 toggle texts (the NF-2 device test with the owner) |
 | Android | `apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt` | KE11–KE19; tab 0 Diagnostics default, tab 1 "BLE link test"; once-per-launch extras; saved state keys `tab`, `secure_qr` |
 | Android | `…/gateway/LaunchExtras.kt` | PG14–PG16 (debug-only extras) |
 | Android | `…/gateway/ui/LinkTestScreen.kt` | `private const val PAIRING_ITEM = 3`; the button row; KE9, KE10 |
@@ -41,13 +41,15 @@ every plain, script or background launch.
 
 **Not edited, covered by text anchors only** (not hashed, because other workstreams change them):
 `LinkSessionModel.swift`, `CompanionLinkService.swift`, `CompanionPairing.swift`, `DiagnosticsLog.swift`,
-`LinkTestModel.swift`, `Sources/SimCompanionCommands/CommandClient.swift`,
+`LinkTestModel.swift`, `SyntheticRunRecorder.swift` (BAT-1), `Sources/SimCompanionCommands/CommandClient.swift`,
 `Sources/SimCompanionProtocol/LinkDriver.swift` on iOS; `LinkTestController.kt` and `pairing/GatewayPairing.kt` on
 Android. The anchors are the log and refusal texts of section 8 that the reports and run texts parse (on both apps the
 `LK1 pairing X -> Y`, `LK1 pairing state …` and `LK1 pairing window …` lines; `LK1 CMD status sims=…`; the start,
 stop and refusal lines; `DIAG1 … trigger=app-active`; `LK1 app front`; the LT1 soak lines;
-`LK1 pending connect refreshed (asked by the app)`) and the wiring that gives the pairing and command lines their
-`LK1 ` prefix. `SharedCentral.swift` has no line a report parses; its one anchor is the CoreBluetooth restore
+`LK1 pending connect refreshed (asked by the app)`; BAT-1's `LK1 HIST new prev=`) and the wiring that gives the pairing
+and command lines their `LK1 ` prefix. Since the merge of main b4031c4 `CompanionLinkService.swift` also carries NF-2's
+`NoticeSetup.register()` in `AppDelegate`, anchored before `processStarted()`: the notification delegate and the SMS
+Reply category (D27) are set before the app finishes launching. `SharedCentral.swift` has no line a report parses; its one anchor is the CoreBluetooth restore
 identifier (`com.example.simcompanion.companion.central`), which must stay the same on every launch for the
 background relaunch of the B runs (ADR-0009 decision 3).
 
@@ -60,12 +62,16 @@ becomes a switch on an in-memory `@State` surface. The development branch is tod
 0/1/2, labels `tab.linktest`, `tab.linksession`, `tab.diagnostics`, the `LinkSessionView.labToolsEnabled` condition,
 the default `LinkSessionView.launchedForLt1Soak ? 0 : 1`) plus one appended tag 3. The single
 `.onChange(of: scenePhase, initial: true)` that writes `DiagnosticsLog.write(…, trigger: "app-active")` and calls
-`CompanionLinkService.shared.sceneBecameActive()` stays on the `WindowGroup` content, around both surfaces. The
+`CompanionLinkService.shared.sceneBecameActive()` stays on the `WindowGroup` content, around both surfaces. Main's
+NF-2 (merged at b4031c4) adds, on that same content and anchored in this order: `sceneEnteredBackground()` inside the
+hook on `phase == .background`, and `.onReceive(… SmsNoticeTap.name) { _ in tab = 1 }`, which brings the session tab
+for a tapped SMS, "Not sent" or "Not confirmed" notice (its conversation sheet, `ThreadTargetPresenter`, is mounted in
+`LinkSessionView` only). The
 `#else DiagnosticsView()` release branch is unchanged. These are anchored, not hashed. The anchors also pin where the
 hook sits: it is the first modifier on `content` in the body's only `WindowGroup`, outside `#if DEBUG`, and the DIAG1
 write comes before the `#if DEBUG` that holds only `sceneBecameActive()` (so release builds keep the DIAG1 line). They
-forbid `.fullScreenCover`, `.sheet`, `.popover`, `.inspector`, `.overlay`, `.background`, `ZStack` and
-`CallScreenPresenter` in this file, so the product root can only replace the `TabView`, never sit over or under it,
+forbid `.fullScreenCover`, `.sheet`, `.popover`, `.inspector`, `.overlay`, `.background` (NF-2's scene-phase
+comparison `phase == .background` is the one form let through), `ZStack` and `CallScreenPresenter` in this file, so the product root can only replace the `TabView`, never sit over or under it,
 and exactly one `CallScreenPresenter` is mounted.
 U7 (IMPLEMENTED) adds the switch and anchors
 it: `@State private var surface = AppSurface.initial` once and nothing that persists it (`@AppStorage`,
@@ -100,15 +106,16 @@ a tripwire to re-check the run texts below, not a ban.
 - Gateway package `com.example.simcompanion.gateway.dev` (`PKG=` in the scripts that use it) and the component
   `com.example.simcompanion.gateway.dev/com.example.simcompanion.gateway.MainActivity`, written three ways:
   - `ACT=$PKG/com.example.simcompanion.gateway.MainActivity`: lk1-auth-gate-run.sh, lk1-background-run.sh,
-    lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh, lk1-l2cap-run.sh, lk1-lifecycle-act.sh,
-    lk1-pairing-human-run.sh, lk1-pairing-qa-run.sh, lk1-qronly-run.sh, lt1-gateway-matrix.sh;
+    lk1-battery-readback.sh, lk1-battery-start.sh, lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh,
+    lk1-l2cap-run.sh, lk1-lifecycle-act.sh, lk1-pairing-human-run.sh, lk1-pairing-qa-run.sh, lk1-qronly-run.sh,
+    lt1-gateway-matrix.sh;
   - `$PKG/com.example.simcompanion.gateway.MainActivity` inline, without `ACT=`: lk1-gateway-bg-run.sh,
     lk1-noise-run.sh, lk1-pair-run.sh, lk1-reconnect-run.sh;
   - the literal component name: lk1-background-start.sh.
   lk1-stall-run.sh uses only `PKG` (no launch).
 - Two launch forms reach `MainActivity`:
   - **single-top with extras**, `am start --activity-single-top -n <MainActivity> [extras]`: lk1-auth-gate-run.sh,
-    lk1-background-run.sh, lk1-background-start.sh, lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh,
+    lk1-background-run.sh, lk1-background-start.sh, lk1-battery-readback.sh, lk1-battery-start.sh, lk1-g1-run.sh, lk1-ios-reinstall-run.sh, lk1-keystore-run.sh,
     lk1-l2cap-run.sh, lk1-lifecycle-act.sh, lk1-noise-run.sh, lk1-pair-run.sh, lk1-pairing-human-run.sh,
     lk1-pairing-qa-run.sh, lk1-qronly-run.sh, lk1-reconnect-run.sh;
   - **plain**, `am start -n <MainActivity>` with no flag and no extra, to bring the app back after `KEYCODE_HOME`:
@@ -140,9 +147,12 @@ a tripwire to re-check the run texts below, not a ban.
   `sc_link_unauthenticated`, `sc_pairing_open`, `sc_pairing_cancel`, `sc_pairing_unpair`,
   `sc_pairing_allow_screenshot`, `sc_synthetic_event`, `sc_l2cap_probe`, `sc_noise_static`/`_public`/`_psk`,
   `sc_pairing_attempt`; lab flavor `sc_lab_port`, `sc_lab_token`, and since main 257be67 `sc_lab_trim_backlog`
-  (LabActivity only). A launch with `sc_link_test` or `sc_pairing_open` selects tab 1; each launch acts once; a plain
-  `am start` brings the app to the front without restarting the session. `ShellActivity` reads none of them (pinned by
-  `ShellActivityExtrasTest`, U6).
+  (LabActivity only); since main ab95c79 (BAT-1, debug builds only) `sc_synthetic_history_new`, `sc_synthetic_series`
+  and `sc_synthetic_series_stop`, defined in `src/debug` `DebugSyntheticRun` and read through `MainActivity`'s
+  `controller.syntheticRun?.onLaunch(intent)` (sent by lk1-battery-start.sh and lk1-battery-readback.sh). A launch
+  with `sc_link_test` or `sc_pairing_open` selects tab 1; each launch acts once; a plain `am start` brings the app to
+  the front without restarting the session. `ShellActivity` reads none of them (pinned by `ShellActivityExtrasTest`,
+  U6).
 - iPhone arguments (`devicectl … process launch --terminate-existing … --`): `-sc_link_mode session|lt1soak`,
   `-sc_lab_tools YES`, `-sc_pairing_unpair YES`, `-sc_pairing_scan`, `-sc_link_unauthenticated YES`,
   `-sc_replay_probe_after_pongs`, `-sc_session_max_age_ms`, `-sc_l2cap_probe_echo YES`, `-sc_l2cap_probe_stale YES`,
@@ -195,6 +205,8 @@ a tripwire to re-check the run texts below, not a ban.
 | 'Test event' notification | title "Test event %u", body "Debug link test (not a message or a call)" (SyntheticEventNotifier.swift:36-37) | lk1-background-run.sh; lk1-background-report.py NOTIFIED and summary regexes; kb-fa/02-done.md |
 | Camera and Bluetooth permission prompts on a new install | project.yml usage strings; since U4 also `<lang>.lproj/InfoPlist.strings` in every build configuration (section 7) | lk1-ios-reinstall-run.sh (says only that the person allows them; quotes no prompt text) |
 | LT1 tab Start, "Soak (40 runs)", Stop | LinkTestView.swift; strings:17-19 | lt1-soak-report.py (LT1 lines) |
+| 'New test history (debug)', 'Dump test history to log (debug)' | verbatim, DEBUG only, LinkSessionView.swift (main's BAT-1, e0941ff) | lk1-battery-start.sh (history step, waits for `LK1 HIST new`), lk1-battery-readback.sh (dump), lk1-battery-report.py, BAT-1-design.md |
+| "Reply from the Lock Screen without unlocking", "Reply without unlocking?", Turn On / Cancel; the notification's Reply; the "not sent" / "not confirmed" notices and the tapped-notice sheet | `messages.setting.lock_screen_reply*` (PhoneView.swift menu, D27), `messages.notification.reply` (NoticeActions.swift), `messages.reply.*` (LocalNotifier.swift), `messages.open_thread.*` (MessagesView.swift); main's NF-2 | WS-NF2.md section 12, NATIVE-FEEL.md; the NF-2 device test with the owner (kb-fa/04 row 19) |
 
 ## 7. Screen behaviour the runs depend on (tooling map E)
 - **The gateway QR is read from a screenshot.** lk1-qronly-run.sh and lk1-pairing-qa-run.sh take
@@ -261,7 +273,10 @@ a tripwire to re-check the run texts below, not a ban.
   (LinkSessionModel.swift:279, 313, 319), parsed by lk1-g1-run.sh and reports.
 - **iPhone debug buttons:** `LK1 SYNTH notification authorization granted=…` (SyntheticEventNotifier.swift:17);
   `LK1 SYNTH notification posted/not posted …` (32, 42) parsed by lk1-background-report.py NOTIFIED;
-  `LK1 process ended by the debug button (stands for TN3115 'App crashed')` (CommandDevView.swift:49).
+  `LK1 process ended by the debug button (stands for TN3115 'App crashed')` (CommandDevView.swift:49); BAT-1's
+  "New test history (debug)" leads to `LK1 HIST new prev=…` (SyntheticRunRecorder.swift), waited for by
+  lk1-battery-start.sh, and "Dump test history to log (debug)" to the `LK1 HIST begin … end` lines (the Kit's
+  SyntheticRunHistory) that lk1-battery-readback.sh merges.
 - **UI lifecycle:** SimCompanionApp.swift on scenePhase `.active` writes `DIAG1 facts … trigger=app-active` and calls
   `CompanionLinkService.shared.sceneBecameActive()`, which leads to `LK1 app front state=… (became active)`
   (LinkSessionModel.swift:574) and `LK1 pending connect refreshed (asked by the app)` (LinkDriver). Parsed by

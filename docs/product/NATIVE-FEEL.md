@@ -55,7 +55,8 @@ texts never enter Messages (section 7).
 - **Notifications.** `LocalNotifier.swift` posts SMS, the recovered-SMS summary and missed calls; one thread id for all
   SMS (`"messages"`); no categories, no actions, no badge set (badge permission is asked); the delegate implements only
   `willPresent`, so a tap opens the app without going to the thread. Previews show the text (PRIVACY_DATA_MAP C14; spec
-  §15 wants private previews by default, an owner question in D17-UI-PLAN §14 Q8).
+  §15 wants private previews by default, an owner question in D17-UI-PLAN §14 Q8). *Since NF-2 (`claude/nf2-reply`,
+  2026-12-07): one thread per conversation, a Reply action, a tap opens the thread; see NF-2's status below.*
 - **Texts.** In the app only (`MessagesView.swift`); copy, "copy code", copy link; the read flag comes only from the
   Android phone (`ConversationStore`); a reply goes out on the Android phone's default SMS SIM unless the person picks
   one, not on the line the text came in on (`SimChoice.preferred`; the same on the UI branch's `ThreadView`).
@@ -138,13 +139,13 @@ texts never enter Messages (section 7).
 |---|---|---|---|---|---|
 | E1 | Texts in Messages | Messages app | in the app only [R] | no public API puts SMS into Messages or sends through another phone's SIM [I, ADR-0010 C1]; spec §15: keep Android SMS in this app | NOT POSSIBLE |
 | E2 | Text notification (banner, Lock Screen, Notification Center) | yes | C14 [R]; DEVICE_VERIFIED in front (S2) [R]; locked delivery after a restart seen for synthetic events [R] | — | DONE (debug) |
-| E3 | Reply from the notification, also locked | inline reply | none [R] | `UNTextInputNotificationAction` [C N1]; the system "launches your app in the background" to handle an action [C N2]; `authenticationRequired` asks for an unlock first [C N3] | POSSIBLE NOW (NF-2) |
-| E4 | Reply on the Apple Watch | yes | the notification reaches the Watch [C N26]; no action to use [R] | the iPhone's notification is forwarded with its actions; a background action "runs it in the background on their iPhone" [C N28]; text input on the Watch for a forwarded notification without a watchOS app [I] | POSSIBLE NOW (NF-2) |
+| E3 | Reply from the notification, also locked | inline reply | none [R] | `UNTextInputNotificationAction` [C N1]; the system "launches your app in the background" to handle an action [C N2]; `authenticationRequired` asks for an unlock first [C N3] | IMPLEMENTED (NF-2, debug; after an unlock unless the person turned on "Reply from the Lock Screen without unlocking", D27; host-tested only, never on a phone) |
+| E4 | Reply on the Apple Watch | yes | the notification reaches the Watch [C N26]; no action to use [R] | the iPhone's notification is forwarded with its actions; a background action "runs it in the background on their iPhone" [C N28]; text input on the Watch for a forwarded notification without a watchOS app [I] | IMPLEMENTED on the iPhone side (NF-2, debug); the Watch path [I], never run |
 | E5 | Mark as read | reading clears it | the read flag comes only from the Android phone [R] | iPhone-side read state, badge and notification removal (`removeDeliveredNotifications` [C N8]); on the Android phone it needs the default SMS role and `SMS_MODIFY`, never served [R] | iPhone: POSSIBLE NOW (NF-3); Android: POSSIBLE NOW (NF-14) |
 | E6 | One-time code from a notification | AutoFill | "Copy code" inside the thread [R] | a "Copy code" action on the notification [C N2]; the code read from the store by message id, never put in the notification [I]; a pasteboard write from a background action: [U] (fallback `foreground` [C N4]) | POSSIBLE NOW (NF-4, owner decision first) |
 | E7 | Security Code AutoFill in other apps | the QuickType bar offers the code | none | iOS uses "data detector heuristics to infer that an incoming message carries a security code" [C N37], for fields typed `oneTimeCode` [C N35, N36]; no API lets an app's notification or data feed that feature [I]; the only app-side source is an AutoFill credential provider supplying OTPs (iOS 18) [C N38, N39], built for authenticator codes the person picks, enabled in Settings [C N38]; its fit for forwarded SMS codes [I] and App Review [U]; spec §15: do not promise "universal keyboard OTP autofill" | system feature: NOT POSSIBLE; credential provider: POSSIBLE NOW as research only (NF-18) |
 | E8 | Sender avatars, Messages-like look | Messages notifications | plain notifications [R] | communication notifications: "prominent avatars", break through the summary and can break through Focus; `INSendMessageIntent` donation and `updating(from:)` [C N11, N12]; an exact match with the iPhone's contacts through a phone handle [C N11]; the entitlement key name is not in Apple's entitlements list [U, N25] | POSSIBLE NOW (NF-5; a separate opt-in, ADR-0010 C2) |
-| E9 | One stack per conversation; a tap opens it | yes | all SMS in one thread id; a tap opens the app only [R] | `threadIdentifier` per conversation [C N9]; the default action in `didReceive` [C N6] | POSSIBLE NOW (NF-2) |
+| E9 | One stack per conversation; a tap opens it | yes | all SMS in one thread id; a tap opens the app only [R] | `threadIdentifier` per conversation [C N9]; the default action in `didReceive` [C N6] | IMPLEMENTED (NF-2, debug; the development thread screen; host-tested only, never on a phone) |
 | E10 | Siri sends and reads texts; AirPods announce and reply | yes | announcing today's notifications may work if the person allows it [I, ADR-0010 C2] | SiriKit `INSendMessageIntent` and `INSearchForMessagesIntent`: both needed for messages read on AirPods [C N17, N18] (the related `allowAnnouncement` option is deprecated since iOS 15 [C N19]); iOS 27 `.messages` schemas [C N20, N21]; Siri entitlement [C N22]; deferred by ADR-0010 C2 | POSSIBLE NOW, needs an ADR-0010 amendment (NF-11) |
 | E11 | CarPlay messages | yes | none | CarPlay communication entitlement for "SiriKit messaging or VoIP calling services" [C N23, N24]; Apple must grant it [I] | POSSIBLE NOW after NF-11 (NF-11) |
 | E12 | `sms:` links, "Send Message" in other apps | Messages on the SIM | Messages on the iPhone's own line | `sms:` links "go directly to the Messages app" [C, ADR-0010 S79]; a default messaging app handles only `im:` links [C, ADR-0010 S81] | NOT POSSIBLE |
@@ -157,7 +158,7 @@ texts never enter Messages (section 7).
 | F1 | Line labels on calls, texts, Recents | line labels | SIM labels in Recents, threads and the call screen; on the system call screen in the name [R] | — | DONE (debug) |
 | F2 | Choosing the line | a line picker | SIM picker on the keypad and the composer [R] | — | DONE (debug) |
 | F3 | Default lines | Settings > Cellular | read from the Android phone, shown read-only [R] | changing defaults from the iPhone is not offered (spec §16, D17-UI-PLAN) [R] | DONE (read-only) |
-| F4 | Last line used per contact; reply on the line the text came in | iOS remembers the line per contact [I] | none: replies use the default SMS SIM [R] | remember the line per contact; reply on the thread's line | POSSIBLE NOW (NF-10; reply from a notification in NF-2) |
+| F4 | Last line used per contact; reply on the line the text came in | iOS remembers the line per contact [I] | none: replies use the default SMS SIM [R] | remember the line per contact; reply on the thread's line | POSSIBLE NOW (NF-10); a reply from a notification goes on the text's SIM: IMPLEMENTED (NF-2, host-tested only) |
 | F5 | USSD, balance | dial a service code | `UssdSheet` [R]; gateway refuses every request (no consent screen) [R] | `sendUssdRequest` on the gateway after a consent screen (D17-UI-PLAN U14) [R] | POSSIBLE NOW (NF-15, gateway) |
 
 ### 3.7 The line's status, mobile data
@@ -263,6 +264,28 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
 - **Depends:** D22-calls (same files; do it inside that branch or right after it lands).
 
 ### NF-2 Reply, open and group from the text notification (Lock Screen, banner, Apple Watch)
+- **Status (2026-12-07, branch `claude/nf2-reply`):** IMPLEMENTED in debug builds. The pure part
+  (`SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`) is AUTOMATED_TEST_VERIFIED on the Linux host
+  (after review round 4: 37 tests; mutation entries NR1–NR23 shown caught by hand); the App code is BUILD_VERIFIED by
+  CI's macOS simulator build only (run 47824593346 after review round 4, Debug); **nothing ran on a phone** (no
+  DEVICE_VERIFIED). Round 4: a "Not confirmed" draft is never put in a composer (shown as text: a resend is a new
+  message); a later tap never evicts the sheet on screen; a tap closes nothing while any open sheet, also a forward
+  opened from the thread, holds typed input; the shown sheet's text is posted as its draft notice when the app goes to
+  the background and removed when it comes back, is sent or closed. Round 3: a tapped "Not sent" draft opens in a
+  composer addressed to exactly the sender (else the draft as text, no composer); a tap no longer closes a sheet that holds typed input nor cancels a
+  Phone-app call waiting for its SIM (the thread waits); tapped notices queue and a draft whose sheet never came up is
+  posted again; the expiry hands its notices to Notification Center before the handler returns. Round 2:
+  only a sent report (SENT_REPORTED or later) counts as sent, ACCEPTED/SUBMITTED at the bound and a failure after the
+  submission are "Not confirmed"; the background time's expiry ends every pending reply with its notice and nothing is
+  sent after it; the reply goes only to exactly the sender (a second keyed digest of the full number). Owner decision
+  D27 (Q1, section 9, answered 2026-12-07): the setting "Reply from the Lock Screen without unlocking", **off by
+  default**; while it is off the Reply action uses `authenticationRequired`; turning it on first shows a warning and
+  needs "Turn On" (development toggle in the phone screen's menu, next to the D22 switches; `IntegrationSettings`
+  `lockScreenReply`, the default in `NotificationRoutes.lockScreenReplyDefault`; the SMS category is set again at each
+  change and at launch from the stored value). Left out of the scope below: the "Mark as read" action (the
+  iPhone has no read state until NF-3; no button that does nothing). The thread opens in the development Messages
+  screen (a sheet over the session tab); the product's thread target stays with UI. Record:
+  `docs/workstreams/WS-NF2.md`.
 - **Adds:** the most frequent daily touchpoint: answer a text without opening the app, also from the Watch.
 - **Scope:** register an SMS category (`UNNotificationCategory` [C N10]) at launch with a Reply action
   (`UNTextInputNotificationAction` [C N1]) and a Mark as read action; the notification delegate must be assigned before
@@ -475,7 +498,10 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
   Speaker; Siri and CarPlay calls (B1, B5, C8, C9, A3).
 
 ## 9. Questions for the owner raised by this plan
-1. NF-2: reply from the Lock Screen without unlocking (like Messages) or only after an unlock?
+1. NF-2: reply from the Lock Screen without unlocking (like Messages) or only after an unlock? **Answered by the owner
+   on 2026-12-07 (D27):** a setting in the app, off by default, with a warning when it is turned on. NF-2 asks for an
+   unlock (`authenticationRequired`) while it is off (`NotificationRoutes.lockScreenReplyDefault`,
+   `replyActionOptions(lockScreenReply:)`).
 2. NF-4: show a "Copy code" action on text notifications (it needs the decision on private previews, D17 Q8)?
 3. NF-5: offer communication notifications as an opt-in (avatars, Focus breakthrough, Siri may read texts aloud)?
 4. NF-11: amend ADR-0010 to build Siri and CarPlay for texts now (calls stay after G2-MEDIA)?

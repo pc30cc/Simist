@@ -5,7 +5,7 @@
   "hashed": [
     {
       "path": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
-      "sha256": "44185cba20f380756d2f90de472bbc11f1b4183a618cf7999914ecb99fe087b8"
+      "sha256": "afe23a2612bc7c7995019b3c76aea23bd2b45dceea566f2faf0b25b369d6da75"
     },
     {
       "path": "apps/ios/App/SimCompanion/Link/LinkTestView.swift",
@@ -25,35 +25,35 @@
     },
     {
       "path": "apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift",
-      "sha256": "a5b4c78165acaa2d21723f83d9ff03b168023d4b344016db63763863030f3eac"
+      "sha256": "15ea5a366626c58bdd9dec770fa3a83e01a022137f6d3771bae7a0875a2ac1cd"
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
-      "sha256": "e95ae3f3633470664614bfd1f9d9fa33bf45b9a0b7d0f3a493b0d3216a70c387"
+      "sha256": "cff91202ec5b56d45eaedbe4fd6fecb11793350936222d9b870f221eb42a5a18"
     },
     {
       "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
-      "sha256": "ec70c15e49886bd0332e89c7b28850327a4aeb26c5bc750e0f45fbf6cdb80e68"
+      "sha256": "47fa8c9b27b2802cf0148595a52a0e463c0406d03e7cdde4af59e7ec2c6fd1ad"
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/UssdSheet.swift",
-      "sha256": "d79a35949300f9a0baf1aed125af747f853bfc24bc441d1d85a9f79d40486366"
+      "sha256": "020627dfd8cb6984b85519d54a10a1a934af761204d93889a56a565be28b93d2"
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
-      "sha256": "0626d2bf821c37c09f8b025314ca0545f9ca4b2d3c784761ac8651345af0a0f7"
+      "sha256": "472d6957153398553c9498f77899de1baf666f5ddd17abb2fa0c96719ff78393"
     },
     {
       "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
-      "sha256": "a0fbeed1884274b56bdc272add4a448ae0e37fa2eb6a084f8eb9005c9635d2c0"
+      "sha256": "2cc187471df285bd96274772090d91cae12dc56f5c8572c58b26732dd69d523e"
     },
     {
       "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
-      "sha256": "51a8df842129c85b042eff6b5e7c037f69867b2abca246394296838f22ac0c20"
+      "sha256": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
-      "sha256": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376"
+      "sha256": "b9fcb4a88e8a6c7783e507bb162cbc44dbee16866e3ce17ac95a0f177f787eaa"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/LaunchExtras.kt",
@@ -283,6 +283,155 @@
           "used_in": [
             "apps/ios/App/SimCompanion/Link/CommandDevView.swift"
           ]
+        },
+        {
+          "key": "messages.notification.reply",
+          "en": "Reply",
+          "fa": "پاسخ",
+          "quoted_by": "the Reply action on a text notification (WS-NF2.md, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/NoticeActions.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.not_sent.title %@",
+          "en": "Reply to %@ not sent",
+          "fa": "پاسخ به %@ ارسال نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": []
+        },
+        {
+          "key": "messages.reply.not_sent.title_unknown",
+          "en": "Reply not sent",
+          "fa": "پاسخ ارسال نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.not_sent.subtitle",
+          "en": "Nothing was sent. Tap to open it in the conversation and send it again.",
+          "fa": "چیزی فرستاده نشد. برای باز کردن آن در گفت‌وگو و ارسال دوباره ضربه بزنید.",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.unconfirmed.title %@",
+          "en": "Reply to %@ not confirmed",
+          "fa": "ارسال پاسخ به %@ تأیید نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": []
+        },
+        {
+          "key": "messages.reply.unconfirmed.title_unknown",
+          "en": "Reply not confirmed",
+          "fa": "ارسال پاسخ تأیید نشد",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.reply.unconfirmed.subtitle",
+          "en": "It may have been sent. Check the conversation before sending it again.",
+          "fa": "ممکن است فرستاده شده باشد. پیش از ارسال دوباره، گفت‌وگو را بررسی کنید.",
+          "quoted_by": "the NF-2 'Not sent' / 'Not confirmed' notice (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/LocalNotifier.swift"
+          ]
+        },
+        {
+          "key": "messages.open_thread.waiting",
+          "en": "This conversation appears once the Android phone has sent it over the secure link. A reply that was not sent is shown below.",
+          "fa": "این گفت‌وگو وقتی نمایش داده می‌شود که گوشی اندروید آن را از راه لینک امن بفرستد. پاسخی که ارسال نشد در پایین آمده است.",
+          "quoted_by": "the NF-2 tapped-notice sheet (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/MessagesView.swift"
+          ]
+        },
+        {
+          "key": "messages.open_thread.unmatched",
+          "en": "This conversation could not be matched to the number the text came from, so no reply is addressed here. Your text is below: copy it to send it from the right conversation.",
+          "fa": "این گفت‌وگو با شماره‌ای که پیامک از آن آمده بود تطبیق داده نشد، پس پاسخی از اینجا به آن نشانی فرستاده نمی‌شود. متن شما در پایین است: آن را کپی کنید تا از گفت‌وگوی درست بفرستید.",
+          "quoted_by": "the NF-2 tapped-notice sheet (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/MessagesView.swift"
+          ]
+        },
+        {
+          "key": "messages.open_thread.unconfirmed",
+          "en": "This reply may already have been sent, so it is not put in a composer. Check the conversation first; to send it again, write a new message. Your text is below.",
+          "fa": "ممکن است این پاسخ فرستاده شده باشد، پس در جای نوشتن پیام گذاشته نمی‌شود. اول گفت‌وگو را بررسی کنید؛ برای ارسال دوباره، پیام تازه‌ای بنویسید. متن شما در پایین است.",
+          "quoted_by": "the NF-2 tapped-notice sheet (WS-NF2.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Messages/MessagesView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply",
+          "en": "Reply from the Lock Screen without unlocking",
+          "fa": "پاسخ از صفحهٔ قفل بدون باز کردن قفل",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.off",
+          "en": "Off: iOS asks you to unlock this iPhone before a reply from a text notification is sent.",
+          "fa": "خاموش: پیش از فرستادن پاسخی که از اعلان پیامک می‌دهید، iOS از شما می‌خواهد قفل این آیفون را باز کنید.",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.on",
+          "en": "On: a reply from a text notification is sent even while this iPhone is locked.",
+          "fa": "روشن: پاسخی که از اعلان پیامک می‌دهید حتی وقتی این آیفون قفل است فرستاده می‌شود.",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.title",
+          "en": "Reply without unlocking?",
+          "fa": "پاسخ بدون باز کردن قفل؟",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.message",
+          "en": "Anyone holding your locked iPhone could then send texts from your Android phone's SIM by replying to a notification. Turn this on only if you accept that.",
+          "fa": "در این صورت هر کسی که آیفون قفل‌شدهٔ شما را در دست داشته باشد می‌تواند با پاسخ دادن به یک اعلان، از سیم‌کارت گوشی اندروید شما پیامک بفرستد. فقط اگر این را می‌پذیرید آن را روشن کنید.",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.turn_on",
+          "en": "Turn On",
+          "fa": "روشن شود",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
+        },
+        {
+          "key": "messages.setting.lock_screen_reply.confirm.cancel",
+          "en": "Cancel",
+          "fa": "لغو",
+          "quoted_by": "D27 Lock Screen reply toggle and its alert (WS-NF2.md section 12, NATIVE-FEEL.md); the NF-2 device test with the owner (kb-fa/04 row 19)",
+          "used_in": [
+            "apps/ios/App/SimCompanion/Calls/PhoneView.swift"
+          ]
         }
       ]
     },
@@ -506,6 +655,18 @@
       "text": "content.body = \"Debug link test (not a message or a call)\"",
       "count": 1,
       "why": "the test-event notification body"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "Text(verbatim: \"New test history (debug)\")",
+      "count": 1,
+      "why": "lk1-battery-start.sh (the owner taps it; the script waits for LK1 HIST new), BAT-1-design.md"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "text": "Text(verbatim: \"Dump test history to log (debug)\")",
+      "count": 1,
+      "why": "lk1-battery-readback.sh (dump, up to 3 times), lk1-battery-report.py, BAT-1-design.md"
     }
   ],
   "anchor": [
@@ -619,9 +780,9 @@
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
-      "regex": "\\.(?:overlay|background)\\b|\\bZStack\\b",
+      "regex": "(?<!phase == )\\.(?:overlay|background)\\b|\\bZStack\\b",
       "count": 0,
-      "why": "the product root is never layered over or under the development TabView (one CallScreenPresenter)"
+      "why": "the product root is never layered over or under the development TabView (one CallScreenPresenter); main's NF-2 `if phase == .background {` (the scene phase, inside the one scenePhase hook) is a comparison, not a modifier, and is the only form let through"
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
@@ -836,6 +997,30 @@
       "file": "apps/ios/Sources/SimCompanionProtocol/LinkDriver.swift",
       "text": "self.refresh(\"asked by the app\")",
       "why": "'LK1 pending connect refreshed (asked by the app)' (REFRESHED)"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": "if phase == .background { CompanionLinkService.shared.sceneEnteredBackground() }",
+      "count": 1,
+      "why": "main's NF-2: the link service hears the scene go to the background (debug), inside the one scenePhase hook around both surfaces"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "text": ".onReceive(NotificationCenter.default.publisher(for: SmsNoticeTap.name)) { _ in tab = 1 }",
+      "count": 1,
+      "why": "main's NF-2: a tapped SMS, 'Not sent' or 'Not confirmed' notice brings the session tab (tag 1), where LinkSessionView's ThreadTargetPresenter opens its conversation"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
+      "text": "NoticeSetup.register()",
+      "count": 1,
+      "why": "main's NF-2: AppDelegate sets the notification delegate and the SMS Reply category (D27: from the stored Lock Screen setting) before the app finishes launching, so a tap or a Reply that relaunched the app is delivered"
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/SyntheticRunRecorder.swift",
+      "text": "log(\"LK1 HIST new prev=\\(previous)\")",
+      "count": 1,
+      "why": "lk1-battery-start.sh waits for `LK1 HIST new prev=` after the owner taps 'New test history (debug)' (BAT-1)"
     }
   ],
   "project": [
@@ -1111,6 +1296,21 @@
     {
       "file": "apps/ios/App/SimCompanion/Link/SecureNoise.swift",
       "text": "defaults.string(forKey: \"sc_pairing_qr\")"
+    },
+    {
+      "file": "apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt",
+      "text": "const val EXTRA_HISTORY_NEW = \"sc_synthetic_history_new\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt",
+      "text": "const val EXTRA_SERIES = \"sc_synthetic_series\"",
+      "count": 1
+    },
+    {
+      "file": "apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt",
+      "text": "const val EXTRA_SERIES_STOP = \"sc_synthetic_series_stop\"",
+      "count": 1
     }
   ],
   "order": [
@@ -1234,6 +1434,26 @@
         "LinkTestScreen(",
         "DiagnosticsScreen("
       ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
+      "why": "merge of main's NF-2 (b4031c4): the background hook stays inside the one scenePhase hook, and the tapped-notice handler sits on the WindowGroup content with it (outside the surface switch), before the D22 handler",
+      "texts": [
+        ".onChange(of: scenePhase, initial: true)",
+        "if phase == .background { CompanionLinkService.shared.sceneEnteredBackground() }",
+        ".onReceive(NotificationCenter.default.publisher(for: SmsNoticeTap.name)) { _ in tab = 1 }",
+        ".onContinueUserActivity(CallIntentRoute.activityType) { activity in",
+        "@ViewBuilder private var content: some View {"
+      ]
+    },
+    {
+      "file": "apps/ios/App/SimCompanion/Link/CompanionLinkService.swift",
+      "why": "main's NF-2: the notice setup comes first at launch, before the link service starts",
+      "texts": [
+        "final class AppDelegate",
+        "NoticeSetup.register()",
+        "CompanionLinkService.shared.processStarted()"
+      ]
     }
   ],
   "manifest": {
@@ -1330,7 +1550,10 @@
       "sc_pairing_unpair",
       "sc_replay_probe_after_pongs",
       "sc_session_max_age_ms",
-      "sc_synthetic_event"
+      "sc_synthetic_event",
+      "sc_synthetic_history_new",
+      "sc_synthetic_series",
+      "sc_synthetic_series_stop"
     ],
     "launch_forms": {
       "lab-helper-start.sh": [
@@ -1350,6 +1573,19 @@
       ],
       "lk1-background-start.sh": [
         "am start --activity-single-top -n com.example.simcompanion.gateway.dev/com.example.simcompanion.gateway.MainActivity"
+      ],
+      "lk1-battery-readback.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n $ACT"
+      ],
+      "lk1-battery-start.sh": [
+        "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
+        "PKG=com.example.simcompanion.gateway.dev",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n $ACT",
+        "am start --activity-single-top -n …/…MainActivity"
       ],
       "lk1-g1-run.sh": [
         "ACT=$PKG/com.example.simcompanion.gateway.MainActivity",
@@ -1480,6 +1716,69 @@
       "from": "1acf7fd25fd7935effc18b1a8adc6c4d09fef8c86bb202e80cec10162f5c1032",
       "to": "9cc5a2e868c81c4dfeebfa42e1622042abec3e2e1a64026fbd7721e407db7a09",
       "reason": "merge of main 257be67 into claude/ws-u-ui: main audio r2 U5 (47cb9d0, merged in 45531de) adds the --ez sc_lab_trim_backlog extra (trim switch passed to HelperBridge, default measure only); the lab entry, port/token extras, button labels and the run scripts am start form are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/LinkSessionView.swift",
+      "from": "44185cba20f380756d2f90de472bbc11f1b4183a618cf7999914ecb99fe087b8",
+      "to": "afe23a2612bc7c7995019b3c76aea23bd2b45dceea566f2faf0b25b369d6da75",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 (c817935, f1343da, c8d1750) mounts ThreadTargetPresenter after CallScreenPresenter, closes the scanner and the Unpair dialog on a tapped notice (heldInput, presentationsCleared), and BAT-1 (e0941ff) adds the DEBUG buttons 'New test history (debug)' and 'Dump test history to log (debug)' that lk1-battery-start.sh and lk1-battery-readback.sh quote (now literal pins); Start/Stop, the State row, the Pairing section, 'Allow test-event notifications (debug)' and the links are unchanged (label, literal and anchor checks pass)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Link/SyntheticEventNotifier.swift",
+      "from": "a5b4c78165acaa2d21723f83d9ff03b168023d4b344016db63763863030f3eac",
+      "to": "15ea5a366626c58bdd9dec770fa3a83e01a022137f6d3771bae7a0875a2ac1cd",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's BAT-1 (e0941ff) logs the notification settings before each post and gives the id the gateway session time; the title 'Test event %u' and the body 'Debug link test (not a message or a call)' that lk1-background-report.py reads are unchanged (literal pins pass)",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
+      "from": "e95ae3f3633470664614bfd1f9d9fa33bf45b9a0b7d0f3a493b0d3216a70c387",
+      "to": "cff91202ec5b56d45eaedbe4fd6fecb11793350936222d9b870f221eb42a5a18",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 (f1343da, c8d1750) and D27 (8b24917) add the held-input reports and the 'Reply from the Lock Screen without unlocking' toggle with its 'Reply without unlocking?' alert to the menu; the new keys are now label pins",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
+      "from": "ec70c15e49886bd0332e89c7b28850327a4aeb26c5bc750e0f45fbf6cdb80e68",
+      "to": "47fa8c9b27b2802cf0148595a52a0e463c0406d03e7cdde4af59e7ec2c6fd1ad",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 (c817935, f1343da, c8d1750, dc1816e) adds ThreadTargetPresenter and its sheet (a tapped SMS, 'Not sent' or 'Not confirmed' notice opens its conversation over the session screen) and the held-input reports",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/UssdSheet.swift",
+      "from": "d79a35949300f9a0baf1aed125af747f853bfc24bc441d1d85a9f79d40486366",
+      "to": "020627dfd8cb6984b85519d54a10a1a934af761204d93889a56a565be28b93d2",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 review round 3 (c8d1750) adds the held-input report so a tapped notice does not close a sheet with typed text",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/InCallView.swift",
+      "from": "0626d2bf821c37c09f8b025314ca0545f9ca4b2d3c784761ac8651345af0a0f7",
+      "to": "472d6957153398553c9498f77899de1baf666f5ddd17abb2fa0c96719ff78393",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 review round 3 (c8d1750) adds the held-input report on the call screen; its labels and the presenter's cover are unchanged",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/en.lproj/Localizable.strings",
+      "from": "a0fbeed1884274b56bdc272add4a448ae0e37fa2eb6a084f8eb9005c9635d2c0",
+      "to": "2cc187471df285bd96274772090d91cae12dc56f5c8572c58b26732dd69d523e",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 and D27 add 17 keys (messages.notification.reply, messages.reply.*, messages.open_thread.*, messages.setting.lock_screen_reply*; 207 keys); no existing value changed; now label pins; the five generated development tables re-synced with scripts/l10n.py sync-dev",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/fa.lproj/Localizable.strings",
+      "from": "51a8df842129c85b042eff6b5e7c037f69867b2abca246394296838f22ac0c20",
+      "to": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's NF-2 and D27 add the Persian copies of the same 17 keys (207 keys, same key order as en; the two NF-2 comment blocks are one line longer than en's, so the files are line-aligned up to the NF-2 block only); no existing value changed",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt",
+      "from": "7daa097ea15b01e17ed05c5c6270b77fc59a6363f9f10aaeab1b7eb368c92376",
+      "to": "b9fcb4a88e8a6c7783e507bb162cbc44dbee16866e3ce17ac95a0f177f787eaa",
+      "reason": "merge of main b4031c4 into claude/ws-u-ui; the merged file equals main's byte for byte (git diff origin/main -- FILE empty): main's BAT-1 (2b1efbb) passes each launch intent to controller.syntheticRun (null in release; the debug-only extras sc_synthetic_history_new, sc_synthetic_series and sc_synthetic_series_stop, now launch_key pins); tabs, extras, saved-state keys and labels unchanged",
       "date": "2026-12-07"
     }
   ]

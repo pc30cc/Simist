@@ -14,7 +14,10 @@
 #   - lk1-background-run.sh's capture check after a trigger, the run started from another directory: an acknowledged
 #     event without a receipt in the iPhone capture prints the coordinator's note and logs "Bn capture: ...", which the
 #     report lists in capture_checks while the owner's answer still pairs with the event; a received event prints and
-#     logs nothing; a report that fails prints "(capture check unavailable)" and the run goes on to its end (exit 0).
+#     logs nothing; a report that fails prints "(capture check unavailable)" and the run goes on to its end (exit 0);
+#   - lk1-battery-readback.sh's first copy (a copy that is not a record is BLOCKED and not kept);
+#   - lk1-battery-start.sh (BAT-1 timed series): usage before any adb call, BLOCKED without a gateway or a capture,
+#     "Alarms & reminders" off with the owner's q: exit 4 and nothing sent, and a whole start with a stub adb.
 emulate -L zsh
 set -u
 zmodload zsh/datetime
@@ -190,8 +193,138 @@ if [[ $rc != 0 ]] || ! grep -qF -- "   (capture check unavailable)" $T/out || gr
   fail "run: a failing report did not give '(capture check unavailable)' or ended the run: exit $rc: $(cat $T/out)"
 fi
 
+# lk1-battery-readback.sh's first copy (BAT-1 review): `adb exec-out` exits 0 and gives run-as's error in the copy's
+# stream. A copy that does not begin with a record ("{") is no history: BLOCKED, exit 3, no R1 file kept. A record is
+# kept and the read-back goes on, here to its capture step, which stops BLOCKED (no capture-lt1.sh next to the copy).
+# The stub adb (SC_ADB) prints $T/rb/exec-out for exec-out; SC_LOG_DIR is the sandbox's log folder.
+mkdir -p $T/rb && cp $SRC/lk1-battery-readback.sh $SRC/lk1-battery-report.py $T/rb/
+cat > $T/rb/adb <<EOF
+#!/bin/sh
+case "\$1" in
+  get-state) echo device ;;
+  exec-out) cat "$T/rb/exec-out" ;;
+esac
+exit 0
+EOF
+chmod +x $T/rb/adb
+RB=20261207-120000
+R1=$L/battery-gw-$RB-R1.jsonl
+readback() { # readback TEXT: exec-out gives TEXT and a newline (an empty TEXT: nothing at all)
+  if [[ -n $1 ]]; then print -r -- $1; fi > $T/rb/exec-out
+  rm -f $R1 $L/lk1-bat-$RB.log
+  ( cd $T/cwd && SC_LOG_DIR=$L SC_ADB=$T/rb/adb PATH=$T/fast:$BIN:$PATH zsh $T/rb/lk1-battery-readback.sh $RB 1 \
+      > $T/out 2>&1 < /dev/null )
+}
+for text in "run-as: package not debuggable: com.example.simcompanion.gateway.dev" \
+    "run-as: unknown package: com.example.simcompanion.gateway.dev" \
+    "cat: no_backup/sc-synth-history-v1.jsonl: No such file or directory" ""; do
+  readback "$text"; rc=$?
+  [[ $rc == 3 && -z $(ls $R1 2>/dev/null) ]] && grep -qF "BLOCKED: no gateway history on" $T/out &&
+    grep -qF "copy battery-gw-$RB-R1.jsonl: no history" $L/lk1-bat-$RB.log ||
+    fail "readback: a copy without a record ($text) is not BLOCKED or is kept: exit $rc: $(cat $T/out)"
+done
+rec='{"v":1,"i":0,"k":"proc","t":1,"up":1,"w":1,"why":"first","vc":1,"boot_w":0}'
+readback $rec; rc=$?
+if [[ $rc != 3 || $(cat $R1 2>/dev/null) != $rec ]] || grep -qF "BLOCKED" $T/out ||
+    ! grep -qF "copy battery-gw-$RB-R1.jsonl bytes=$(( ${#rec} + 1 ))" $L/lk1-bat-$RB.log ||
+    ! grep -qF "readback capture did not start" $L/lk1-bat-$RB.log; then
+  fail "readback: a copy with a record is not kept or the read-back stopped at it: exit $rc: $(cat $T/out)"
+fi
+
+# lk1-battery-start.sh (BAT-1 timed series, D26): usage before anything else; BLOCKED without a gateway or a running
+# capture; "Alarms & reminders" off and the owner stopping: exit 4 with nothing sent (no am start); and a whole start:
+# the iPhone's new history, the start bracket's counts, the arm with the plan quoted for the phone's shell, the planned
+# times and "unplugged". Its own sandbox log folder ($L2) with a capture "running" (this shell's pid), a stub adb that
+# records its calls and answers from files, and a stub sleep that adds the iPhone's `LK1 HIST new` line (the script
+# sleeps only while it waits).
+mkdir -p $T/bs $T/bsfast
+L2=$T/bslogs
+cp $SRC/lk1-battery-start.sh $T/bs/
+cat > $T/bs/adb <<EOF
+#!/bin/sh
+echo "adb \$*" >> "$T/bs/calls"
+GW="$L2/lt1-android-\$(cat "$L2/lt1-current").log"
+IOS="$L2/lt1-ios-\$(cat "$L2/lt1-current").log"
+case "\$1" in
+  get-state) [ -f "$T/bs/nogw" ] && exit 1; echo device ;;
+  logcat)
+    case "\$2" in
+      -g) echo "main: ring buffer is 16 MiB (2 MiB consumed), max entry is 5120 B" ;;
+      *) grep -q "sc_synthetic_series" "$T/bs/calls" && echo "12-07 10:00:01.000 I/SCLinkTest( 1): SYNTH series armed id=3 events=4 first_in_ms=120000 exact=yes" ;;
+    esac ;;
+  shell)
+    case "\$2" in
+      appops) cat "$T/bs/appops" ;;
+      settings) echo 0 ;;
+      dumpsys) [ "\$3" = battery ] && echo "  level: 91" || echo IDLE ;;
+      date) echo "12-07 10:00:00.000" ;;
+      am)
+        case "\$*" in
+          *sc_synthetic_event*)
+            for s in 1 2 3 4 5; do
+              echo "12-07 10:00:00.100 I/SCLinkTest( 1): SYNTH queued seq=\$s t=5000 session_ms=1200" >> "\$GW"
+              echo "12-07 10:00:00.200 I/SCLinkTest( 1): SYNTH acked seq=\$s after_ms=80" >> "\$GW"
+              echo "Dec  7 10:00:00.300000 SimCompanion[1] <Notice>: LK1 SYNTH recv seq=\$s state=READY authenticated=true app=front gw_session_ms=1200" >> "\$IOS"
+              echo "Dec  7 10:00:00.400000 SimCompanion[1] <Notice>: LK1 SYNTH notification posted seq=\$s ok=true" >> "\$IOS"
+            done ;;
+        esac ;;
+    esac ;;
+esac
+exit 0
+EOF
+cat > $T/bsfast/sleep <<EOF
+#!/bin/sh
+echo "Dec  7 10:00:00.000000 SimCompanion[1] <Notice>: LK1 HIST new prev=4" >> "$L2/lt1-ios-\$(cat "$L2/lt1-current").log"
+exit 0
+EOF
+chmod +x $T/bs/adb $T/bsfast/sleep
+BS=20261207-090000
+start_run() { # start_run INPUT ARGS...: the start script in the sandbox, INPUT on its stdin
+  local input=$1; shift
+  rm -rf $L2 $T/bs/calls; mkdir -p $L2
+  print -r -- $BS > $L2/lt1-current
+  print -r -- $$ > $L2/.lt1-capture.pids
+  print -r -- "12-07 09:59:00.000 I/SCLinkTest( 1): LK1 READY v1.2 send_limit=16384 B authenticated session=1" > $L2/lt1-android-$BS.log
+  print -r -- "12-07 09:59:00.001 I/SCLinkTest( 1): LK1 state READY" >> $L2/lt1-android-$BS.log
+  : > $L2/lt1-ios-$BS.log
+  ( cd $T/cwd && print -rn -- $input | SC_LOG_DIR=$L2 SC_ADB=$T/bs/adb PATH=$T/bsfast:$BIN:$PATH \
+      zsh $T/bs/lk1-battery-start.sh "$@" > $T/out 2>&1 )
+}
+print "SCHEDULE_EXACT_ALARM: allow" > $T/bs/appops
+for args in "" "BAT1 settle=900;rm" "BAT1 settle=900;gaps=60,x" "BAT1 'settle=900'" "a\ b default" "BAT1 default extra"; do
+  start_run "" ${(z)args}; rc=$?
+  [[ $rc == 2 && ! -f $T/bs/calls ]] || fail "start: usage ($args) is not exit 2 before any adb call: exit $rc: $(cat $T/out)"
+done
+touch $T/bs/nogw
+start_run "" BAT1 default; rc=$?
+[[ $rc == 3 ]] && grep -qF "BLOCKED: no gateway on adb" $T/out || fail "start: no gateway is not BLOCKED: exit $rc: $(cat $T/out)"
+rm -f $T/bs/nogw
+start_run "" BAT1 default; rm -f $L2/lt1-current; rc=0
+( cd $T/cwd && SC_LOG_DIR=$L2 SC_ADB=$T/bs/adb PATH=$T/bsfast:$BIN:$PATH zsh $T/bs/lk1-battery-start.sh BAT1 > $T/out 2>&1 < /dev/null )
+rc=$?
+[[ $rc == 3 ]] && grep -qF "BLOCKED: no capture running" $T/out || fail "start: no capture is not BLOCKED: exit $rc: $(cat $T/out)"
+print "SCHEDULE_EXACT_ALARM: default; rejectTime=+1h" > $T/bs/appops
+start_run $'q\n' BAT1 default; rc=$?
+if [[ $rc != 4 ]] || grep -q " am " $T/bs/calls || ! grep -qF "check Alarms & reminders: not allowed" $L2/lk1-bat-$BS.log ||
+    ! grep -qF "owner stopped the start" $L2/lk1-bat-$BS.log; then
+  fail "start: exact alarms off and the owner's q is not exit 4 with nothing sent: exit $rc: $(cat $T/out)"
+fi
+print "SCHEDULE_EXACT_ALARM: allow" > $T/bs/appops
+start_run $'\ny\n\n' BAT1 d0; rc=$?
+if [[ $rc != 0 ]] || ! grep -qF -- "--es sc_synthetic_series 'settle=120;gaps=60,120,300'" $T/bs/calls ||
+    ! grep -qF "start bracket: queued=5 acked=5 recv=5 posted=5 of 5" $L2/lk1-bat-$BS.log ||
+    ! grep -qF "owner bracket: y" $L2/lk1-bat-$BS.log || ! grep -qF "iPhone history new" $L2/lk1-bat-$BS.log ||
+    ! grep -qF "gateway: SYNTH series armed id=3 events=4 first_in_ms=120000 exact=yes" $L2/lk1-bat-$BS.log ||
+    ! grep -qF "event 4 seq 3004 at about" $T/out || ! grep -qE "^[0-9-]{10} [0-9:.]{12} unplugged$" $L2/lk1-bat-$BS.log ||
+    ! grep -qE "^[0-9-]{10} [0-9:.]{12} plan: 4 events, the last at about [0-9]{2}:[0-9]{2}; do not touch before" $L2/lk1-bat-$BS.log; then
+  fail "start: a whole start did not arm, log its steps or print the plan: exit $rc: $(cat $T/out)"
+fi
+
 if (( fails )); then print "zsh self-test: $fails check(s) failed"; exit 1; fi
 print "zsh self-test: OK (MINUTES of capture-lt1.sh and lk1-background-start.sh; the filter missing or empty stops the" \
   "capture BLOCKED before any pkill; the filter read once at the start serves relays started after the file is gone" \
   "(SH1); lk1-background-run.sh's capture check from another directory: the note and 'Bn capture:' line the report" \
-  "lists, nothing for a received event, '(capture check unavailable)' with the run going on; synthetic lines only)"
+  "lists, nothing for a received event, '(capture check unavailable)' with the run going on; lk1-battery-readback.sh's" \
+  "first copy: run-as errors or nothing BLOCKED (exit 3) and not kept, a record kept; lk1-battery-start.sh: usage" \
+  "(exit 2) before any adb call, BLOCKED without a gateway or a capture, exact alarms off and the owner's q exit 4 with" \
+  "nothing sent, a whole start armed with the plan quoted, its steps logged and the plan printed; synthetic lines only)"

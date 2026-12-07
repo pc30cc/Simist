@@ -1,0 +1,178 @@
+# BAT-1 shared keep/drop fixture (docs/lab/BAT-1-design.md section 4.1): the one list of log lines that pins the
+# histories' whitelists. Read by the Kotlin :synthrun test (side gw: GatewayLineTap), the Swift Kit test (side ios:
+# SyntheticRunLineTap) and the report's self-test (scripts/mac/lk1-battery-report.py --self-test: every expected record
+# validates against the record schema, C1). Synthetic lines only: no real code, number, identifier or key.
+#
+# Rows: <side><TAB><keep|drop><TAB><line><TAB><expected record JSON, or - for a dropped line>
+#   side: gw (gateway, LinkTestController.log()) or ios (iPhone, LinkSessionModel.note()).
+#   The expected record holds "k" and the kind's fields in their fixed order; the history adds "v", "i" and the clocks
+#   (gw: t, up, w; ios: m, u, w) between "i" and "k"'s fields: {"v":1,"i":N,"k":KIND,<clocks>,<fields>}.
+#   ios records that read the iPhone's context when the line is tapped (proc, recv) use this fixed test context:
+# context: pd=false lpm=false thermal=nominal bat=unplugged pct=80 bg_left_s=-1 dbg=false
+gw	keep	SYNTH queued seq=3 t=813240446 session_ms=1912003	{"k":"send","seq":3,"res":"queued","gw_t":813240446,"session_ms":1912003}
+gw	keep	SYNTH queued seq=1 t=5000 session_ms=-1	{"k":"send","seq":1,"res":"queued","gw_t":5000,"session_ms":-1}
+gw	keep	SYNTH acked seq=3 after_ms=85	{"k":"ack","seq":3,"res":"acked","after_ms":85}
+gw	keep	SYNTH not acknowledged seq=4: no Pong by the probe deadline (after_ms=10012)	{"k":"ack","seq":4,"res":"no_pong","after_ms":10012}
+gw	keep	SYNTH not acknowledged seq=5: session ended before the Pong	{"k":"ack","seq":5,"res":"ended"}
+gw	keep	SYNTH not sent seq=6: the link refused it	{"k":"send","seq":6,"res":"refused","why":"link_refused"}
+gw	keep	SYNTH not sent seq=2001: no authenticated READY session	{"k":"send","seq":2001,"res":"refused","why":"no_ready_session"}
+gw	keep	SYNTH not sent seq=2002: release build	{"k":"send","seq":2002,"res":"refused","why":"release_build"}
+gw	keep	SYNTH not sent seq=2003: no LK1 session running	{"k":"send","seq":2003,"res":"refused","why":"no_session"}
+gw	keep	SYNTH series of 5 events, 2000 ms apart	{"k":"adb_series","count":5}
+gw	keep	SYNTH refused: no LK1 session running	{"k":"send","res":"refused","why":"no_session"}
+gw	keep	SYNTH refused: release build	{"k":"send","res":"refused","why":"release_build"}
+gw	keep	SYNTH refused: no authenticated READY session	{"k":"send","res":"refused","why":"no_ready_session"}
+gw	keep	SYNTH refused: count 0 outside 1..100	{"k":"send","res":"refused","why":"count_out_of_range"}
+gw	keep	SYNTH refused: some refusal text a later build adds	{"k":"send","res":"refused","why":"other"}
+gw	keep	SYNTH stopped before seq=3: no authenticated READY session	{"k":"send","seq":3,"res":"refused","why":"no_ready_session"}
+gw	drop	SYNTH queued seq=3 t=813240446 session_ms=1912003 extra	-
+gw	drop	SYNTH acked seq=3 after_ms=85 (late)	-
+gw	drop	SYNTH not sent seq=6: a reason no whitelist row names	-
+gw	drop	SYNTH series armed id=2 events=11 first_in_ms=900000 exact=yes	-
+gw	drop	SYNTH series fire id=2 seq=2003 late_ms=412	-
+gw	drop	SYNTH history new prev=12	-
+gw	keep	LK1 state READY	{"k":"link","ev":"state","state":"READY"}
+gw	keep	LK1 state RECONNECTING	{"k":"link","ev":"state","state":"RECONNECTING"}
+gw	drop	LK1 state SOMEWHERE	-
+gw	keep	LK1 READY -> RECONNECTING on LinkLost	{"k":"link","ev":"transition","from":"READY","to":"RECONNECTING","on":"LinkLost"}
+gw	keep	LK1 CONNECTING -> RECONNECTING on Failed(phase=CONNECT)	{"k":"link","ev":"transition","from":"CONNECTING","to":"RECONNECTING","on":"Failed","phase":"CONNECT"}
+gw	keep	LK1 RECONNECTING -> AUTHENTICATING on reconnectSucceeded	{"k":"link","ev":"transition","from":"RECONNECTING","to":"AUTHENTICATING","on":"ReconnectSucceeded"}
+gw	drop	LK1 READY -> RECONNECTING on Something(free text from a peer)	-
+gw	drop	LK1 READY -> NOWHERE on LinkLost	-
+gw	keep	LK1 READY v1.2 send_limit=16384 B authenticated session=2	{"k":"link","ev":"ready","auth":"authenticated","n":2}
+gw	keep	LK1 READY v1.2 send_limit=16384 B UNAUTHENTICATED session=1	{"k":"link","ev":"ready","auth":"unauthenticated","n":1}
+gw	drop	LK1 READY v1.2 send_limit=16384 B authenticated session=2 after 812 ms	-
+gw	keep	LK1 Noise RECONNECT as responder	{"k":"link","ev":"handshake","mode":"RECONNECT","role":"responder","confirmed":false}
+gw	keep	LK1 Noise RECONNECT confirmed as responder: first record from the peer opened	{"k":"link","ev":"handshake","mode":"RECONNECT","role":"responder","confirmed":true}
+gw	keep	LK1 Noise PAIRING as responder: no keys for it	{"k":"link","ev":"handshake","mode":"PAIRING","role":"responder","confirmed":false}
+gw	drop	LK1 Noise PAIRING handshake steps as responder: msg1 12 ms	-
+gw	keep	LK1 handshake failed: decrypt error (synthetic reason text)	{"k":"link","ev":"handshake_failed"}
+gw	keep	LK1 AUTHENTICATING timer ran 4123 ms late: this side was paused, waiting another 10000 ms	{"k":"link","ev":"timer_late","what":"AUTHENTICATING","late_ms":4123}
+gw	keep	LK1 refresh timer ran 812 ms late: this side was paused, a link up queued behind it goes first	{"k":"link","ev":"timer_late","what":"refresh","late_ms":812}
+gw	keep	LK1 AUTHENTICATING limit fired 1520 ms late	{"k":"link","ev":"limit_late","what":"AUTHENTICATING","late_ms":1520}
+gw	keep	LK1 NEGOTIATING limit fired 2210 ms late	{"k":"link","ev":"limit_late","what":"NEGOTIATING","late_ms":2210}
+gw	keep	LK1 reconnect attempt 2: GATT setup limit fired 900 ms late	{"k":"link","ev":"limit_late","what":"gatt_setup","n":2,"late_ms":900}
+gw	keep	LK1 reconnect attempt 3: back-off timer fired 700 ms late	{"k":"link","ev":"limit_late","what":"backoff","n":3,"late_ms":700}
+gw	keep	LK1 reconnect attempt 2: timer ran 6000 ms late: this side was paused, the attempt continues	{"k":"link","ev":"timer_late","what":"reconnect","n":2,"late_ms":6000}
+gw	drop	LK1 READY limit fired 100 ms late	-
+gw	keep	LK1 probe deadline ran 5400 ms late: this side was paused, the Pong is awaited another 10000 ms	{"k":"link","ev":"probe_late","late_ms":5400}
+gw	keep	LK1 no Pong within 10000 ms: link quality dropped	{"k":"link","ev":"quality_dropped"}
+gw	keep	LK1 record received: link quality recovered	{"k":"link","ev":"quality_recovered"}
+gw	drop	LK1 no Pong within 10000 ms: link quality dropped (rssi -70)	-
+gw	keep	LK1 waiting for a new connection in 30000 ms (failure 3 in a row)	{"k":"link","ev":"idle_pause","ms":30000,"n":3}
+gw	keep	LK1 idle pause ended (pairing window opened) after 3 failure(s) in a row	{"k":"link","ev":"idle_pause_end"}
+gw	keep	LK1 reconnect attempt 1/6 in 2000 ms	{"k":"link","ev":"reconnect_attempt","n":1,"ms":2000}
+gw	drop	LK1 reconnect attempt 2: peer found during the back-off after 1 failed connection(s): connecting, the connect starts when the back-off ends, in 400 ms	-
+gw	keep	central connected (connection 3)	{"k":"link","ev":"central_on"}
+gw	keep	central disconnected	{"k":"link","ev":"central_off"}
+gw	drop	LK1 central connected again in RECONNECTING: ignored	-
+gw	keep	notifications enabled	{"k":"link","ev":"cccd_on"}
+gw	keep	notifications enabled (412 ms after the central connected)	{"k":"link","ev":"cccd_on","after_ms":412}
+gw	keep	notifications disabled	{"k":"link","ev":"cccd_off"}
+gw	drop	notifications enabled for a while	-
+gw	keep	advertising service	{"k":"link","ev":"adv_on"}
+gw	keep	advertising not started: Bluetooth is OFF	{"k":"link","ev":"adv_failed"}
+gw	keep	adapter off: link lost, GATT server closed (central=yes)	{"k":"link","ev":"adapter_off","central":true}
+gw	keep	adapter off: link lost, GATT server closed (central=no)	{"k":"link","ev":"adapter_off","central":false}
+gw	keep	adapter on: GATT server opened again	{"k":"link","ev":"adapter_on"}
+gw	keep	adapter on: GATT server opened again (attempt 2 of 4)	{"k":"link","ev":"adapter_on"}
+gw	keep	adapter on: GATT server not opened (status 133; attempt 1 of 4), next attempt in 2000 ms	{"k":"link","ev":"adapter_failed"}
+gw	keep	error: adapter on: GATT server not opened (status 133; attempt 4 of 4): Stop/Start is the manual recovery	{"k":"link","ev":"adapter_failed"}
+gw	keep	start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)	{"k":"link","ev":"session_start"}
+gw	keep	stopped	{"k":"link","ev":"session_stop"}
+gw	keep	start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service	{"k":"link","ev":"boot_start"}
+gw	keep	start: after boot skipped: no pairing stored	{"k":"link","ev":"boot_skip"}
+gw	drop	start: GATT server, unauthenticated LT1 echo test	-
+gw	drop	LK1 pairing confirmation code 123456	-
+gw	drop	error: Bluetooth permissions not granted	-
+gw	drop	error: advertising failed: code 3	-
+gw	drop	CMD sms_send op=7 accepted	-
+gw	drop	LK1 envelope SYNTHETIC_EVENT seq=12	-
+gw	drop	LK1 peer capabilities 3/12: TELEPHONY=AVAILABLE	-
+gw	drop	LK1 send failed: IOException	-
+gw	drop	ATT MTU 247 → unit 244 bytes	-
+gw	drop	LK1 HIST 0/42 {"v":1,"i":0,"k":"begin"}	-
+gw	drop	LK1 BLE FAILED (connect failed: synthetic text)	-
+gw	drop	LK1 link up: service discovery and subscribing within 10000 ms	-
+gw	drop		-
+ios	keep	LK1 process start: app=background protected_data=no	{"k":"proc","place":"background","pd":false,"dbg":false}
+ios	keep	LK1 process start: app=front protected_data=yes	{"k":"proc","place":"front","pd":true,"dbg":false}
+ios	drop	LK1 process start: app=front protected_data=maybe	-
+ios	keep	LK1 app front state=READY	{"k":"app","place":"front","state":"READY","became_active":false}
+ios	keep	LK1 app background state=RECONNECTING	{"k":"app","place":"background","state":"RECONNECTING","became_active":false}
+ios	keep	LK1 app front state=DISCONNECTED (became active)	{"k":"app","place":"front","state":"DISCONNECTED","became_active":true}
+ios	drop	LK1 app front state=READY (and more)	-
+ios	keep	LK1 state READY	{"k":"link","ev":"state","state":"READY"}
+ios	keep	LK1 READY -> RECONNECTING on linkLost	{"k":"link","ev":"transition","from":"READY","to":"RECONNECTING","on":"LinkLost"}
+ios	keep	LK1 CONNECTING -> RECONNECTING on failed(SimCompanionProtocol.LinkPhase.connect)	{"k":"link","ev":"transition","from":"CONNECTING","to":"RECONNECTING","on":"Failed","phase":"CONNECT"}
+ios	keep	LK1 RECONNECTING -> CONNECTING on Timeout	{"k":"link","ev":"transition","from":"RECONNECTING","to":"CONNECTING","on":"Timeout"}
+ios	drop	LK1 READY -> RECONNECTING on failed(SomethingElse.connect)	-
+ios	keep	LK1 READY v1.2 send_limit=16384 B authenticated session=1 after 812 ms	{"k":"link","ev":"ready","auth":"authenticated","n":1,"after_uptime_ms":812}
+ios	keep	LK1 READY v1.2 send_limit=16384 B authenticated session=2	{"k":"link","ev":"ready","auth":"authenticated","n":2}
+ios	keep	LK1 Noise RECONNECT as initiator	{"k":"link","ev":"handshake","mode":"RECONNECT","role":"initiator","confirmed":false}
+ios	keep	LK1 Noise RECONNECT confirmed as initiator: first record from the peer opened	{"k":"link","ev":"handshake","mode":"RECONNECT","role":"initiator","confirmed":true}
+ios	keep	LK1 handshake failed: synthetic reason	{"k":"link","ev":"handshake_failed"}
+ios	keep	LK1 CONNECTING timer ran 31000 ms late: this side was paused, waiting another 10000 ms	{"k":"link","ev":"timer_late","what":"CONNECTING","late_ms":31000}
+ios	keep	LK1 CONNECTING limit fired 2400 ms late	{"k":"link","ev":"limit_late","what":"CONNECTING","late_ms":2400}
+ios	keep	LK1 reconnect attempt 4: back-off timer fired 1200 ms late	{"k":"link","ev":"limit_late","what":"backoff","n":4,"late_ms":1200}
+ios	keep	LK1 reconnect attempt 1: GATT setup limit fired 650 ms late	{"k":"link","ev":"limit_late","what":"gatt_setup","n":1,"late_ms":650}
+ios	keep	LK1 reconnect attempt 1: timer ran 4000 ms late: this side was paused, the attempt continues	{"k":"link","ev":"timer_late","what":"reconnect","n":1,"late_ms":4000}
+ios	keep	LK1 probe deadline ran 7000 ms late: this side was paused, the Pong is awaited another 10000 ms	{"k":"link","ev":"probe_late","late_ms":7000}
+ios	keep	LK1 no Pong within 10000 ms: link quality dropped	{"k":"link","ev":"quality_dropped"}
+ios	keep	LK1 record received: link quality recovered	{"k":"link","ev":"quality_recovered"}
+ios	keep	LK1 reconnect attempt 2/6 in 4000 ms	{"k":"link","ev":"reconnect_attempt","n":2,"ms":4000}
+ios	keep	LK1 BLE SCANNING	{"k":"link","ev":"ble","phase":"SCANNING"}
+ios	keep	LK1 BLE CONNECTING	{"k":"link","ev":"ble","phase":"CONNECTING"}
+ios	keep	LK1 BLE FAILED (connect failed: The connection has timed out unexpectedly.)	{"k":"link","ev":"ble","phase":"FAILED"}
+ios	keep	LK1 BLE DISCONNECTED (synthetic detail text)	{"k":"link","ev":"ble","phase":"DISCONNECTED"}
+ios	drop	LK1 BLE peripheral passed over for 300000 ms after rejected handshakes (1 passed over); the scan goes on	-
+ios	keep	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=yes, 1 pending connect(s) kept	{"k":"link","ev":"restored","peripherals":1,"connected":0,"scan":true,"pending_kept":1}
+ios	keep	LK1 BLE state restored by iOS: 8 peripheral(s), 0 connected, scan=no, 8 pending connect(s) kept	{"k":"link","ev":"restored","peripherals":8,"connected":0,"scan":false,"pending_kept":8}
+ios	drop	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=maybe, 1 pending connect(s) kept	-
+ios	drop	LK1 BLE state restored by iOS: 1 peripheral(s), 0 connected, scan=yes, 1 pending connect(s) kept and more	-
+ios	keep	LK1 start requested	{"k":"link","ev":"start_requested","running":false}
+ios	keep	LK1 start requested: already running, nothing to do	{"k":"link","ev":"start_requested","running":true}
+ios	drop	LK1 start requested: synthetic other text	-
+ios	keep	LK1 BLE manager at process start: created in 3 ms; background time left 29 s	{"k":"link","ev":"ble_manager","made":"created","create_ms":3,"bg_left_s":29}
+ios	keep	LK1 BLE manager at process start: already there; background time left unlimited	{"k":"link","ev":"ble_manager","made":"already","bg_left_s":-1}
+ios	keep	LK1 BLE manager at process start: not created (Bluetooth not allowed yet); background time left 0 s	{"k":"link","ev":"ble_manager","made":"not_created","bg_left_s":0}
+ios	drop	LK1 BLE manager at process start: created in 3 ms	-
+ios	drop	LK1 BLE manager at process start: created in some ms; background time left 29 s	-
+ios	drop	LK1 BLE restored peripheral's pending connect ended before link up (synthetic): not a failed connection; scanning	-
+ios	drop	LK1 BLE SCANNINGX	-
+ios	keep	LK1 link up: service discovery and subscribing within 10000 ms	{"k":"link","ev":"link_up"}
+ios	drop	LK1 link up in READY: ignored	-
+ios	drop	LK1 link up again in CONNECTING: ignored	-
+ios	keep	LK1 stopped	{"k":"link","ev":"session_stop"}
+ios	keep	LK1 start: session with the Noise handshake (stored companion key, pairing paired)	{"k":"link","ev":"session_start"}
+ios	keep	LK1 start: session with the Noise handshake (debug fixture keys)	{"k":"link","ev":"session_start"}
+ios	drop	LK1 start: development session, NOT authenticated	-
+ios	keep	LK1 SYNTH recv seq=2001 state=READY authenticated=true app=locked-protected-data gw_session_ms=1912003	{"k":"recv","seq":2001,"gw_session_ms":1912003,"state":"READY","auth":true,"place":"locked-protected-data","pd":false,"lpm":false,"thermal":"nominal","bat":"unplugged","pct":80,"bg_left_s":-1,"dbg":false}
+ios	keep	LK1 SYNTH recv seq=3 state=DEGRADED authenticated=false app=front gw_session_ms=5	{"k":"recv","seq":3,"gw_session_ms":5,"state":"DEGRADED","auth":false,"place":"front","pd":false,"lpm":false,"thermal":"nominal","bat":"unplugged","pct":80,"bg_left_s":-1,"dbg":false}
+ios	drop	LK1 SYNTH recv seq=3 state=READY authenticated=true app=front gw_session_ms=5 extra	-
+ios	drop	LK1 SYNTH recv seq=3 state=READY authenticated=yes app=front gw_session_ms=5	-
+ios	keep	LK1 SYNTH notification posted seq=2001 ok=true	{"k":"post","seq":2001,"ok":true}
+ios	keep	LK1 SYNTH notification posted seq=2002 ok=false	{"k":"post","seq":2002,"ok":false}
+ios	keep	LK1 SYNTH notification not posted seq=2003: authorization=denied	{"k":"post","seq":2003,"ok":false,"auth":"denied"}
+ios	keep	LK1 SYNTH notification not posted seq=2004: authorization=not-determined	{"k":"post","seq":2004,"ok":false,"auth":"not-determined"}
+ios	keep	LK1 SYNTH notification settings seq=2001 authorization=authorized alert=enabled lock_screen=enabled center=enabled summary=disabled sound=not-supported	{"k":"nset","seq":2001,"authorization":"authorized","alert":"enabled","lock_screen":"enabled","center":"enabled","summary":"disabled","sound":"not-supported"}
+ios	drop	LK1 SYNTH notification settings seq=2001 authorization=authorized alert=on lock_screen=enabled center=enabled summary=disabled sound=enabled	-
+ios	drop	LK1 SYNTH notification authorization granted=true	-
+ios	drop	LK1 pairing confirmation code 123456	-
+ios	drop	LK1 CMD sms_send op=7 state=SENT	-
+ios	drop	LK1 PHONE sync page 3 rows=50	-
+ios	drop	LK1 NOTIFY sms id=12 posted	-
+ios	drop	LK1 CALLKIT report incoming ok	-
+ios	drop	LK1 PONG n=3 rtt=41.2 ms median=40.0 ms session=1	-
+ios	drop	LK1 HIST begin n=42 bytes=9876 queued=0 lost=0	-
+ios	drop	LK1 HIST 0/42 {"v":1,"i":0,"k":"begin"}	-
+ios	drop	LK1 HIST delivered seq=2001 gw_session_ms=1912003 date_ms=1796546700790	-
+ios	drop	LK1 HIST end n=42 digest=1234567890123456789 delivered=11 old_form=0	-
+ios	drop	LK1 HIST write failed count=1	-
+ios	drop	LK1 HIST new prev=12	-
+ios	drop	LK1 envelope received: ping(SimCompanionProtocol.SCv1_Ping)	-
+ios	drop	LK1 peer capabilities 3/12: telephony=AVAILABLE	-
+ios	drop	LK1 L2CAP app in front: offers accepted	-
+ios	drop	DIAG1 app active	-
+ios	drop	error: synthetic error text	-
+ios	drop		-

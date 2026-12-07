@@ -195,4 +195,52 @@ class SyntheticEventSenderTest {
         r.runTimers()
         assertEquals(listOf(1, 1), r.sent.map { it.syntheticEvent.seq })
     }
+
+    // ---- sendOne: one event of the BAT-1 timed series (its alarm; owner decision D26) ----
+
+    @Test
+    fun sendOneRefusesInAReleaseBuildWithItsSeq() {
+        val r = Rig(debug = false)
+        assertFalse(r.sender.sendOne(2003))
+        assertTrue(r.sent.isEmpty())
+        assertEquals(listOf("SYNTH not sent seq=2003: release build"), r.lines)
+    }
+
+    @Test
+    fun sendOneRefusesWithoutAnAuthenticatedReadySessionAndStopsNothing() {
+        val r = Rig(ready = false)
+        assertFalse(r.sender.sendOne(2001))
+        assertTrue(r.sent.isEmpty())
+        assertEquals(listOf("SYNTH not sent seq=2001: no authenticated READY session"), r.lines)
+        assertTrue("nothing scheduled: a refused event is never sent again", r.timers.isEmpty())
+        r.ready = true
+        r.runTimers()
+        assertTrue(r.sent.isEmpty())
+    }
+
+    @Test
+    fun sendOneLogsTheSameQueuedAndOutcomeLines() {
+        val r = Rig()
+        assertTrue(r.sender.sendOne(2002))
+        assertEquals(listOf(2002), r.sent.map { it.syntheticEvent.seq })
+        assertEquals(500L, r.sent.single().syntheticEvent.sentSessionMs)
+        assertTrue("one event: nothing chained", r.timers.isEmpty())
+        r.now += 85
+        r.answer(Acknowledgement.ACKNOWLEDGED)
+        assertEquals(listOf("SYNTH queued seq=2002 t=1000 session_ms=500", "SYNTH acked seq=2002 after_ms=85"), r.lines)
+        // The link's refusal says so with the seq, as in an adb series.
+        val refused = Rig(accept = false)
+        assertFalse(refused.sender.sendOne(2003))
+        assertEquals(listOf("SYNTH not sent seq=2003: the link refused it"), refused.lines)
+    }
+
+    @Test
+    fun sendOneNeverSupersedesAnAdbSeries() {
+        val r = Rig()
+        assertTrue(r.sender.start(3))
+        assertTrue(r.sender.sendOne(1001))
+        r.runTimers()
+        assertEquals(listOf(1, 1001, 2, 3), r.sent.map { it.syntheticEvent.seq })
+        assertTrue(r.lines.none { it.startsWith("SYNTH series of") && it != "SYNTH series of 3 events, 2000 ms apart" })
+    }
 }

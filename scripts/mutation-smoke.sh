@@ -159,11 +159,29 @@ zsh_suite() {
   [[ -n "$ZSH_BIN" ]] || return 3
   ( cd "$WT" && "$ZSH_BIN" scripts/mac/zsh-self-test.zsh >/dev/null 2>&1 )
 }
+# BAT-1 (docs/lab/BAT-1-design.md 10): the gateway's debug history in `:synthrun` (pure JVM: the whitelist, the record
+# encoder and its caps, the recorder's power record) and the timed series (SeriesPlan, SyntheticSeries: the plan's
+# bounds, arm, fire, next, end, stale, the wake and its guard; owner decision D26), no Android SDK needed.
+synthrun_suite() {
+  ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :synthrun:test >/dev/null 2>&1 )
+}
+# BAT-1: the controller's tap into the history and the debug build's history (src/debug: the file, the power facts, the
+# `sc_synthetic_history_new` extra), and the timed series in the app (the exact allow-while-idle alarm, the receiver
+# and its goAsync wake, the arm and stop extras once per launch, SyntheticEventSender.sendOne), also `:app`
+# (Robolectric): BLOCKED without the Android SDK like app_suite.
+battery_app_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
+      --tests '*DebugSyntheticRunTest*' --tests '*SeriesAlarmReceiverTest*' --tests '*MainActivitySeriesExtrasTest*' \
+      --tests '*SyntheticEventSenderTest*' --tests '*LinkTestControllerTapTest*' >/dev/null 2>&1 )
+}
+# BAT-1: the battery report's --self-test over synthetic records and lines (pure Python).
+battery_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lk1-battery-report.py --self-test >/dev/null 2>&1 ); }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
     lab_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
-    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|ui_suite|shell_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
+    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|ui_suite|shell_suite|battery_app_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
     sim_cases_suite|zsh_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
   esac
@@ -1169,6 +1187,24 @@ MUTATIONS=(
   "PA6|scripts/mac/lt1-ios-filter.awk|END {|0 {|report_suite"
   # (T2-4) The heartbeat is not written at the relay's first line (a relay that gives one line leaves it stale).
   "PA7|scripts/mac/lt1-ios-filter.awk|NR % 100 == 1 {|NR % 100 == 2 {|report_suite"
+  # (F17/F18) The lifecycle lines: a UUID is written as it is ...
+  "PA8|scripts/mac/lt1-ios-filter.awk|gsub(UUIDRE, \"<uuid>\", t); ||report_suite"
+  # ... an address-like group or a long hex run is ...
+  "PA9|scripts/mac/lt1-ios-filter.awk|gsub(ADDRRE, \"<addr>\", t); ||report_suite"
+  "PA10|scripts/mac/lt1-ios-filter.awk|gsub(HEXRE, \"<hex>\", t)|t = t|report_suite"
+  # ... another process's line naming the app is kept ...
+  "PA11|scripts/mac/lt1-ios-filter.awk|\$4 ~ /^runningboardd(|\$4 ~ /(|report_suite"
+  # ... another app's runningboardd line is kept ...
+  "PA12|scripts/mac/lt1-ios-filter.awk|index(\$0, \"simcompanion.companion\")|1|report_suite"
+  # ... an assertion without bluetooth is kept, or one with it is dropped ...
+  "PA13|scripts/mac/lt1-ios-filter.awk|(m ~ /assertion/ && m ~ /bluetooth/)|(m ~ /assertion/)|report_suite"
+  "PA14|scripts/mac/lt1-ios-filter.awk|(m ~ /assertion/ && m ~ /bluetooth/)|0|report_suite"
+  # ... the process field is written ...
+  "PA15|scripts/mac/lt1-ios-filter.awk|    sub(/^[^>]*>: /, \"\", t)|    t = t|report_suite"
+  # ... the message is not cut ...
+  "PA16|scripts/mac/lt1-ios-filter.awk|substr(t, 1, 400)|t|report_suite"
+  # ... or lines are written without sys.
+  "PA17|scripts/mac/lt1-ios-filter.awk|sys != \"\" && \$4 ~|\$4 ~|report_suite"
   # The run scripts' zsh behaviours (T2-5, SH1; zsh-self-test.zsh): MINUTES 0 is taken by capture-lt1.sh or by
   # lk1-background-start.sh ...
   "PC1|scripts/mac/capture-lt1.sh|[[ \$MIN == <1-> ]]|[[ \$MIN == <-> ]]|zsh_suite"
@@ -1177,7 +1213,7 @@ MUTATIONS=(
   "PC3|scripts/mac/capture-lt1.sh|[[ -f \$FILTER ]]|[[ -n \$FILTER ]]|zsh_suite"
   "PC4|scripts/mac/capture-lt1.sh|[[ -n \$PROG ]]|[[ -n x ]]|zsh_suite"
   # ... (SH1) each relay restart reads the filter file again (a file removed during the capture: no line kept) ...
-  "PC5|scripts/mac/capture-lt1.sh|-v cnt=\"\$COUNTS\" \"\$PROG\" &|-v cnt=\"\$COUNTS\" -f \"\$FILTER\" &|zsh_suite"
+  "PC5|scripts/mac/capture-lt1.sh|-v sys=\"\$SYS_LOG\" \"\$PROG\" &|-v sys=\"\$SYS_LOG\" -f \"\$FILTER\" &|zsh_suite"
   # ... lk1-background-run.sh's capture check says nothing when the report fails, finds the report by ${0:A:h} inside
   # its function (the function's name: the run's directory, not the script's), logs a line the report does not read,
   # or logs and notes an empty result.
@@ -1806,6 +1842,164 @@ MUTATIONS=(
   "KM30|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt| else call| else interval|media_suite"
   # ... or a new interval forgets the last arrival (a hold-up across the boundary is lost).
   "KM31|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/FrameTiming.kt|fun next(): FrameTiming = FrameTiming().also { it.last = last }|fun next(): FrameTiming = FrameTiming()|core_media_suite"
+  # BAT-1 (docs/lab/BAT-1-design.md 10), the timed series (owner decision D26): a gap below one minute is allowed ...
+  "KH1|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SeriesPlan.kt|        const val GAP_MIN_S = 60|        const val GAP_MIN_S = 1|synthrun_suite"
+  # ... the next alarm counts from the planned time, not the actual fire (a late fire shortens the silence) ...
+  "KH2|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        val at = t + gapMs|        val at = st.nextT + gapMs|synthrun_suite"
+  # ... the next alarm waits for the hand-off to the link (the design's "set in the outcome callback") ...
+  "KH3|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        scheduleNext(st, index, t)|        if (hold.released) scheduleNext(st, index, t)|synthrun_suite"
+  # ... an event with no link thread ends the fire: not recorded, and the series stops ...
+  "KH4|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        if (!posted) refuseNoSession(seq, hold)|        if (!posted) return|synthrun_suite"
+  # ... the alarm is inexact (a window instead of the planned time) ...
+  "KH5|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/SeriesAlarmReceiver.kt|        am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsedMs, pi)|        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsedMs, pi)|battery_app_suite"
+  # ... the wake is released before the link thread took the event ...
+  "KH6|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|            send.sendOne(seq) { hold.release() }|            send.sendOne(seq.also { hold.release() }) { }|synthrun_suite"
+  # ... an alarm of another series or index sends an event ...
+  "KH7|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        val st = states.load()?.takeIf { it.active && it.id == series && it.next == index }|        val st = states.load()|synthrun_suite"
+  # ... a release build arms ...
+  "KH12|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|                !debugBuild -> Refusal.RELEASE|                false -> Refusal.RELEASE|synthrun_suite"
+  # ... the alarm's receiver starts the link test's service (a session the owner did not start) ...
+  "KH14|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/SeriesAlarmReceiver.kt|        val run = LinkTestController.get(context).syntheticRun as? DebugSyntheticRun|        com.example.simcompanion.gateway.link.LinkTestService.start(context); val run = LinkTestController.get(context).syntheticRun as? DebugSyntheticRun|battery_app_suite"
+  # ... the arm and stop extras act again when the activity is recreated ...
+  "KH15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/MainActivity.kt|if (controller != null && launch) applyLaunch(controller, intent)|if (controller != null && !launch) controller.syntheticRun?.onLaunch(intent); if (controller != null && launch) applyLaunch(controller, intent)|battery_app_suite"
+  # ... sendOne starts an adb series of one event (superseding a running one, its seq lost) ...
+  "KH16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/SyntheticEventSender.kt|        return sendEvent(seq)|        return start(1)|battery_app_suite"
+  # ... the arm goes on without exact alarms ...
+  "KH22|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|                !exact -> Refusal.NOT_EXACT|                false -> Refusal.NOT_EXACT|synthrun_suite"
+  # ... the next alarm is set although exact alarms were taken away (the system would make it inexact or refuse) ...
+  "KH23|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        val set = alarms.exactAllowed() && try {|        val set = try {|synthrun_suite"
+  # ... no guard: a hand-off that never returns keeps the CPU awake ...
+  "KH24|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/SyntheticSeries.kt|        guard.after(GUARD_MS) { onGuard(hold, seq) }||synthrun_suite"
+  # ... the alarm's receiver is exported (any app could fire events) ...
+  "KH25|apps/android/app/src/debug/AndroidManifest.xml|            android:exported=\"false\" />|            android:exported=\"true\" />|battery_app_suite"
+  # ... the alarm's PendingIntent is mutable ...
+  "KH26|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/SeriesAlarmReceiver.kt|            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,|            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,|battery_app_suite"
+  # The histories: KH17 and KH18 are new. The gateway's whitelist lets every LK1 line in (the pairing check code, CMD
+  # lines) ...
+  "KH8|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/GatewayLineTap.kt|if (line.startsWith(\"LK1 idle pause ended (\")) return linkRec(\"idle_pause_end\")|if (line.startsWith(\"LK1 \")) return linkRec(\"idle_pause_end\")|synthrun_suite"
+  # ... F12's `limit fired` late-timer form is dropped ...
+  "KH9|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/GatewayLineTap.kt|LIMIT_LATE.matchEntire(line)?.let { m -> return linkRec(\"limit_late\", \"what\" to m.groupValues[1], \"late_ms\" to m.long(2)) }||synthrun_suite"
+  # ... a refusal's text (the line's tail) is kept in its field ...
+  "KH10|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/GatewayLineTap.kt|val why = REASONS[text] ?: if (COUNT_OUT_OF_RANGE.matches(text)) \"count_out_of_range\" else \"other\"|val why = REASONS[text] ?: text|synthrun_suite"
+  # ... link records ignore their soft cap ...
+  "KH11|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/RunHistory.kt|if (rec.kind in Caps.SOFT_KINDS && |if (false && |synthrun_suite"
+  # ... the power record's debugger fact is always false ...
+  "KH13|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/Power.kt|\"dbg\" to dbg,|\"dbg\" to false,|synthrun_suite"
+  # ... the controller's log() no longer feeds the history ...
+  "KH17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestController.kt|        syntheticRun?.onLogLine(line)||battery_app_suite"
+  # ... the debug build starts a new history at every launch, asked or not ...
+  "KH18|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt|if (intent.getBooleanExtra(EXTRA_HISTORY_NEW, false)) recorder.newHistory()|recorder.newHistory()|battery_app_suite"
+  # ... the iPhone tap lets every LK1 line in ...
+  "SH1|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|        if line == \"LK1 stopped\" { return link(\"session_stop\") }|        if line.hasPrefix(\"LK1 \") { return link(\"session_stop\") }|swift_suite"
+  # ... iPhone records always wait in the queue, even when the store can be written ...
+  "SH2|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|        if !queue.isEmpty { flush() }|        enqueue(p); return|swift_suite"
+  # ... records past the queue limit are lost without a gap record ...
+  "SH3|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|if queue.count < Self.queueLimit { queue.append(p) } else { lost += 1 }|if queue.count < Self.queueLimit { queue.append(p) }|swift_suite"
+  # ... the dump's digest leaves out each record's newline ...
+  "SH4|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|            h.add(CollectionOfOne(UInt8(0x0A)))||swift_suite"
+  # ... the dump numbers records from 1 ...
+  "SH5|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|out.append(\"LK1 HIST \\(k)/\\(records.count) |out.append(\"LK1 HIST \\(k + 1)/\\(records.count) |swift_suite"
+  # ... the notification is asked for before the receipt is noted (invariant I1) ...
+  "SH6|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|        note(line)|        defer { note(line) }|swift_suite"
+  # ... the notification id loses the gateway's session_ms ...
+  "SH7|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|\"\\(prefix)\\(seq)-\\(gwSessionMs)-\\(uptimeNs)\"|\"\\(prefix)\\(seq)-\\(uptimeNs)\"|swift_suite"
+  # ... the report matches an event by seq only (a seq used again in a later session) ...
+  "PH1|scripts/mac/lk1-battery-report.py|    return (seq, session_ms)|    return (seq, 0)|battery_report_suite"
+  # ... check C7 (clock order) never fails ...
+  "PH2|scripts/mac/lk1-battery-report.py|c7_bad = a_ms is not None|c7_bad = False|battery_report_suite"
+  # ... a bracket is the union of the intervals, not their intersection ...
+  "PH3|scripts/mac/lk1-battery-report.py|lo, hi = max(lo, l), min(hi, h)|lo, hi = min(lo, l), max(hi, h)|battery_report_suite"
+  # ... a log line's date is dropped (a run across midnight) ...
+  "PH4|scripts/mac/lk1-battery-report.py|d = dt.datetime(year, month, day, hh, mm, ss, us, tzinfo=tz)|d = dt.datetime(year, anchor.month, anchor.day, hh, mm, ss, us, tzinfo=tz)|battery_report_suite"
+  # ... an acked event without a recv record reads as not received (invariant I1) ...
+  "PH5|scripts/mac/lk1-battery-report.py|return \"unknown (acked at the gateway, no recv in the iPhone history)\"|return \"not received (no Pong by the deadline)\"|battery_report_suite"
+  # ... check C8's hex rule lets ids shorter than 32 digits through ...
+  "PH6|scripts/mac/lk1-battery-report.py|HEX_RUN = re.compile(r\"[0-9A-Fa-f]{12,}\")|HEX_RUN = re.compile(r\"[0-9A-Fa-f]{32,}\")|battery_report_suite"
+  # ... Doze counts as observed without any idle record ...
+  "PH7|scripts/mac/lk1-battery-report.py|observed = bool(deep) or any(r[\"k\"] == \"pw\" and r[\"deep\"] for r in win)|observed = True|battery_report_suite"
+  # ... the second gateway copy need not begin with the first ...
+  "PH8|scripts/mac/lk1-battery-report.py|prefix = b2.startswith(b1)|prefix = True|battery_report_suite"
+  # ... check C10 ignores the debugger fact ...
+  "PH9|scripts/mac/lk1-battery-report.py|if pw[\"dbg\"]:|if False:|battery_report_suite"
+  # ... or an exchange across the gateway's sleep is never flagged.
+  "PH10|scripts/mac/lk1-battery-report.py|if susp > SLEEP_IN_EXCHANGE_MS:|if False:|battery_report_suite"
+  # BAT-1 review fixes. The gateway's debug history lets an exception into the controller's log() ...
+  "KH19|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt|Log.w(LinkTestController.TAG, \"SYNTH history: a record was not written (\${e.javaClass.simpleName})\")|throw e|battery_app_suite"
+  # ... or into MainActivity's launch (a new history that throws) ...
+  "KH20|apps/android/app/src/debug/kotlin/com/example/simcompanion/gateway/synthrun/DebugSyntheticRun.kt|Log.w(LinkTestController.TAG, \"SYNTH history: no new history (\${e.javaClass.simpleName})\")|throw e|battery_app_suite"
+  # ... a failed rotation resets the current file's count (its next record is numbered 0 again) ...
+  "KH21|apps/android/synthrun/src/main/kotlin/com/example/simcompanion/synthrun/RunHistory.kt|            return null // the current file goes on: no reset of its count, bytes or caps||synthrun_suite"
+  # ... an iPhone append that fails before any write of the process (no file yet, before the first unlock) counts as a
+  # write failure and drops the record instead of keeping it in memory ...
+  "SH8|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|        if !confirmed { return .unavailable }||swift_suite"
+  # ... the iPhone's failed rotation resets the current file's count ...
+  "SH9|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|guard store.rotate() else { failed(); return previous }|if !store.rotate() { failed() }|swift_suite"
+  # (F17) The iPhone history's diagnostics rows: "already running" is recorded as a first start ...
+  "SH10|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|RunField(\"running\", .bool(!g[1].isEmpty))|RunField(\"running\", .bool(false))|swift_suite"
+  # ... "unlimited" background time is recorded as 0 s, not -1 ...
+  "SH11|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|.int(Int64(g[4]) ?? -1)|.int(Int64(g[4]) ?? 0)|swift_suite"
+  # ... or the restore's scan flag is recorded as yes.
+  "SH12|apps/ios/Sources/SimCompanionCore/SyntheticRunHistory.swift|RunField(\"scan\", .bool(g[3] == \"yes\"))|RunField(\"scan\", .bool(true))|swift_suite"
+  # ... the merge takes a dump whose begin line has queued or lost above 0 as complete, or the report its merged file ...
+  "PH11|scripts/mac/lk1-battery-report.py|    elif begin[\"queued\"] or begin[\"lost\"]:|    elif False:|battery_report_suite"
+  "PH12|scripts/mac/lk1-battery-report.py|        held = dinfo[\"queued\"] != 0 or dinfo[\"lost\"] != 0|        held = False|battery_report_suite"
+  # ... events after a gateway cap record are judged, or C3 does not say the history was capped ...
+  "PH13|scripts/mac/lk1-battery-report.py|        if cap_rec is not None and gw_idx[id(f)] > gw_idx[id(cap_rec)]:|        if False:|battery_report_suite"
+  "PH14|scripts/mac/lk1-battery-report.py|    if cap_rec is not None:|    if False:|battery_report_suite"
+  # ... the ring filter keeps a SYNTH line's reason text, or C8 lets a ring line outside the filter's form through ...
+  "PH15|scripts/mac/lk1-battery-report.py|            return line[:m.start(3)] + s.group(0)|            return line|battery_report_suite"
+  "PH16|scripts/mac/lk1-battery-report.py|    if loose:|    if False:|battery_report_suite"
+  # ... a record cut off in every one of 3 dumps still asks for another dump (exit 4, not 1) ...
+  "PH17|scripts/mac/lk1-battery-report.py|    elif torn_left and dumps >= TORN_DUMPS:|    elif False:|battery_report_suite"
+  # ... a record that does not validate is read anyway (the report stops with a KeyError) ...
+  "PH18|scripts/mac/lk1-battery-report.py|            continue  # a record that does not validate fails C1 and is left out of the analysis|            pass|battery_report_suite"
+  # ... no history at all is judged (exit 1) instead of BLOCKED, or the merge without its capture is not BLOCKED ...
+  "PH19|scripts/mac/lk1-battery-report.py|    if r1 is None and r2 is None and not ios_lines:|    if False:|battery_report_suite"
+  "PH20|scripts/mac/lk1-battery-report.py|        if lines is None:|        if False:|battery_report_suite"
+  # ... a queued send without its session_ms validates ...
+  "PH21|scripts/mac/lk1-battery-report.py|    if kind == \"send\" and rec.get(\"res\") == \"queued\":|    if False:|battery_report_suite"
+  # ... or the read-back keeps run-as's error text as the gateway history (adb exec-out exits 0).
+  "PH22|scripts/mac/lk1-battery-readback.sh|  if [[ \$first == \"{\" ]]; then|  if [[ -s \$1 ]]; then|zsh_suite"
+  # NF-2 (host-tested only): a Reply that no longer asks for an unlock by default (owner decision D27, NATIVE-FEEL §9
+  # Q1: a setting, off until the person turns it on), a repeated delivery of one response sent again, a second send
+  # for one reply, a reply on a guessed SIM ...
+  "NR1|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|public static let lockScreenReplyDefault = false|public static let lockScreenReplyDefault = true|swift_suite"
+  "NR2|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|guard !claimed.contains(key) else { return false }||swift_suite"
+  "NR3|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|state = .sending|state = .waiting(fetchAsked: true)|swift_suite"
+  "NR4|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return listed.count == 1 ? .use(listed[0]) : .unknown|return listed.first.map { ReplySim.use(\$0) } ?? .unknown|swift_suite"
+  # ... a wait for the session without its bound, a reply to whoever now holds a reused gateway id, an unconfirmed
+  # reply without a notice, a notice whose identifier and user info name different texts ...
+  "NR5|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|            if nowMs >= deadline {|            if false {|swift_suite"
+  "NR6|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if token(address: m.address) == want, sender(address: m.address) == from { return .address(m.address) }|return .address(m.address)|swift_suite"
+  "NR7|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .unconfirmed|case .noAnswer, .outcomeUnknown, .notReported, .failedAfterSubmit, .expiredAfterSend: return .none|swift_suite"
+  "NR8|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|let id = NotificationRoutes.decimal(m), id == idFromIdentifier,|let id = NotificationRoutes.decimal(m),|swift_suite"
+  # ... one thread for every conversation, or a token key replaced while it is there but cannot be read (before the first
+  # unlock), which would cut every earlier notice from its conversation.
+  "NR9|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return threadPrefix + token|return sharedThread|swift_suite"
+  "NR10|apps/ios/Sources/SimCompanionPhone/NoticeKeyFile.swift|if FileManager.default.fileExists(atPath: url.path) { return nil } // there, not readable now||swift_suite"
+  # NF-2 review round 2: ACCEPTED or SUBMITTED taken for a sent reply, a failure after the submission called "not
+  # sent", a send after iOS ended the background time, a reply dropped as a duplicate when Android reused the message
+  # id, a reply to a look-alike number (same last ten digits) once the text's row is gone, a send after Unpair.
+  "NR11|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .sentReported, .deliveryReported, .completed: return .sent|case .accepted, .submitted, .sentReported, .deliveryReported, .completed: return .sent|swift_suite"
+  "NR12|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|return !progressed && Self.failedBeforeSubmission.contains(issue) ? .refused : .failedAfterSubmit|return .refused|swift_suite"
+  "NR13|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        state = .finished(o) // no send after the expiry||swift_suite"
+  "NR14|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|delivered: delivered.timeIntervalSince1970,|delivered: 0,|swift_suite"
+  "NR15|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|if sender(address: a) == from { return .address(a) } // exactly the sender, not the conversation's newest|return .address(a)|swift_suite"
+  "NR16|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|        if facts.pairing != pairing { return finish(.forgotten) }||swift_suite"
+  # NF-2 review round 3: a tapped draft's composer addressed to the conversation's newest address (a look-alike's), a
+  # second tap that replaces a waiting draft, and a failure counted "not sent" though a segment was counted sent or the
+  # operation was seen SUBMITTED.
+  "NR17|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|return conversation(route.conversation, in: conversations) == nil ? .waiting : .unmatched|return conversation(route.conversation, in: conversations).map { ThreadOpen.thread(conversationID: \$0.id, address: \$0.address) } ?? .waiting|swift_suite"
+  "NR18|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|targets.append(target)|targets = [target]|swift_suite"
+  "NR19|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|facts.segmentsSent > 0) {|false) {|swift_suite"
+  "NR20|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|segmentsSent > 0) ?? .expiredAfterSend|false) ?? .expiredAfterSend|swift_suite"
+  "NR21|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .submitted, .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|case .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|swift_suite"
+  # NF-2 review round 4: a fifth tap that evicts the sheet on screen (the head) instead of the oldest target not shown,
+  # and a "Not confirmed" draft put in the exact-sender composer.
+  "NR22|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|guard let i = targets.firstIndex(where: { \$0.id != shown }) else { return target }|guard let i = targets.indices.first else { return target }|swift_suite"
+  "NR23|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|        if route.replyClass == .unconfirmed { return .unconfirmed } // it may have gone out: never in a composer||swift_suite"
+  # NF-2, owner decision D27: the setting off and the Reply still asks no unlock (the mapping ignores the setting).
+  "NR24|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|lockScreenReply ? [] : [.authenticationRequired]|[]|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
@@ -1815,7 +2009,7 @@ if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr 
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

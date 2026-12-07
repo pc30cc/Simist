@@ -19,6 +19,8 @@ rootProject.name = "sim-companion-android"
 // Pure JVM modules: build and test on any host with a JDK (no Android SDK needed).
 include(":protocol")
 include(":core")
+// BAT-1 battery-run tooling (docs/lab/BAT-1-design.md 3.5): the gateway's debug history; `debugImplementation` only.
+include(":synthrun")
 // Kotlin binding of the Rust secure-session spike (ADR-0005 candidate A, PROPOSED). Its tests build
 // the host library with cargo first; nothing else depends on it yet.
 include(":securesession")

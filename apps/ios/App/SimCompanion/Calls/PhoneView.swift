@@ -11,6 +11,8 @@ struct PhoneView: View {
     let phone: PhoneCenter
     enum Page: Hashable { case recents, contacts, keypad }
     @State private var page = Page.recents
+    /// NF-2 (D27): the warning before "Reply from the Lock Screen without unlocking" is turned on.
+    @State private var confirmLockScreenReply = false
 
     var body: some View {
         let _ = phone.version
@@ -54,6 +56,14 @@ struct PhoneView: View {
                         Label("calls.setting.recents", systemImage: "clock.arrow.circlepath")
                     }
                     .disabled(!phone.systemCallScreen || !phone.systemCallScreenAvailable) // switch 2 needs switch 1
+                    // NF-2, owner decision D27: off by default; turning it on asks first, turning it off does not. The
+                    // second line says what happens now.
+                    Toggle(isOn: Binding(get: { phone.lockScreenReply },
+                                         set: { on in if on { confirmLockScreenReply = true } else { phone.lockScreenReply = false } })) {
+                        Text("messages.setting.lock_screen_reply")
+                        Text(LocalizedStringKey(phone.lockScreenReply ? "messages.setting.lock_screen_reply.on"
+                                                                      : "messages.setting.lock_screen_reply.off"))
+                    }
                     Button { phone.refresh() } label: { Label("calls.refresh", systemImage: "arrow.clockwise") }
                 } label: {
                     Image(systemName: "ellipsis.circle").accessibilityLabel(Text("calls.more"))
@@ -61,6 +71,12 @@ struct PhoneView: View {
             }
         }
         .sheet(isPresented: Binding(get: { phone.showUssd }, set: { phone.showUssd = $0 })) { UssdSheet(phone: phone) }
+        .alert("messages.setting.lock_screen_reply.confirm.title", isPresented: $confirmLockScreenReply) {
+            Button("messages.setting.lock_screen_reply.confirm.turn_on", role: .destructive) { phone.lockScreenReply = true }
+            Button("messages.setting.lock_screen_reply.confirm.cancel", role: .cancel) {}
+        } message: {
+            Text("messages.setting.lock_screen_reply.confirm.message")
+        }
         .onAppear { phone.screenOpened() }
     }
 }

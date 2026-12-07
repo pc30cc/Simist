@@ -115,6 +115,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.zxing.core) // gateway pairing QR (ADR-0007); Apache-2.0
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // BAT-1 battery-run history (docs/lab/BAT-1-design.md 3.5): debug variants only (src/debug wires it; src/release has
+    // a factory that returns null), so no release variant has it on its classpath (scripts/mac/check-release-clean.sh).
+    debugImplementation(project(":synthrun"))
 
     // LAB-001: the shell-uid helper classes, packed only into the `.lab` flavor (never development/production). The
     // lab app does not call them in-process (they run as the shell uid via app_process); it needs HelperAuth/Frames to

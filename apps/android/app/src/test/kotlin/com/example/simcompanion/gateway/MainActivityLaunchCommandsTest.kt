@@ -16,6 +16,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowLog
 
 /**
  * Every launch command of MainActivity acts exactly once per launch: at a fresh launch, and for each `am start` into the
@@ -42,6 +43,11 @@ import org.robolectric.android.controller.ActivityController
  *   and [LinkTestController.unpairForLaunch], which count the presses (no Keystore-sealed pairing here). That the
  *   default seams call the stored pairing is not tested.
  * - `sc_synthetic_event`: the controller's `SYNTH refused: no LK1 session running` line (no session runs here).
+ * - `sc_synthetic_history_new` (BAT-1, read by the debug build's history only, src/debug DebugSyntheticRun): its own
+ *   `SYNTH history new prev=N` line under SCLinkTest (Robolectric's log; the history logs it past the controller's log).
+ * - `sc_synthetic_series`, `sc_synthetic_series_stop` (the BAT-1 timed series, debug builds only): the series' own
+ *   `SYNTH series refused: no LK1 session running` and `SYNTH series stop: no series active` lines (no session runs
+ *   here, so no series is armed; MainActivitySeriesExtrasTest arms one).
  * The tests run the development debug variant, so BuildConfig.DEBUG is true and the debug-only extras are honoured.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -59,7 +65,17 @@ class MainActivityLaunchCommandsTest(private val extra: String) {
             MainActivity.EXTRA_PAIRING_CANCEL,
             MainActivity.EXTRA_PAIRING_UNPAIR,
             MainActivity.EXTRA_SYNTHETIC_EVENT,
+            HISTORY_NEW,
+            SERIES,
+            SERIES_STOP,
         ).map { arrayOf<Any>(it) }
+
+        /** DebugSyntheticRun.EXTRA_HISTORY_NEW, spelled out: that class exists in debug variants only. */
+        private const val HISTORY_NEW = "sc_synthetic_history_new"
+
+        /** DebugSyntheticRun.EXTRA_SERIES and EXTRA_SERIES_STOP, spelled out (debug variants only). */
+        private const val SERIES = "sc_synthetic_series"
+        private const val SERIES_STOP = "sc_synthetic_series_stop"
 
         // Synthetic fixture values, made for this test only.
         private val STATIC_HEX = "11".repeat(32)
@@ -104,6 +120,19 @@ class MainActivityLaunchCommandsTest(private val extra: String) {
         }
     }
 
+    /**
+     * The debug run's own lines that start with [prefix] (`SYNTH history new prev=`, `SYNTH series …`) in Robolectric's
+     * log since the last call (it persists across processes).
+     */
+    private inner class HistoryLines(private val prefix: String = "SYNTH history new prev=") : () -> Int {
+        private var seen = 0
+
+        override fun invoke(): Int {
+            val n = ShadowLog.getLogsForTag(LinkTestController.TAG).count { it.msg.startsWith(prefix) }
+            return (n - seen).also { seen = n }
+        }
+    }
+
     private fun serviceStarts(): Int = generateSequence { shadowOf(app).nextStartedService }.count()
 
     private val command: Command = when (extra) {
@@ -144,6 +173,12 @@ class MainActivityLaunchCommandsTest(private val extra: String) {
             { putExtra(MainActivity.EXTRA_SYNTHETIC_EVENT, 1) },
             taken = LogLines { it.startsWith("SYNTH ") },
         )
+        HISTORY_NEW -> Command({ putExtra(HISTORY_NEW, true) }, taken = HistoryLines())
+        SERIES -> Command(
+            { putExtra(SERIES, "settle=120;gaps=60") },
+            taken = HistoryLines("SYNTH series refused: no LK1 session running"),
+        )
+        SERIES_STOP -> Command({ putExtra(SERIES_STOP, true) }, taken = HistoryLines("SYNTH series stop: no series active"))
         else -> error("no command $extra")
     }
 

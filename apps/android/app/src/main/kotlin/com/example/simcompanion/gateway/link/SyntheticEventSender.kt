@@ -19,6 +19,11 @@ import com.example.simcompanion.protocol.v1.SyntheticEvent
  * 20261205-125741: in B4 that line followed a failed notification for an event that never left the phone, and in B3
  * nothing showed that a sent event's acknowledgement never came. No user data; never an SMS or a call.
  *
+ * [sendOne] sends one event of the BAT-1 timed series (its alarm, owner decision D26) with the series' seq (1000·id + k):
+ * the same checks, record, probe and lines as one event of [start], refused as `SYNTH not sent seq=N: release build` or
+ * `…: no authenticated READY session` (never sent again), and it never touches an adb series (nothing superseded,
+ * nothing chained or scheduled).
+ *
  * Pure: time, scheduling and sending are injected (runs on the link Handler thread in the app).
  */
 class SyntheticEventSender(
@@ -59,12 +64,30 @@ class SyntheticEventSender(
         return true
     }
 
+    /** One event of the timed series with its [seq]; false when refused (logged with its seq) or the link refused it. */
+    fun sendOne(seq: Int): Boolean {
+        if (!debugBuild) {
+            log("SYNTH not sent seq=$seq: release build")
+            return false
+        }
+        if (!authenticatedReady()) {
+            log("SYNTH not sent seq=$seq: no authenticated READY session")
+            return false
+        }
+        return sendEvent(seq)
+    }
+
     private fun sendNext(series: Int, seq: Int, count: Int) {
         if (series != run) return
         if (!authenticatedReady()) {
             log("SYNTH stopped before seq=$seq: no authenticated READY session")
             return
         }
+        if (sendEvent(seq) && seq < count) schedule(gapMs) { sendNext(series, seq + 1, count) }
+    }
+
+    /** Sends event [seq] and logs `SYNTH queued …` then its outcome, or `SYNTH not sent seq=…: the link refused it`. */
+    private fun sendEvent(seq: Int): Boolean {
         var sessionMs = -1L
         // The outcome is logged after the "queued" line even if it were reported inside the send (the driver never does).
         var queuedAt: Long? = null
@@ -78,13 +101,13 @@ class SyntheticEventSender(
         }
         if (!ok) {
             log("SYNTH not sent seq=$seq: the link refused it")
-            return
+            return false
         }
         val at = nowMs()
         log("SYNTH queued seq=$seq t=$at session_ms=$sessionMs")
         queuedAt = at
         early?.let { logOutcome(seq, at, it) }
-        if (seq < count) schedule(gapMs) { sendNext(series, seq + 1, count) }
+        return true
     }
 
     private fun logOutcome(seq: Int, queuedAt: Long, outcome: LinkDriver.Acknowledgement) = log(

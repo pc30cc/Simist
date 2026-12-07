@@ -1,0 +1,8 @@
+capture 20261207-083150
+08:31:55 gateway update to 257be67 (adb install -r: data and Keystore record kept; apk sha256 cb9e00a5569ffa21)
+gateway update rc=0 (Success)
+08:32:05 gateway session start sent (try 1) rc=0
+08:32:07 gateway session started (try 1)
+08:32:07 iPhone update to 257be67 (devicectl install of the same bundle id: data and Keychain kept; no uninstall)
+iPhone update rc=0 (dylib sha256 bf62a8cc0bc5787e)
+start done: the owner opens the iPhone app, waits for READY, allows test-event notifications; then lk1-background-run.sh

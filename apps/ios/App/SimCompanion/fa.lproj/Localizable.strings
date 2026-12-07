@@ -192,3 +192,25 @@
 "messages.show_earlier" = "نمایش پیام‌های قدیمی‌تر";
 "messages.time.today" = "امروز";
 "messages.time.yesterday" = "دیروز";
+
+/* NF-2: Reply on a text notification and the "Not sent" notice (debug builds).
+   Persian: DRAFT, marked for native review (DECISIONS D21 (4)); not reviewed yet. */
+"messages.notification.reply" = "پاسخ";
+"messages.reply.not_sent.title %@" = "پاسخ به %@ ارسال نشد";
+"messages.reply.not_sent.title_unknown" = "پاسخ ارسال نشد";
+"messages.reply.not_sent.subtitle" = "چیزی فرستاده نشد. برای باز کردن آن در گفت‌وگو و ارسال دوباره ضربه بزنید.";
+"messages.reply.unconfirmed.title %@" = "ارسال پاسخ به %@ تأیید نشد";
+"messages.reply.unconfirmed.title_unknown" = "ارسال پاسخ تأیید نشد";
+"messages.reply.unconfirmed.subtitle" = "ممکن است فرستاده شده باشد. پیش از ارسال دوباره، گفت‌وگو را بررسی کنید.";
+"messages.open_thread.waiting" = "این گفت‌وگو وقتی نمایش داده می‌شود که گوشی اندروید آن را از راه لینک امن بفرستد. پاسخی که ارسال نشد در پایین آمده است.";
+"messages.open_thread.unmatched" = "این گفت‌وگو با شماره‌ای که پیامک از آن آمده بود تطبیق داده نشد، پس پاسخی از اینجا به آن نشانی فرستاده نمی‌شود. متن شما در پایین است: آن را کپی کنید تا از گفت‌وگوی درست بفرستید.";
+"messages.open_thread.unconfirmed" = "ممکن است این پاسخ فرستاده شده باشد، پس در جای نوشتن پیام گذاشته نمی‌شود. اول گفت‌وگو را بررسی کنید؛ برای ارسال دوباره، پیام تازه‌ای بنویسید. متن شما در پایین است.";
+/* NF-2, owner decision D27: "Reply from the Lock Screen without unlocking" (development toggle in PhoneView).
+   Persian: DRAFT, marked for native review (DECISIONS D21 (4)); not reviewed yet. */
+"messages.setting.lock_screen_reply" = "پاسخ از صفحهٔ قفل بدون باز کردن قفل";
+"messages.setting.lock_screen_reply.off" = "خاموش: پیش از فرستادن پاسخی که از اعلان پیامک می‌دهید، iOS از شما می‌خواهد قفل این آیفون را باز کنید.";
+"messages.setting.lock_screen_reply.on" = "روشن: پاسخی که از اعلان پیامک می‌دهید حتی وقتی این آیفون قفل است فرستاده می‌شود.";
+"messages.setting.lock_screen_reply.confirm.title" = "پاسخ بدون باز کردن قفل؟";
+"messages.setting.lock_screen_reply.confirm.message" = "در این صورت هر کسی که آیفون قفل‌شدهٔ شما را در دست داشته باشد می‌تواند با پاسخ دادن به یک اعلان، از سیم‌کارت گوشی اندروید شما پیامک بفرستد. فقط اگر این را می‌پذیرید آن را روشن کنید.";
+"messages.setting.lock_screen_reply.confirm.turn_on" = "روشن شود";
+"messages.setting.lock_screen_reply.confirm.cancel" = "لغو";

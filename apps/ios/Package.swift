@@ -27,7 +27,9 @@ let package = Package(
             name: "SimCompanionProtocol",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
-        .target(name: "SimCompanionCore"),
+        // Capabilities; in debug builds also the BAT-1 test history (SyntheticRunHistory.swift, `#if DEBUG`), which reads
+        // the LinkState and LinkPhase names from SimCompanionProtocol.
+        .target(name: "SimCompanionCore", dependencies: ["SimCompanionProtocol"]),
         // The companion's catalogue client (WS-C): typed commands, pending operations, the observable model.
         .target(name: "SimCompanionCommands", dependencies: ["SimCompanionProtocol"]),
         // The iPhone's calls and messages logic (WS-I): number and text helpers, the conversation store, the CallKit
@@ -64,7 +66,7 @@ let package = Package(
         .executableTarget(name: "sc-difftool", dependencies: ["SimCompanionWireSemantics", "SimCompanionProtocol"]),
         .testTarget(name: "SimCompanionProtocolTests",
                     dependencies: ["SimCompanionProtocol", "SimCompanionWireSemantics", "SimCompanionCommands"]),
-        .testTarget(name: "SimCompanionCoreTests", dependencies: ["SimCompanionCore"]),
+        .testTarget(name: "SimCompanionCoreTests", dependencies: ["SimCompanionCore", "SimCompanionProtocol"]),
         .testTarget(name: "SimCompanionCommandsTests", dependencies: ["SimCompanionCommands", "SimCompanionProtocol"]),
         .testTarget(name: "SimCompanionPhoneTests",
                     dependencies: ["SimCompanionPhone", "SimCompanionCommands", "SimCompanionProtocol"]),
