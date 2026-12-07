@@ -194,9 +194,9 @@ is promised (several touch platform limits), and calling features stay under G2/
   T1–T16 of ADR-0010.
 - **It must feel as if the SIM were in the iPhone (D25).** Plan `docs/product/NATIVE-FEEL.md` (kb-fa/11): each item
   with its honest limit; NF-1 done (above); NF-2 (reply from the notification) and later items after the UI branch.
-- **Call audio, audio r2 (2026-12-06/07; D18, D23).** U1–U4, U6 and U8 merged (TR #209, #211; host only); the U6
-  gate failed (13 bounds), so U7 is not started and needs a new rule design; U5 (gateway timing, lab only) in
-  progress. The commercial route is ADR-0011 (PROPOSED; eight owner decisions, kb-fa 04 row 15).
+- **Call audio, audio r2 (2026-12-06/07; D18, D23).** U1–U6 and U8 merged (TR #209, #211, #214; host only); the U6
+  gate failed (13 bounds), so U7 is not started and needs a new rule design; U5 (gateway timing, lab only: the
+  capture backlog guard measures only by default) merged 45531de. The commercial route is ADR-0011 (PROPOSED; eight owner decisions, kb-fa 04 row 15).
 - **Customer account (D24).** Web admin and reseller panel in a separate session (`claude/admin-panel`, ADR-0012);
   sign-in in the gateway's development debug build (`claude/android-signin`, ADR-0013 PROPOSED), not merged until
   the owner agrees (kb-fa 04 row 17).

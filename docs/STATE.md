@@ -120,7 +120,9 @@
       G2-MEDIA run tooling); U1, U3, U4 and U6 merged 844fd0a (TR #211: a send queue that drops stale media before
       sealing, engine recovery in one budget, mute before capture, the r2 playout rules prototyped with the trace check
       pinned). **The U6 gate FAILED (13 bounds), so U7 (changing the pinned jitter buffer) is not started.** U5
-      (gateway timing, lab only) is in progress on `claude/audio-r2-u5`. G2-MEDIA stays BLOCKED.
+      (gateway timing, lab only) merged 45531de (TR #214: frame timing figures, a codec warm-up before the MEDIA offer,
+      the lab helper's capture backlog guard measuring only unless a lab launch extra asks it to trim). Host only; nothing
+      of it has run on a phone. G2-MEDIA stays BLOCKED.
     - D25 (it must feel as if the SIM were in the iPhone): plan `docs/product/NATIVE-FEEL.md` and kb-fa/11 (merged
       28cf965), with honest limits per item.
     - D21 (UI before the core is complete, debug builds only): branches `claude/ws-u-ui*`, not merged.
@@ -289,9 +291,10 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
      phone); for the admin panel: a server, DNS for the chosen domain, a mail service, a payment provider and the
      reseller commission terms.
 2. **Next tasks (BACKLOG "Plan"):**
-   - 2026-12-07: merge U5 after review (the Mac build of main with the D22 calls and contacts and the audio r2 glue is
-     done, TR #212); review the sign-in branch and adapt `check-lab-isolation.sh` to it at merge (exact
-     permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
+   - 2026-12-07: done: F12/F13 merged (3931ac5, TR #213), U5 merged (45531de, TR #214). Next: a Mac build of main
+     (the F12 fixes and U5; build only), needed before the B9 ×3 + B13 re-run with the owner; the sign-in branch is reviewed and ready
+     (d75dc68, kb-fa/04 row 17) and is merged only after the owner agrees (its `check-lab-isolation.sh` already checks
+     the exact permission list per variant); then the UI branches (D21) with the D22 Settings screens; NF-2 and later D25 items.
    - Review and merge the workstreams started 2026-12-04 for the owner's request "call control, messages and two-way
      audio like 2tell-old": WS-I (phase 1 merged, TR #145; round 2 merged, TR #149), WS-M (merged, TR #147: LAB-001 lab helper, `.lab`
      flavor `com.example.simcompanion.gateway.lab`; its H2–H5 runs need a live call with the owner),
