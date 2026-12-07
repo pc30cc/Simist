@@ -34,7 +34,7 @@
 "recovery.cannot_reach.detail" = "یہ باتیں دیکھیں:";
 "recovery.tip.nearby" = "آپ کا Android فون قریب ہے۔";
 "recovery.tip.bluetooth" = "دونوں فونز پر Bluetooth آن ہے۔";
-"recovery.tip.running" = "\U200FAndroid فون پر SIM Companion چل رہا ہے۔";
+"recovery.tip.running" = "\U200FAndroid فون پر SIM Companion کھلا ہے اور اس کا لنک آن ہے۔";
 "recovery.link_stopped" = "اس iPhone پر لنک رکا ہوا ہے";
 "recovery.link_stopped.detail" = "ابھی آپ کا Android فون تلاش نہیں ہو رہا۔";
 "recovery.start_on_development_screens" = "فی الحال لنک ڈیولپمنٹ اسکرینز سے شروع کریں۔";
@@ -303,7 +303,7 @@
 "welcome.fact.no_server" = "کچھ بھی کسی سرور سے نہیں گزرتا۔";
 "action.set_up" = "سیٹ اپ کریں";
 "pair.title" = "اپنے Android فون سے جوڑا بنائیں";
-"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں اور «نیا ڈیزائن (پیش منظر)» منتخب کریں۔ «یہ فون سیٹ اپ کریں» پر ٹیپ کریں، اس کے مراحل پر عمل کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔";
+"pair.step.open" = "اپنے Android فون پر SIM Companion کے آئیکن کو دبا کر رکھیں اور «نیا ڈیزائن (پیش منظر)» منتخب کریں۔ «یہ فون سیٹ اپ کریں» پر ٹیپ کریں، اس کے مراحل پر عمل کریں، پھر «iPhone کا جوڑا بنائیں» پر ٹیپ کریں۔ اگر «ایک iPhone کے ساتھ جوڑا بن گیا» دکھائی دے تو پہلے وہیں «یہ iPhone بھول جائیں» پر ٹیپ کریں۔";
 "pair.step.scan" = "آپ کا Android فون جو کوڈ دکھائے اسے اسکین کریں۔";
 "action.scan" = "کوڈ اسکین کریں";
 "pair.waiting.detail" = "یہ مکمل ہونے تک دونوں فون قریب رکھیں۔";
@@ -321,7 +321,7 @@
 "scan.denied.title" = "کیمرے کی اجازت نہیں ہے";
 "scan.denied.detail" = "کوڈ اسکین کرنے کے لیے ترتیبات میں SIM Companion کو کیمرے کی اجازت دیں۔";
 "forget.title" = "کیا اپنا Android فون بھول جائیں؟";
-"forget.message" = "یہ iPhone جوڑا بھول جاتا ہے اور جو کچھ اس نے کاپی کیا تھا اسے حذف کر دیتا ہے: پیغامات، کال ہسٹری، رابطے اور اس ایپ کی اطلاعات۔ دوبارہ لنک کرنے کے لیے دوبارہ جوڑا بنائیں۔";
+"forget.message" = "یہ iPhone جوڑا بھول جاتا ہے اور جو کچھ اس نے کاپی کیا تھا اسے حذف کر دیتا ہے: پیغامات، کال ہسٹری، رابطے اور اس ایپ کی اطلاعات۔ اپنے Android فون پر بھی یہ iPhone بھول جائیں۔ دوبارہ لنک کرنے کے لیے دوبارہ جوڑا بنائیں۔";
 "forget.confirm" = "بھول جائیں";
 "forget.keep" = "رہنے دیں";
 "share.title" = "آپ کا Android فون کیا شیئر کرتا ہے";

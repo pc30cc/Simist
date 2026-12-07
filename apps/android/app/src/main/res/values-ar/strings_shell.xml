@@ -99,7 +99,7 @@
     <string name="shell_status_link_failed_detail">تعذّر على هذا الهاتف بدء الربط عبر Bluetooth.</string>
     <string name="shell_status_try_again">إعادة المحاولة</string>
     <string name="shell_status_waiting_title">في انتظار جهاز iPhone</string>
-    <string name="shell_status_waiting_detail">الربط قيد التشغيل. افتح SIM Companion على جهاز iPhone القريب.</string>
+    <string name="shell_status_waiting_detail">الربط قيد التشغيل. حاليًا، ابدأ الربط على جهاز iPhone من شاشات التطوير في SIM Companion.</string>
     <string name="shell_status_linked_title">مرتبط بجهاز iPhone</string>
     <string name="shell_status_linked_detail">يستخدم الإقران المحفوظ</string>
     <string name="shell_card_iphone">&#x200F;iPhone</string>

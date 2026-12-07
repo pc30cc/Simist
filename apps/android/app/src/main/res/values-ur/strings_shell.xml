@@ -95,7 +95,7 @@
     <string name="shell_status_link_failed_detail">یہ فون Bluetooth کے ذریعے لنک شروع نہیں کر سکا۔</string>
     <string name="shell_status_try_again">دوبارہ کوشش کریں</string>
     <string name="shell_status_waiting_title">آپ کے iPhone کا انتظار ہے</string>
-    <string name="shell_status_waiting_detail">لنک آن ہے۔ قریب موجود اپنے iPhone پر SIM Companion کھولیں۔</string>
+    <string name="shell_status_waiting_detail">لنک آن ہے۔ فی الحال اپنے iPhone پر SIM Companion کی ڈیولپمنٹ اسکرینز سے لنک شروع کریں۔</string>
     <string name="shell_status_linked_title">آپ کے iPhone سے لنک شدہ</string>
     <string name="shell_status_linked_detail">محفوظ جوڑا استعمال ہو رہا ہے</string>
     <string name="shell_card_iphone">&#x200F;iPhone</string>

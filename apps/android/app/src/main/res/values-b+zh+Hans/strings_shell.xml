@@ -90,7 +90,7 @@
     <string name="shell_status_link_failed_detail">此手机未能通过 Bluetooth 开启关联。</string>
     <string name="shell_status_try_again">重试</string>
     <string name="shell_status_waiting_title">正在等待你的 iPhone</string>
-    <string name="shell_status_waiting_detail">关联已开启。请在附近的 iPhone 上打开 SIM Companion。</string>
+    <string name="shell_status_waiting_detail">关联已开启。目前请在 iPhone 上 SIM Companion 的开发界面中启动关联。</string>
     <string name="shell_status_linked_title">已与你的 iPhone 关联</string>
     <string name="shell_status_linked_detail">正在使用已保存的配对</string>
     <string name="shell_card_iphone">iPhone</string>

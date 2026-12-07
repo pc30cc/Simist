@@ -91,7 +91,7 @@
     <string name="shell_status_link_failed_detail">Bu telefon bağlantıyı Bluetooth üzerinden başlatamadı.</string>
     <string name="shell_status_try_again">Tekrar dene</string>
     <string name="shell_status_waiting_title">iPhone\'unuz bekleniyor</string>
-    <string name="shell_status_waiting_detail">Bağlantı açık. Yakındaki iPhone\'unuzda SIM Companion\'ı açın.</string>
+    <string name="shell_status_waiting_detail">Bağlantı açık. Şimdilik bağlantıyı iPhone\'unuzda SIM Companion\'ın geliştirme ekranlarından başlatın.</string>
     <string name="shell_status_linked_title">iPhone\'unuzla bağlantı etkin</string>
     <string name="shell_status_linked_detail">Kayıtlı eşleştirme kullanılıyor</string>
     <string name="shell_card_iphone">iPhone</string>

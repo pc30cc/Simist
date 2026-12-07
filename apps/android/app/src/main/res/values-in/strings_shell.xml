@@ -50,7 +50,7 @@
     <string name="shell_pair_again_body">Ponsel ini tidak dapat membaca pemasangan yang tersimpan. Pasangkan lagi iPhone Anda.</string>
     <string name="shell_pair_qr_description">Kode pemasangan untuk iPhone Anda</string>
     <string name="shell_pair_needs_nearby">Izinkan perangkat sekitar terlebih dahulu.</string>
-    <string name="shell_paired_title">Terpasang dengan iPhone</string>
+    <string name="shell_paired_title">Dipasangkan dengan iPhone</string>
     <string name="shell_paired_body">iPhone Anda tersimpan di ponsel ini.</string>
     <string name="shell_access_title">Akses telepon dan pesan</string>
     <string name="shell_access_body">Opsional. Pilih apa yang dapat dipakai iPhone Anda. Anda dapat mengubahnya nanti.</string>
@@ -90,11 +90,11 @@
     <string name="shell_status_link_failed_detail">Ponsel ini tidak dapat memulai tautan lewat Bluetooth.</string>
     <string name="shell_status_try_again">Coba lagi</string>
     <string name="shell_status_waiting_title">Menunggu iPhone Anda</string>
-    <string name="shell_status_waiting_detail">Tautan aktif. Buka SIM Companion di iPhone Anda yang berada di dekat sini.</string>
+    <string name="shell_status_waiting_detail">Tautan aktif. Untuk sementara, mulai tautan di iPhone Anda dari layar pengembangan SIM Companion.</string>
     <string name="shell_status_linked_title">Tertaut ke iPhone Anda</string>
     <string name="shell_status_linked_detail">Memakai pemasangan yang tersimpan</string>
     <string name="shell_card_iphone">iPhone</string>
-    <string name="shell_iphone_paired">Terpasang</string>
+    <string name="shell_iphone_paired">Dipasangkan</string>
     <string name="shell_forget_iphone">Lupakan iPhone ini</string>
     <string name="shell_forget_title">Lupakan iPhone ini?</string>
     <string name="shell_forget_body">Ponsel ini menghapus pemasangannya dan berhenti tertaut dengan iPhone Anda. Di iPhone Anda, lupakan juga ponsel ini.</string>

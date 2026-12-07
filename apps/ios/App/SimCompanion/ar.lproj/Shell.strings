@@ -35,7 +35,7 @@
 "recovery.cannot_reach.detail" = "تحقّق من الآتي:";
 "recovery.tip.nearby" = "هاتف Android قريب منك.";
 "recovery.tip.bluetooth" = "\U200FBluetooth قيد التشغيل على كلا الهاتفين.";
-"recovery.tip.running" = "تطبيق SIM Companion يعمل على هاتف Android.";
+"recovery.tip.running" = "تطبيق SIM Companion مفتوح على هاتف Android والربط فيه قيد التشغيل.";
 "recovery.link_stopped" = "الربط متوقف على جهاز iPhone هذا";
 "recovery.link_stopped.detail" = "لا يجري البحث عن هاتف Android الآن.";
 "recovery.start_on_development_screens" = "حاليًا، ابدأ الربط من شاشات التطوير.";
@@ -304,7 +304,7 @@
 "welcome.fact.no_server" = "لا يمر أي شيء عبر خادم.";
 "action.set_up" = "إعداد";
 "pair.title" = "الإقران مع هاتف Android";
-"pair.step.open" = "على هاتف Android، المس أيقونة SIM Companion مع الاستمرار، واختر «التصميم الجديد (معاينة)». اضغط على «إعداد هذا الهاتف» واتبع الخطوات، ثم اضغط على «إقران جهاز iPhone».";
+"pair.step.open" = "على هاتف Android، المس أيقونة SIM Companion مع الاستمرار، واختر «التصميم الجديد (معاينة)». اضغط على «إعداد هذا الهاتف» واتبع الخطوات، ثم اضغط على «إقران جهاز iPhone». إذا ظهر «تم الإقران مع جهاز iPhone»، فاضغط هناك أولًا على «نسيان جهاز iPhone هذا».";
 "pair.step.scan" = "امسح رمز الإقران الذي يعرضه هاتف Android.";
 "action.scan" = "مسح الرمز";
 "pair.waiting.detail" = "أبقِ الهاتفين قريبين حتى تنتهي العملية.";
@@ -322,7 +322,7 @@
 "scan.denied.title" = "الكاميرا غير مسموح بها";
 "scan.denied.detail" = "لمسح الرمز، اسمح باستخدام الكاميرا لتطبيق SIM Companion في الإعدادات.";
 "forget.title" = "هل تريد نسيان هاتف Android؟";
-"forget.message" = "ينسى جهاز iPhone هذا الإقران ويحذف ما نسخه: الرسائل وسجل المكالمات وجهات الاتصال وإشعارات هذا التطبيق. للربط مرة أخرى، أعِد الإقران.";
+"forget.message" = "ينسى جهاز iPhone هذا الإقران ويحذف ما نسخه: الرسائل وسجل المكالمات وجهات الاتصال وإشعارات هذا التطبيق. على هاتف Android، انسَ جهاز iPhone هذا أيضًا. للربط مرة أخرى، أعِد الإقران.";
 "forget.confirm" = "نسيان";
 "forget.keep" = "إبقاء";
 "share.title" = "ما يشاركه هاتف Android";

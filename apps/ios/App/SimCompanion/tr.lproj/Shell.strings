@@ -33,7 +33,7 @@
 "recovery.cannot_reach.detail" = "Şunları kontrol edin:";
 "recovery.tip.nearby" = "Android telefonunuz yakında.";
 "recovery.tip.bluetooth" = "Her iki telefonda da Bluetooth açık.";
-"recovery.tip.running" = "SIM Companion, Android telefonda çalışıyor.";
+"recovery.tip.running" = "SIM Companion, Android telefonda açık ve bağlantısı da açık.";
 "recovery.link_stopped" = "Bu iPhone'da bağlantı durduruldu";
 "recovery.link_stopped.detail" = "Şu anda Android telefonunuz aranmıyor.";
 "recovery.start_on_development_screens" = "Şimdilik bağlantıyı geliştirme ekranlarından başlatın.";
@@ -302,7 +302,7 @@
 "welcome.fact.no_server" = "Hiçbir şey bir sunucudan geçmez.";
 "action.set_up" = "Kur";
 "pair.title" = "Android telefonunuzla eşleştirin";
-"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun.";
+"pair.step.open" = "Android telefonunuzda SIM Companion simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun. Bir iPhone ile eşleştirildi yazıyorsa önce orada Bu iPhone'u unut düğmesine dokunun.";
 "pair.step.scan" = "Android telefonunuzun gösterdiği kodu tarayın.";
 "action.scan" = "Kodu tara";
 "pair.waiting.detail" = "Bu işlem bitene kadar iki telefonu yakın tutun.";
@@ -320,7 +320,7 @@
 "scan.denied.title" = "Kameraya izin verilmedi";
 "scan.denied.detail" = "Kodu taramak için Ayarlar'da SIM Companion'a kamera izni verin.";
 "forget.title" = "Android telefonunuz unutulsun mu?";
-"forget.message" = "Bu iPhone eşleştirmeyi unutur ve kopyaladıklarını siler: mesajlar, arama geçmişi, kişiler ve bu uygulamanın bildirimleri. Yeniden bağlantı için yeniden eşleştirin.";
+"forget.message" = "Bu iPhone eşleştirmeyi unutur ve kopyaladıklarını siler: mesajlar, arama geçmişi, kişiler ve bu uygulamanın bildirimleri. Android telefonunuzda da bu iPhone'u unutun. Yeniden bağlantı için yeniden eşleştirin.";
 "forget.confirm" = "Unut";
 "forget.keep" = "Koru";
 "share.title" = "Android telefonunuzun paylaştıkları";

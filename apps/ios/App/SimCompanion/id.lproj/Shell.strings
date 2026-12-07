@@ -25,14 +25,14 @@
 "recovery.unpaired_on_android" = "Pemasangan dihapus di ponsel Android Anda";
 "recovery.unpaired_on_android.detail" = "Ponsel Android Anda tidak lagi menyimpan pemasangan ini. Pasangkan lagi untuk memakainya.";
 "recovery.link_not_usable" = "Ponsel Android Anda tidak bisa menerima permintaan dari sini";
-"recovery.link_not_usable.detail" = "Kedua ponsel sudah saling menemukan, tetapi iPhone ini tidak bisa mengirim permintaan melalui tautan ini. SIM Companion di ponsel Android Anda mungkin terlalu lama untuk iPhone ini.";
+"recovery.link_not_usable.detail" = "Kedua ponsel sudah saling menemukan, tetapi iPhone ini tidak bisa mengirim permintaan melalui tautan ini. Versi SIM Companion di ponsel Android Anda mungkin sudah terlalu lama untuk iPhone ini.";
 "recovery.reconnecting" = "Menautkan ulang";
 "recovery.looking" = "Mencari ponsel Android Anda";
 "recovery.cannot_reach" = "Ponsel Android Anda tidak terjangkau";
 "recovery.cannot_reach.detail" = "Periksa hal berikut:";
 "recovery.tip.nearby" = "Ponsel Android Anda ada di dekat Anda.";
 "recovery.tip.bluetooth" = "Bluetooth menyala di kedua ponsel.";
-"recovery.tip.running" = "SIM Companion berjalan di ponsel Android.";
+"recovery.tip.running" = "SIM Companion terbuka di ponsel Android dan tautannya aktif.";
 "recovery.link_stopped" = "Tautan dihentikan di iPhone ini";
 "recovery.link_stopped.detail" = "Saat ini ponsel Android Anda tidak sedang dicari.";
 "recovery.start_on_development_screens" = "Untuk sementara, mulai tautan di layar pengembangan.";
@@ -124,7 +124,7 @@
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "Tidak tertaut ke ponsel Android Anda. Tidak ada yang dikirim.";
-"issue.protocol_too_old" = "SIM Companion di ponsel Android Anda terlalu lama untuk ini. Tidak ada yang dikirim.";
+"issue.protocol_too_old" = "Versi SIM Companion di ponsel Android Anda sudah terlalu lama untuk ini. Tidak ada yang dikirim.";
 "issue.feature_not_served" = "Ponsel Android Anda tidak menyediakan ini saat ini. Tidak ada yang dikirim.";
 "issue.invalid_number" = "Nomor ini tidak valid. Tidak ada yang dikirim.";
 "issue.service_code_refused" = "Kode dengan * atau # tidak bisa dipanggil sebagai nomor. Tidak ada yang dikirim.";
@@ -301,7 +301,7 @@
 "welcome.fact.no_server" = "Tidak ada yang melewati server.";
 "action.set_up" = "Siapkan";
 "pair.title" = "Pasangkan dengan ponsel Android Anda";
-"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone.";
+"pair.step.open" = "Di ponsel Android Anda, sentuh lama ikon SIM Companion, lalu pilih Desain baru (pratinjau). Ketuk Siapkan ponsel ini, ikuti langkahnya, lalu ketuk Pasangkan iPhone. Jika muncul Dipasangkan dengan iPhone, ketuk Lupakan iPhone ini di sana terlebih dahulu.";
 "pair.step.scan" = "Pindai kode yang ditampilkan ponsel Android Anda.";
 "action.scan" = "Pindai kode";
 "pair.waiting.detail" = "Dekatkan kedua ponsel sampai proses ini selesai.";
@@ -319,7 +319,7 @@
 "scan.denied.title" = "Kamera tidak diizinkan";
 "scan.denied.detail" = "Untuk memindai kode, izinkan kamera untuk SIM Companion di Pengaturan.";
 "forget.title" = "Lupakan ponsel Android Anda?";
-"forget.message" = "iPhone ini melupakan pemasangan dan menghapus yang telah disalinnya: pesan, riwayat panggilan, kontak, dan notifikasi aplikasi ini. Untuk bertaut lagi, pasangkan lagi.";
+"forget.message" = "iPhone ini melupakan pemasangan dan menghapus yang telah disalinnya: pesan, riwayat panggilan, kontak, dan notifikasi aplikasi ini. Di ponsel Android Anda, lupakan juga iPhone ini. Untuk bertaut lagi, pasangkan lagi.";
 "forget.confirm" = "Lupakan";
 "forget.keep" = "Pertahankan";
 "share.title" = "Yang dibagikan ponsel Android Anda";

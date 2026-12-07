@@ -33,7 +33,7 @@
 "recovery.cannot_reach.detail" = "请检查以下几点：";
 "recovery.tip.nearby" = "你的 Android 手机就在附近。";
 "recovery.tip.bluetooth" = "两部手机都已打开 Bluetooth。";
-"recovery.tip.running" = "SIM Companion 正在 Android 手机上运行。";
+"recovery.tip.running" = "SIM Companion 已在 Android 手机上打开，并且其关联已开启。";
 "recovery.link_stopped" = "此 iPhone 上的关联已停止";
 "recovery.link_stopped.detail" = "目前没有在查找你的 Android 手机。";
 "recovery.start_on_development_screens" = "目前请在开发界面中启动关联。";
@@ -302,7 +302,7 @@
 "welcome.fact.no_server" = "所有内容都不经过服务器。";
 "action.set_up" = "开始设置";
 "pair.title" = "与你的 Android 手机配对";
-"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。";
+"pair.step.open" = "在 Android 手机上，按住 SIM Companion 图标，选择“新设计（预览）”。轻点“设置此手机”并按步骤操作，然后轻点“配对 iPhone”。如果显示“已与 iPhone 配对”，请先在那里轻点“忘记此 iPhone”。";
 "pair.step.scan" = "扫描你的 Android 手机显示的配对码。";
 "action.scan" = "扫描配对码";
 "pair.waiting.detail" = "在完成之前，请让两部手机保持靠近。";
@@ -320,7 +320,7 @@
 "scan.denied.title" = "未允许使用相机";
 "scan.denied.detail" = "要扫描配对码，请在“设置”中允许 SIM Companion 使用相机。";
 "forget.title" = "要忘记你的 Android 手机吗？";
-"forget.message" = "此 iPhone 会忘记该配对，并删除已复制的内容：信息、通话记录、联系人以及此应用的通知。要重新关联，请重新配对。";
+"forget.message" = "此 iPhone 会忘记该配对，并删除已复制的内容：信息、通话记录、联系人以及此应用的通知。也请在 Android 手机上忘记此 iPhone。要重新关联，请重新配对。";
 "forget.confirm" = "忘记";
 "forget.keep" = "保留";
 "share.title" = "你的 Android 手机共享的内容";

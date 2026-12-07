@@ -34,7 +34,7 @@
 "recovery.cannot_reach.detail" = "Check these:";
 "recovery.tip.nearby" = "Your Android phone is nearby.";
 "recovery.tip.bluetooth" = "Both phones have Bluetooth on.";
-"recovery.tip.running" = "SIM Companion is running on the Android phone.";
+"recovery.tip.running" = "SIM Companion is open on the Android phone and its link is on.";
 "recovery.link_stopped" = "Link stopped on this iPhone";
 "recovery.link_stopped.detail" = "Nothing is looking for your Android phone.";
 "recovery.start_on_development_screens" = "For now, start the link on the development screens.";
@@ -303,7 +303,7 @@
 "welcome.fact.no_server" = "Nothing goes through a server.";
 "action.set_up" = "Set up";
 "pair.title" = "Pair with your Android phone";
-"pair.step.open" = "On your Android phone, touch and hold the SIM Companion icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone.";
+"pair.step.open" = "On your Android phone, touch and hold the SIM Companion icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone. If it shows Paired with an iPhone, tap Forget this iPhone there first.";
 "pair.step.scan" = "Scan the code your Android phone shows.";
 "action.scan" = "Scan the code";
 "pair.waiting.detail" = "Keep both phones close until this finishes.";
@@ -321,7 +321,7 @@
 "scan.denied.title" = "The camera isn't allowed";
 "scan.denied.detail" = "To scan the code, allow the camera for SIM Companion in Settings.";
 "forget.title" = "Forget your Android phone?";
-"forget.message" = "This iPhone forgets the pairing and deletes what it copied: messages, call history, contacts and this app's notifications. To link again, pair again.";
+"forget.message" = "This iPhone forgets the pairing and deletes what it copied: messages, call history, contacts and this app's notifications. On your Android phone, forget this iPhone too. To link again, pair again.";
 "forget.confirm" = "Forget";
 "forget.keep" = "Keep";
 "share.title" = "What your Android phone shares";
