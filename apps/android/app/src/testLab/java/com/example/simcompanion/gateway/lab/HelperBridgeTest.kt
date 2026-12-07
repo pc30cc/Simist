@@ -125,7 +125,9 @@ class HelperBridgeTest {
         val watch = LabBridgeHolder.observe { changes.incrementAndGet() }
         try {
             helperSocket!!.close() // the helper process ended: the bridge closes itself
-            waitFor("holder cleared") { LabBridgeHolder.bridge == null }
+            // The holder is cleared on the bridge's reader thread just before its observers are told, so wait for both.
+            waitFor("holder cleared and observers told") { LabBridgeHolder.bridge == null && changes.get() > 0 }
+            Thread.sleep(50)
             assertEquals("observers hear the change once (the media glue stops offering MEDIA)", 1, changes.get())
             // A bridge closing after a newer one was set leaves the newer one in the holder.
             val newer = HelperBridge(server.localPort, token)
@@ -162,11 +164,14 @@ class HelperBridgeTest {
     @Test
     fun theReaderThreadDeliversDownlinkAtUrgentAudioPriority() {
         val (b, _) = connected()
-        val seen = LinkedBlockingQueue<Pair<String, Int>>()
-        b.onDownlink = { seen.put(Thread.currentThread().name to Process.getThreadPriority(0)) }
-        synchronized(this) { Frames.write(helperOut!!, Frames.DOWN, Frames.bytes(ShortArray(320))) }
-        assertEquals(HelperBridge.RX_THREAD to Process.THREAD_PRIORITY_URGENT_AUDIO, seen.poll(5, TimeUnit.SECONDS))
-        assertEquals(0, Process.getThreadPriority(0))
-        b.close()
+        try {
+            val seen = LinkedBlockingQueue<Pair<String, Int>>()
+            b.onDownlink = { seen.put(Thread.currentThread().name to Process.getThreadPriority(0)) }
+            synchronized(this) { Frames.write(helperOut!!, Frames.DOWN, Frames.bytes(ShortArray(320))) }
+            assertEquals(HelperBridge.RX_THREAD to Process.THREAD_PRIORITY_URGENT_AUDIO, seen.poll(5, TimeUnit.SECONDS))
+            assertEquals(0, Process.getThreadPriority(0))
+        } finally {
+            b.close()
+        }
     }
 }
