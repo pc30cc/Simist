@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "famous",
+  "default": false,
+  "store_eligible": false,
+  "name": "Famousby",
+  "android": {
+    "application_id": "test.example.famous.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.famous.companion"
+  },
+  "link": {
+    "family_id": "Fam",
+    "qr_prefix": "FXPB-FAM:",
+    "ble": {
+      "service_uuid": "68ee8a10-292f-42db-ac62-59d3008c808e",
+      "characteristic_companion_to_gateway_uuid": "68ee8a11-292f-42db-ac62-59d3008c808e",
+      "characteristic_gateway_to_companion_uuid": "68ee8a12-292f-42db-ac62-59d3008c808e",
+      "characteristic_discovery_info_uuid": "68ee8a13-292f-42db-ac62-59d3008c808e"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

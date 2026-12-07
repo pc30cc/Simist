@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "harbr",
+  "default": false,
+  "store_eligible": false,
+  "name": "Harbor",
+  "android": {
+    "application_id": "test.example.harbr.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.harbr.companion"
+  },
+  "link": {
+    "family_id": "harbr",
+    "qr_prefix": "FXPB-HARBR:",
+    "ble": {
+      "service_uuid": "10e1d010-86fd-4025-9dd6-27cabe8ac20e",
+      "characteristic_companion_to_gateway_uuid": "10e1d011-86fd-4025-9dd6-27cabe8ac20e",
+      "characteristic_gateway_to_companion_uuid": "10e1d012-86fd-4025-9dd6-27cabe8ac20e",
+      "characteristic_discovery_info_uuid": "10e1d013-86fd-4025-9dd6-27cabe8ac20e"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

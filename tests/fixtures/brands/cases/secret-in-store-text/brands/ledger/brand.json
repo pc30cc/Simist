@@ -1,0 +1,38 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "ledger",
+  "default": false,
+  "store_eligible": false,
+  "name": "Ledgerholm",
+  "android": {
+    "application_id": "test.example.ledger.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.ledger.companion"
+  },
+  "link": {
+    "family_id": "ledger",
+    "qr_prefix": "FXPB-LEDGER:",
+    "ble": {
+      "service_uuid": "e39a8e10-4027-4133-8182-893772a3864b",
+      "characteristic_companion_to_gateway_uuid": "e39a8e11-4027-4133-8182-893772a3864b",
+      "characteristic_gateway_to_companion_uuid": "e39a8e12-4027-4133-8182-893772a3864b",
+      "characteristic_discovery_info_uuid": "e39a8e13-4027-4133-8182-893772a3864b"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": [
+      "en"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "about": "an entitlements file with keychain-access-groups",
+  "exit": 1,
+  "codes": [
+    "isolation"
+  ]
+}

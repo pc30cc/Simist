@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 2,
+  "brand_id": "future",
+  "default": false,
+  "store_eligible": false,
+  "name": "Futuremead",
+  "android": {
+    "application_id": "test.example.future.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.future.companion"
+  },
+  "link": {
+    "family_id": "future",
+    "qr_prefix": "FXPB-FUTURE:",
+    "ble": {
+      "service_uuid": "e695c110-54d8-4b07-b349-c8ceaf32ee2a",
+      "characteristic_companion_to_gateway_uuid": "e695c111-54d8-4b07-b349-c8ceaf32ee2a",
+      "characteristic_gateway_to_companion_uuid": "e695c112-54d8-4b07-b349-c8ceaf32ee2a",
+      "characteristic_discovery_info_uuid": "e695c113-54d8-4b07-b349-c8ceaf32ee2a"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

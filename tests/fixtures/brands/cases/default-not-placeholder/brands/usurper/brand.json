@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "usurper",
+  "default": true,
+  "store_eligible": false,
+  "name": "Usurpwick",
+  "android": {
+    "application_id": "test.example.usurper.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.usurper.companion"
+  },
+  "link": {
+    "family_id": "usurper",
+    "qr_prefix": "FXPB-USURPER:",
+    "ble": {
+      "service_uuid": "26175510-d99c-4b8e-b726-766320c1255e",
+      "characteristic_companion_to_gateway_uuid": "26175511-d99c-4b8e-b726-766320c1255e",
+      "characteristic_gateway_to_companion_uuid": "26175512-d99c-4b8e-b726-766320c1255e",
+      "characteristic_discovery_info_uuid": "26175513-d99c-4b8e-b726-766320c1255e"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

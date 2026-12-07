@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "under",
+  "default": false,
+  "store_eligible": false,
+  "name": "Underholt",
+  "android": {
+    "application_id": "test.example.under.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.under_score.companion"
+  },
+  "link": {
+    "family_id": "under",
+    "qr_prefix": "FXPB-UNDER:",
+    "ble": {
+      "service_uuid": "6941e910-4136-4984-bcb3-5163aab080e0",
+      "characteristic_companion_to_gateway_uuid": "6941e911-4136-4984-bcb3-5163aab080e0",
+      "characteristic_gateway_to_companion_uuid": "6941e912-4136-4984-bcb3-5163aab080e0",
+      "characteristic_discovery_info_uuid": "6941e913-4136-4984-bcb3-5163aab080e0"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

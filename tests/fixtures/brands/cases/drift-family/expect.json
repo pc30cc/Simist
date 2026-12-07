@@ -1,0 +1,8 @@
+{
+  "about": "the placeholder given a family id (today's prologue binds none)",
+  "exit": 1,
+  "codes": [
+    "placeholder_drift",
+    "qr_prefix"
+  ]
+}

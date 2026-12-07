@@ -1,0 +1,7 @@
+{
+  "about": "another brand's bundle id (and so its App Group)",
+  "exit": 1,
+  "codes": [
+    "ios_id_dup"
+  ]
+}

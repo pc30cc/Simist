@@ -1,0 +1,37 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "teamer",
+  "default": false,
+  "store_eligible": false,
+  "name": "Teamerdale",
+  "android": {
+    "application_id": "test.example.teamer.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.teamer.companion"
+  },
+  "link": {
+    "family_id": "teamer",
+    "qr_prefix": "FXPB-TEAMER:",
+    "ble": {
+      "service_uuid": "fa756210-086a-4dde-b9cc-534e2493fb95",
+      "characteristic_companion_to_gateway_uuid": "fa756211-086a-4dde-b9cc-534e2493fb95",
+      "characteristic_gateway_to_companion_uuid": "fa756212-086a-4dde-b9cc-534e2493fb95",
+      "characteristic_discovery_info_uuid": "fa756213-086a-4dde-b9cc-534e2493fb95"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  },
+  "team_id": "ZZ00FIXTUR"
+}

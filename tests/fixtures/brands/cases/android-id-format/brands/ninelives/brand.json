@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "ninelives",
+  "default": false,
+  "store_eligible": false,
+  "name": "Ninelives",
+  "android": {
+    "application_id": "test.example.9lives.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.ninelives.companion"
+  },
+  "link": {
+    "family_id": "ninelives",
+    "qr_prefix": "FXPB-NINELIVES:",
+    "ble": {
+      "service_uuid": "90196610-5149-4239-83da-7dbc777c552f",
+      "characteristic_companion_to_gateway_uuid": "90196611-5149-4239-83da-7dbc777c552f",
+      "characteristic_gateway_to_companion_uuid": "90196612-5149-4239-83da-7dbc777c552f",
+      "characteristic_discovery_info_uuid": "90196613-5149-4239-83da-7dbc777c552f"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

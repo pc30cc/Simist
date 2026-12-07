@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "bases",
+  "default": false,
+  "store_eligible": false,
+  "name": "Basemarch",
+  "android": {
+    "application_id": "test.example.bases.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.bases.companion"
+  },
+  "link": {
+    "family_id": "bases",
+    "qr_prefix": "FXPB-BASES:",
+    "ble": {
+      "service_uuid": "d7ba0510-e4b2-4731-a814-66291111a447",
+      "characteristic_companion_to_gateway_uuid": "d7ba0511-e4b2-4731-a814-66291111a447",
+      "characteristic_gateway_to_companion_uuid": "d7ba0512-e4b2-4731-a814-66291111a447",
+      "characteristic_discovery_info_uuid": "f8401713-2871-4786-a30d-15acac422e64"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

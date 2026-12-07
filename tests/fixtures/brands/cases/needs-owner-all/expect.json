@@ -1,0 +1,21 @@
+{
+  "about": "a store-eligible brand with no owner item yet: exit 4",
+  "exit": 4,
+  "codes": [
+    "needs_icons",
+    "needs_store_text",
+    "needs_privacy_url",
+    "needs_support_url",
+    "needs_domain"
+  ],
+  "also": [
+    {
+      "args": [
+        "--brand",
+        "lumen"
+      ],
+      "exit": 0,
+      "codes": []
+    }
+  ]
+}

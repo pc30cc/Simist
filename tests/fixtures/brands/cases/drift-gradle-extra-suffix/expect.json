@@ -1,0 +1,7 @@
+{
+  "about": "a new applicationIdSuffix outside the flavours (a new derived id)",
+  "exit": 1,
+  "codes": [
+    "placeholder_drift"
+  ]
+}

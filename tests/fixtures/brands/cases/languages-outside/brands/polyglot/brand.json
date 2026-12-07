@@ -1,0 +1,41 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "polyglot",
+  "default": false,
+  "store_eligible": false,
+  "name": "Polyglotby",
+  "android": {
+    "application_id": "test.example.polyglot.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.polyglot.companion"
+  },
+  "link": {
+    "family_id": "polyglot",
+    "qr_prefix": "FXPB-POLYGLOT:",
+    "ble": {
+      "service_uuid": "56f80b10-dace-4e84-95a1-0c36aab39408",
+      "characteristic_companion_to_gateway_uuid": "56f80b11-dace-4e84-95a1-0c36aab39408",
+      "characteristic_gateway_to_companion_uuid": "56f80b12-dace-4e84-95a1-0c36aab39408",
+      "characteristic_discovery_info_uuid": "56f80b13-dace-4e84-95a1-0c36aab39408"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": [
+      "en",
+      "ar-EG",
+      "ur",
+      "zh-Hans"
+    ]
+  }
+}

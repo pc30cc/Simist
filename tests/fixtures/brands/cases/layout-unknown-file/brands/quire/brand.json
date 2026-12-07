@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "quire",
+  "default": false,
+  "store_eligible": false,
+  "name": "Quiremoor",
+  "android": {
+    "application_id": "test.example.quire.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.quire.companion"
+  },
+  "link": {
+    "family_id": "quire",
+    "qr_prefix": "FXPB-QUIRE:",
+    "ble": {
+      "service_uuid": "2554b510-7b4d-48b7-8c9b-d2c4587a4929",
+      "characteristic_companion_to_gateway_uuid": "2554b511-7b4d-48b7-8c9b-d2c4587a4929",
+      "characteristic_gateway_to_companion_uuid": "2554b512-7b4d-48b7-8c9b-d2c4587a4929",
+      "characteristic_discovery_info_uuid": "2554b513-7b4d-48b7-8c9b-d2c4587a4929"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

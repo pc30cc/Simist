@@ -1,0 +1,7 @@
+{
+  "about": "constants.json's service UUID changed",
+  "exit": 1,
+  "codes": [
+    "placeholder_drift"
+  ]
+}

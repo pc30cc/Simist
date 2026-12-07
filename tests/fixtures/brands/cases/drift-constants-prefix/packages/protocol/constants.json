@@ -1,0 +1,13 @@
+{
+  "$comment": "synthetic fixture for scripts/brand/validate.py --self-test (fictional values; not the app's file): only the keys the validator reads.",
+  "ble": {
+    "$comment": "Synthetic version 4 UUIDs.",
+    "service_uuid": "1cfc1310-d3c0-4c96-82fc-c25a5fd43563",
+    "characteristic_companion_to_gateway_uuid": "1cfc1311-d3c0-4c96-82fc-c25a5fd43563",
+    "characteristic_gateway_to_companion_uuid": "1cfc1312-d3c0-4c96-82fc-c25a5fd43563",
+    "characteristic_discovery_info_uuid": "1cfc1313-d3c0-4c96-82fc-c25a5fd43563"
+  },
+  "pairing": {
+    "text_prefix": "FXPC:"
+  }
+}

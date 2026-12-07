@@ -1,0 +1,7 @@
+{
+  "about": "a QR prefix not derived from constants.json's PB1 prefix and the family id",
+  "exit": 1,
+  "codes": [
+    "qr_prefix"
+  ]
+}

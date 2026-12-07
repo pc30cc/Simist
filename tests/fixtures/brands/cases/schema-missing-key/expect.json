@@ -1,0 +1,7 @@
+{
+  "about": "a required key missing (ios)",
+  "exit": 1,
+  "codes": [
+    "schema"
+  ]
+}

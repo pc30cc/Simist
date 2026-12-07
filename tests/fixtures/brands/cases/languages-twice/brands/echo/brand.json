@@ -1,0 +1,39 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "echo",
+  "default": false,
+  "store_eligible": false,
+  "name": "Echoridge",
+  "android": {
+    "application_id": "test.example.echo.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.echo.companion"
+  },
+  "link": {
+    "family_id": "echo",
+    "qr_prefix": "FXPB-ECHO:",
+    "ble": {
+      "service_uuid": "e2c47210-5dae-4b93-8cd4-724669e510fe",
+      "characteristic_companion_to_gateway_uuid": "e2c47211-5dae-4b93-8cd4-724669e510fe",
+      "characteristic_gateway_to_companion_uuid": "e2c47212-5dae-4b93-8cd4-724669e510fe",
+      "characteristic_discovery_info_uuid": "e2c47213-5dae-4b93-8cd4-724669e510fe"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": [
+      "fa",
+      "fa"
+    ]
+  }
+}

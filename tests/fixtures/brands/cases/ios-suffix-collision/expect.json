@@ -1,0 +1,7 @@
+{
+  "about": "a bundle id equal to another brand's .dev id",
+  "exit": 1,
+  "codes": [
+    "ios_suffix_collision"
+  ]
+}

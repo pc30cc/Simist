@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "typo",
+  "default": false,
+  "store_eligible": "no",
+  "name": "Typoglen",
+  "android": {
+    "application_id": "test.example.typo.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.typo.companion"
+  },
+  "link": {
+    "family_id": "typo",
+    "qr_prefix": "FXPB-TYPO:",
+    "ble": {
+      "service_uuid": "7569da10-5c9e-4a88-baa2-11b20cfa0430",
+      "characteristic_companion_to_gateway_uuid": "7569da11-5c9e-4a88-baa2-11b20cfa0430",
+      "characteristic_gateway_to_companion_uuid": "7569da12-5c9e-4a88-baa2-11b20cfa0430",
+      "characteristic_discovery_info_uuid": "7569da13-5c9e-4a88-baa2-11b20cfa0430"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

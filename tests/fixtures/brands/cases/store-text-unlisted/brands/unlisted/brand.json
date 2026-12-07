@@ -1,0 +1,38 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "unlisted",
+  "default": false,
+  "store_eligible": false,
+  "name": "Unlistow",
+  "android": {
+    "application_id": "test.example.unlisted.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.unlisted.companion"
+  },
+  "link": {
+    "family_id": "unlisted",
+    "qr_prefix": "FXPB-UNLISTED:",
+    "ble": {
+      "service_uuid": "d354ec10-6768-4fdd-934f-96089840323d",
+      "characteristic_companion_to_gateway_uuid": "d354ec11-6768-4fdd-934f-96089840323d",
+      "characteristic_gateway_to_companion_uuid": "d354ec12-6768-4fdd-934f-96089840323d",
+      "characteristic_discovery_info_uuid": "d354ec13-6768-4fdd-934f-96089840323d"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": [
+      "en"
+    ]
+  }
+}

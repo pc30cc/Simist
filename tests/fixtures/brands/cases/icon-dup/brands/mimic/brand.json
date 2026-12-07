@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "mimic",
+  "default": false,
+  "store_eligible": false,
+  "name": "Mimicombe",
+  "android": {
+    "application_id": "test.example.mimic.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.mimic.companion"
+  },
+  "link": {
+    "family_id": "mimic",
+    "qr_prefix": "FXPB-MIMIC:",
+    "ble": {
+      "service_uuid": "048bea10-cb19-4d8f-8ebd-33f8a9c9bbfa",
+      "characteristic_companion_to_gateway_uuid": "048bea11-cb19-4d8f-8ebd-33f8a9c9bbfa",
+      "characteristic_gateway_to_companion_uuid": "048bea12-cb19-4d8f-8ebd-33f8a9c9bbfa",
+      "characteristic_discovery_info_uuid": "048bea13-cb19-4d8f-8ebd-33f8a9c9bbfa"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

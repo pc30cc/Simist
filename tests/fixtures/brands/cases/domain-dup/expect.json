@@ -1,0 +1,7 @@
+{
+  "about": "another brand's admin domain",
+  "exit": 1,
+  "codes": [
+    "domain_dup"
+  ]
+}

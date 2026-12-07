@@ -1,0 +1,37 @@
+{
+  "$comment": "The default brand: today's identity, kept as the development default and never store-eligible or shipped (ADR-0003; ADR-0014 sections 2.3 and 5.2). Every value equals the repository's own files (build.gradle.kts, project.yml, project-contacts.yml, the entitlements, ProvidedContacts.swift, the Android app and lab names, packages/protocol/constants.json); scripts/brand/validate.py --all checks it. Change these files and this one together, never one alone.",
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "placeholder",
+  "default": true,
+  "store_eligible": false,
+  "name": "SIM Companion",
+  "android": {
+    "application_id": "com.example.simcompanion.gateway",
+    "lab": true
+  },
+  "ios": {
+    "bundle_id": "com.example.simcompanion.companion"
+  },
+  "link": {
+    "family_id": "",
+    "qr_prefix": "SCPB:",
+    "ble": {
+      "service_uuid": "b80e6610-c760-43e8-8488-94ef828e66c1",
+      "characteristic_companion_to_gateway_uuid": "b80e6611-c760-43e8-8488-94ef828e66c1",
+      "characteristic_gateway_to_companion_uuid": "b80e6612-c760-43e8-8488-94ef828e66c1",
+      "characteristic_discovery_info_uuid": "b80e6613-c760-43e8-8488-94ef828e66c1"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

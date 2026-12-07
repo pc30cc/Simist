@@ -1,0 +1,7 @@
+{
+  "about": "a bundle id with an underscore",
+  "exit": 1,
+  "codes": [
+    "ios_id"
+  ]
+}

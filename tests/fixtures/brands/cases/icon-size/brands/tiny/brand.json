@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "tiny",
+  "default": false,
+  "store_eligible": false,
+  "name": "Tinyholm",
+  "android": {
+    "application_id": "test.example.tiny.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.tiny.companion"
+  },
+  "link": {
+    "family_id": "tiny",
+    "qr_prefix": "FXPB-TINY:",
+    "ble": {
+      "service_uuid": "e216e310-e3f8-443d-9d3f-1f06548e8b80",
+      "characteristic_companion_to_gateway_uuid": "e216e311-e3f8-443d-9d3f-1f06548e8b80",
+      "characteristic_gateway_to_companion_uuid": "e216e312-e3f8-443d-9d3f-1f06548e8b80",
+      "characteristic_discovery_info_uuid": "e216e313-e3f8-443d-9d3f-1f06548e8b80"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

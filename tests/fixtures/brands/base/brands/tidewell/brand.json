@@ -1,0 +1,39 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "tidewell",
+  "default": false,
+  "store_eligible": true,
+  "name": "Tidewell",
+  "android": {
+    "application_id": "test.example.tidewell.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.tidewell.companion"
+  },
+  "link": {
+    "family_id": "tidewell",
+    "qr_prefix": "FXPB-TIDEWELL:",
+    "ble": {
+      "service_uuid": "d32ba410-3ede-41f9-bea1-d5b941375a14",
+      "characteristic_companion_to_gateway_uuid": "d32ba411-3ede-41f9-bea1-d5b941375a14",
+      "characteristic_gateway_to_companion_uuid": "d32ba412-3ede-41f9-bea1-d5b941375a14",
+      "characteristic_discovery_info_uuid": "d32ba413-3ede-41f9-bea1-d5b941375a14"
+    }
+  },
+  "account": {
+    "base_url": "https://account.tidewell.example.test"
+  },
+  "admin": {
+    "public_domain": "tidewell.example.test",
+    "privacy_url": "https://tidewell.example.test/privacy",
+    "support_url": "https://tidewell.example.test/support"
+  },
+  "store": {
+    "languages": [
+      "en",
+      "ar"
+    ]
+  }
+}

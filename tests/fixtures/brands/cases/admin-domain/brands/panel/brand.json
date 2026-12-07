@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "panel",
+  "default": false,
+  "store_eligible": false,
+  "name": "Panelwick",
+  "android": {
+    "application_id": "test.example.panel.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.panel.companion"
+  },
+  "link": {
+    "family_id": "panel",
+    "qr_prefix": "FXPB-PANEL:",
+    "ble": {
+      "service_uuid": "1f0cf710-c803-4dbc-88d8-b1feb0f0a5ca",
+      "characteristic_companion_to_gateway_uuid": "1f0cf711-c803-4dbc-88d8-b1feb0f0a5ca",
+      "characteristic_gateway_to_companion_uuid": "1f0cf712-c803-4dbc-88d8-b1feb0f0a5ca",
+      "characteristic_discovery_info_uuid": "1f0cf713-c803-4dbc-88d8-b1feb0f0a5ca"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "Panel.Example.Test",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

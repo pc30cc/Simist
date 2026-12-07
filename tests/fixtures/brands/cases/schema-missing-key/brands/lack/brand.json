@@ -1,0 +1,33 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "lack",
+  "default": false,
+  "store_eligible": false,
+  "name": "Lackwater",
+  "android": {
+    "application_id": "test.example.lack.gateway",
+    "lab": false
+  },
+  "link": {
+    "family_id": "lack",
+    "qr_prefix": "FXPB-LACK:",
+    "ble": {
+      "service_uuid": "201d7410-4f8c-4f46-981b-9b8bf5088ac8",
+      "characteristic_companion_to_gateway_uuid": "201d7411-4f8c-4f46-981b-9b8bf5088ac8",
+      "characteristic_gateway_to_companion_uuid": "201d7412-4f8c-4f46-981b-9b8bf5088ac8",
+      "characteristic_discovery_info_uuid": "201d7413-4f8c-4f46-981b-9b8bf5088ac8"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

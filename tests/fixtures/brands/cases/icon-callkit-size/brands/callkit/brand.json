@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "callkit",
+  "default": false,
+  "store_eligible": false,
+  "name": "Callkitby",
+  "android": {
+    "application_id": "test.example.callkit.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.callkit.companion"
+  },
+  "link": {
+    "family_id": "callkit",
+    "qr_prefix": "FXPB-CALLKIT:",
+    "ble": {
+      "service_uuid": "cacb8210-9f0f-4280-b444-6c5defe0244b",
+      "characteristic_companion_to_gateway_uuid": "cacb8211-9f0f-4280-b444-6c5defe0244b",
+      "characteristic_gateway_to_companion_uuid": "cacb8212-9f0f-4280-b444-6c5defe0244b",
+      "characteristic_discovery_info_uuid": "cacb8213-9f0f-4280-b444-6c5defe0244b"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

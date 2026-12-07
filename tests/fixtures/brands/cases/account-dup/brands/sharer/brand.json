@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "sharer",
+  "default": false,
+  "store_eligible": false,
+  "name": "Sharercombe",
+  "android": {
+    "application_id": "test.example.sharer.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.sharer.companion"
+  },
+  "link": {
+    "family_id": "sharer",
+    "qr_prefix": "FXPB-SHARER:",
+    "ble": {
+      "service_uuid": "99842710-0720-47c3-bb1f-4e5c7e2f203b",
+      "characteristic_companion_to_gateway_uuid": "99842711-0720-47c3-bb1f-4e5c7e2f203b",
+      "characteristic_gateway_to_companion_uuid": "99842712-0720-47c3-bb1f-4e5c7e2f203b",
+      "characteristic_discovery_info_uuid": "99842713-0720-47c3-bb1f-4e5c7e2f203b"
+    }
+  },
+  "account": {
+    "base_url": "https://account.tidewell.example.test:8443"
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

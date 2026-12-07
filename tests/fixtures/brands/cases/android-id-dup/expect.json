@@ -1,0 +1,27 @@
+{
+  "about": "another brand's application id",
+  "exit": 1,
+  "codes": [
+    "android_id_dup"
+  ],
+  "also": [
+    {
+      "args": [
+        "--brand",
+        "harbor"
+      ],
+      "exit": 0,
+      "codes": []
+    },
+    {
+      "args": [
+        "--brand",
+        "lumen"
+      ],
+      "exit": 1,
+      "codes": [
+        "android_id_dup"
+      ]
+    }
+  ]
+}

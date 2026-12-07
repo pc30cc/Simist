@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "joiner",
+  "default": false,
+  "store_eligible": false,
+  "name": "Joinerfell",
+  "android": {
+    "application_id": "test.example.joiner.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.joiner.companion"
+  },
+  "link": {
+    "family_id": "lumen",
+    "qr_prefix": "FXPB-LUMEN:",
+    "ble": {
+      "service_uuid": "70720f10-ac10-46b5-b243-d41dcd6488ae",
+      "characteristic_companion_to_gateway_uuid": "70720f11-ac10-46b5-b243-d41dcd6488ae",
+      "characteristic_gateway_to_companion_uuid": "70720f12-ac10-46b5-b243-d41dcd6488ae",
+      "characteristic_discovery_info_uuid": "70720f13-ac10-46b5-b243-d41dcd6488ae"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

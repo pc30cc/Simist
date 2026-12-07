@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "suffix",
+  "default": false,
+  "store_eligible": false,
+  "name": "Suffixmoor",
+  "android": {
+    "application_id": "test.example.lumen.gateway.dev",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.suffix.companion"
+  },
+  "link": {
+    "family_id": "suffix",
+    "qr_prefix": "FXPB-SUFFIX:",
+    "ble": {
+      "service_uuid": "792ce710-d57a-4898-af91-af4daecdb0aa",
+      "characteristic_companion_to_gateway_uuid": "792ce711-d57a-4898-af91-af4daecdb0aa",
+      "characteristic_gateway_to_companion_uuid": "792ce712-d57a-4898-af91-af4daecdb0aa",
+      "characteristic_discovery_info_uuid": "792ce713-d57a-4898-af91-af4daecdb0aa"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

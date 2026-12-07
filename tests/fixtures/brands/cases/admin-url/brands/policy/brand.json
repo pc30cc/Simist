@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "policy",
+  "default": false,
+  "store_eligible": false,
+  "name": "Policyburn",
+  "android": {
+    "application_id": "test.example.policy.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.policy.companion"
+  },
+  "link": {
+    "family_id": "policy",
+    "qr_prefix": "FXPB-POLICY:",
+    "ble": {
+      "service_uuid": "6cb51610-7f70-428f-a39e-17b207d07987",
+      "characteristic_companion_to_gateway_uuid": "6cb51611-7f70-428f-a39e-17b207d07987",
+      "characteristic_gateway_to_companion_uuid": "6cb51612-7f70-428f-a39e-17b207d07987",
+      "characteristic_discovery_info_uuid": "6cb51613-7f70-428f-a39e-17b207d07987"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "http://policy.example.test/privacy",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

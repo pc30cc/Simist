@@ -1,0 +1,37 @@
+{
+  "$comment": "The fixture world's default brand (synthetic fixture for scripts/brand/validate.py --self-test (fictional values; not the app's file)).",
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "placeholder",
+  "default": true,
+  "store_eligible": false,
+  "name": "Fixture Default",
+  "android": {
+    "application_id": "com.example.fixture.gateway",
+    "lab": true
+  },
+  "ios": {
+    "bundle_id": "com.example.fixture.companion"
+  },
+  "link": {
+    "family_id": "fixture",
+    "qr_prefix": "FXPB:",
+    "ble": {
+      "service_uuid": "1cfc1310-d3c0-4c96-82fc-c25a5fd43563",
+      "characteristic_companion_to_gateway_uuid": "1cfc1311-d3c0-4c96-82fc-c25a5fd43563",
+      "characteristic_gateway_to_companion_uuid": "1cfc1312-d3c0-4c96-82fc-c25a5fd43563",
+      "characteristic_discovery_info_uuid": "1cfc1313-d3c0-4c96-82fc-c25a5fd43563"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

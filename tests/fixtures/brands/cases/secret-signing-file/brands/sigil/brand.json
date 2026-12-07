@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "sigil",
+  "default": false,
+  "store_eligible": false,
+  "name": "Sigilwood",
+  "android": {
+    "application_id": "test.example.sigil.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.sigil.companion"
+  },
+  "link": {
+    "family_id": "sigil",
+    "qr_prefix": "FXPB-SIGIL:",
+    "ble": {
+      "service_uuid": "dbe44810-4c54-4fce-9eff-a6763230a210",
+      "characteristic_companion_to_gateway_uuid": "dbe44811-4c54-4fce-9eff-a6763230a210",
+      "characteristic_gateway_to_companion_uuid": "dbe44812-4c54-4fce-9eff-a6763230a210",
+      "characteristic_discovery_info_uuid": "dbe44813-4c54-4fce-9eff-a6763230a210"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

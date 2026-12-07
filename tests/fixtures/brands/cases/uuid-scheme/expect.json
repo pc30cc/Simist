@@ -1,0 +1,7 @@
+{
+  "about": "the discovery characteristic's low byte 14, not 13",
+  "exit": 1,
+  "codes": [
+    "uuid"
+  ]
+}

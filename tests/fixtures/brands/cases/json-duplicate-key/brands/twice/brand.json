@@ -1,0 +1,37 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "twice",
+  "default": false,
+  "store_eligible": false,
+  "name": "Twicebrook",
+  "name": "Oncebrook",
+  "android": {
+    "application_id": "test.example.twice.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.twice.companion"
+  },
+  "link": {
+    "family_id": "twice",
+    "qr_prefix": "FXPB-TWICE:",
+    "ble": {
+      "service_uuid": "476bbb10-61e9-4278-b83c-1e3862bbb5e4",
+      "characteristic_companion_to_gateway_uuid": "476bbb11-61e9-4278-b83c-1e3862bbb5e4",
+      "characteristic_gateway_to_companion_uuid": "476bbb12-61e9-4278-b83c-1e3862bbb5e4",
+      "characteristic_discovery_info_uuid": "476bbb13-61e9-4278-b83c-1e3862bbb5e4"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

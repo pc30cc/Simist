@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "dupe",
+  "default": false,
+  "store_eligible": false,
+  "name": "Dupeford",
+  "android": {
+    "application_id": "test.example.lumen.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.dupe.companion"
+  },
+  "link": {
+    "family_id": "dupe",
+    "qr_prefix": "FXPB-DUPE:",
+    "ble": {
+      "service_uuid": "65da1710-c714-4b60-8210-df4525faa4af",
+      "characteristic_companion_to_gateway_uuid": "65da1711-c714-4b60-8210-df4525faa4af",
+      "characteristic_gateway_to_companion_uuid": "65da1712-c714-4b60-8210-df4525faa4af",
+      "characteristic_discovery_info_uuid": "65da1713-c714-4b60-8210-df4525faa4af"
+    }
+  },
+  "account": {
+    "base_url": ""
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "about": "the default family (empty id) with UUIDs that are not constants.json's",
+  "exit": 1,
+  "codes": [
+    "default_family"
+  ]
+}

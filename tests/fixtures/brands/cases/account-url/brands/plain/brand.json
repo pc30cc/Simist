@@ -1,0 +1,36 @@
+{
+  "format": "simcompanion-brand",
+  "format_version": 1,
+  "brand_id": "plain",
+  "default": false,
+  "store_eligible": false,
+  "name": "Plainmoor",
+  "android": {
+    "application_id": "test.example.plain.gateway",
+    "lab": false
+  },
+  "ios": {
+    "bundle_id": "test.example.plain.companion"
+  },
+  "link": {
+    "family_id": "plain",
+    "qr_prefix": "FXPB-PLAIN:",
+    "ble": {
+      "service_uuid": "52a2b010-48c1-425e-8749-8119ad34789e",
+      "characteristic_companion_to_gateway_uuid": "52a2b011-48c1-425e-8749-8119ad34789e",
+      "characteristic_gateway_to_companion_uuid": "52a2b012-48c1-425e-8749-8119ad34789e",
+      "characteristic_discovery_info_uuid": "52a2b013-48c1-425e-8749-8119ad34789e"
+    }
+  },
+  "account": {
+    "base_url": "http://account.plain.example.test"
+  },
+  "admin": {
+    "public_domain": "",
+    "privacy_url": "",
+    "support_url": ""
+  },
+  "store": {
+    "languages": []
+  }
+}

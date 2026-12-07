@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- synthetic fixture for scripts/brand/validate.py self-test (fictional values; not the app's file) -->
+<resources>
+    <string name="app_name">Fixture Default (dev)</string>
+    <string name="refresh">Refresh</string>
+</resources>

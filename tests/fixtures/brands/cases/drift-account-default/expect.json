@@ -1,0 +1,7 @@
+{
+  "about": "the account module's default address differs from the placeholder's (empty)",
+  "exit": 1,
+  "codes": [
+    "placeholder_drift"
+  ]
+}
