@@ -28,11 +28,12 @@ app_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*CommandRouterTest*' >/dev/null 2>&1 )
 }
-# The gateway's call media glue (WS-G), also `:app`: BLOCKED without the Android SDK like app_suite.
+# The gateway's call media glue (WS-G) and, since audio r2 U5, its media pump's stats, also `:app`: BLOCKED without
+# the Android SDK like app_suite.
 media_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
-      --tests '*CallMediaControllerTest*' >/dev/null 2>&1 )
+      --tests '*CallMediaControllerTest*' --tests '*GatewayMediaPumpTest*' >/dev/null 2>&1 )
 }
 # The shared media core (`:core`, pure JVM: MF1, jitter buffer, Opus, the send queue of FRAMING.md 7.7); the
 # kotlin_suite runs only `:protocol`.
@@ -1303,6 +1304,35 @@ MUTATIONS=(
   "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
   # Audio r2 U2 review: a closed lab bridge stays the call audio port.
   "LM2|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|LabBridgeHolder.clear(this)|LabBridgeHolder.clear(null)|lab_suite"
+  # Audio r2 U5 (gateway timing for the lab media path): the capture backlog guard trims on the instant backlog
+  # instead of the window's minimum (it would cut far-end voice after a burst) ...
+  "LM3|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|val min = windowMin|val min = backlog|lab_suite"
+  # ... a negative (unknown) backlog estimate counts in the window ...
+  "LM4|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|if (backlog < 0) {|if (false) {|lab_suite"
+  # ... the non-blocking drain asks for a whole chunk however little is left (it discards more than asked) ...
+  "LM5|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|val n = readNonBlocking(buf, minOf(left, buf.size))|val n = readNonBlocking(buf, buf.size)|lab_suite"
+  # ... the backlog estimate leaves out the time since the AudioRecord timestamp ...
+  "LM6|apps/android/labhelper/src/main/java/com/example/simcompanion/lab/helper/CaptureBacklogGuard.kt|val captured = framePosition + (nowNanos - timestampNanos) * rate / 1_000_000_000L|val captured = framePosition|lab_suite"
+  # ... the lab bridge's reader thread (it runs the Concentus encode of every downlink frame) keeps the default priority ...
+  "LM7|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|Thread({ urgentAudioPriority(); readLoop(input) }, RX_THREAD)|Thread({ readLoop(input) }, RX_THREAD)|lab_suite"
+  # ... the codec warm-up runs on the calling thread (the link Handler) ...
+  "KM7|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaWarmup.kt|executor.execute(task)|task.run()|core_media_suite"
+  # ... it runs at every request, not once ...
+  "KM13|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/MediaWarmup.kt|if (!requested.compareAndSet(false, true)) return false|requested.set(true)|core_media_suite"
+  # ... FrameTiming's deviation is signed, so early and late frames cancel out ...
+  "KM14|apps/android/core/src/main/kotlin/com/example/simcompanion/core/media/FrameTiming.kt|sumDeviationMs += abs(gap - FRAME_MS)|sumDeviationMs += gap - FRAME_MS|core_media_suite"
+  # ... the warm-up is asked for without a call audio port (a development build would warm up) ...
+  "KM15|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|s.state in WARM_UP_STATES && ports.current() != null|s.state in WARM_UP_STATES|media_suite"
+  # ... the warm-up waits for ACTIVE instead of the first ringing or dialing call ...
+  "KM16|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|setOf(CallState.RINGING_IN, CallState.DIALING, CallState.CONNECTING, CallState.ACTIVE)|setOf(CallState.ACTIVE)|media_suite"
+  # ... a second with any all-zero frame counts as a zero-frame second ...
+  "KM17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|if (zeroFramesThisSecond == FRAMES_PER_SECOND) zeroSeconds++|if (zeroFramesThisSecond > 0) zeroSeconds++|media_suite"
+  # ... the encode maximum is the last encode's time ...
+  "KM18|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|if (dt > encodeMaxNanos) encodeMaxNanos = dt|encodeMaxNanos = dt|media_suite"
+  # ... the pump's stats line gets no send-queue counters ...
+  "KM19|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/CallMediaController.kt|override fun countsLine() = sendQueue.logLine()|override fun countsLine(): String? = null|media_suite"
+  # ... or the downlink capture spacing is never measured.
+  "KM20|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/media/GatewayMediaPump.kt|captureTiming.arrival(clock.nowMs())||media_suite"
 )
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
