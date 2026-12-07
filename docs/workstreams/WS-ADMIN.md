@@ -227,7 +227,30 @@ token model, Coolify's API switched on for the run, and both undone afterwards (
 - The old Compose project `/opt/2tell` was removed (containers, volume, local images, directory).
 - Checked from the server: `/`, `/admin/login`, `/reseller/login`, `/health/ready` → 200; `www` → 301 to the bare domain;
   `/my/redeem` → 307 to `/my#redeem`; wrong login → 401 `invalid_credentials`.
-- Updating: push to `claude/admin-panel`, then "Deploy" (or "Redeploy") on the application in Coolify.
+- Updating: push to `claude/admin-panel`, then "Deploy" (or "Redeploy") on the application in Coolify. **Superseded
+  2026-12-07 (section 14.1).**
+
+### 14.1 Deploys from main (owner request, 2026-12-07)
+The owner asked the coordinator to set up automatic deploys from main through the server («خودت از طریق روت سرور وب هوک
+گیت هاب نصب کن»). A GitHub webhook needs a GitHub credential with admin rights on the repository: the server has none and
+the coordinator's GitHub access does not allow the hooks API. The repository is public (D11), so the server watches main
+itself instead:
+- The application `2tell` (uuid flnhkojw3zpwbxf14winlgjj) builds from `main` (was `claude/admin-panel`); main's panel
+  files equal the deployed 22fef12 (`git diff --name-only 22fef12 main -- apps/admin services infrastructure` empty).
+- `/usr/local/sbin/2tell-autodeploy.sh` (root, 700), run by `2tell-autodeploy.timer` every 2 minutes (systemd service
+  `2tell-autodeploy.service`, oneshot, 20 min limit): a blobless bare clone in `/root/2tell-autodeploy/repo.git` fetches
+  main; when `apps/admin`, `services` or `infrastructure` changed since the last deployed commit, it writes
+  `pg_dump -Fc` to `/root/2tell-backups/pre-auto-<UTC>-<commit>.dump` (mode 600), queues a Coolify deployment of this
+  application only (and only while it builds from main) and waits up to 15 minutes. A failed deployment is not retried
+  for the same commit; a change elsewhere in main is recorded and not deployed. Log: `/root/2tell-autodeploy/autodeploy.log`.
+- It touches only this application, its database container and `/root/2tell-*`; the other projects' timers on the
+  host were not read or changed.
+- First run (forced) on main 68044f2a, 2026-12-07 21:30Z: backup 142 059 bytes, deployment vukwgaydzdtg6zhyeeg9p8qp
+  finished in 22 s, all four containers healthy, `/`, `/admin/login`, `/my` → 200. The timer's next run with no new
+  commit exited without doing anything.
+- Rule from now on: nothing is deployed from a branch. A change goes branch → coordinator review → main → this timer.
+- To stop it: `systemctl disable --now 2tell-autodeploy.timer`. If a GitHub webhook is added later, turn this timer off
+  first (both would deploy).
 
 ## 15. Independent review fixes (coordinator's reviewer, at 01d9437; 2026-12-07)
 1. HIGH, per-IP limits were one bucket: Traefik replaces X-Forwarded-For with its peer (checked with a whoami probe:
