@@ -8,7 +8,7 @@
 //   only; the view passes whether it is one).
 // - Only three "Not yet" rows are shown (`ShellFeature.settingsNotYet`): call audio on this iPhone, choosing what to
 //   copy, private message previews. Left-out features have no row and no text (D17-UI-PLAN.md section 10).
-// - Language is chosen in iOS Settings (the app's own page lists the seven localizations); the shell never overrides
+// - Language is chosen in iOS Settings (the app's own page lists the four localizations, D34); the shell never overrides
 //   it in the app.
 
 /// A page or action of Settings.

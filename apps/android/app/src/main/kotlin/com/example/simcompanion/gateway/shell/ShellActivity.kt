@@ -251,7 +251,7 @@ class ShellActivity : ComponentActivity() {
                 getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName)
             }.getOrNull(),
             // The language's own name as the system gives it, with no case change in code (docs/l10n/STYLE.md
-            // section 1; review L10N-R2-2): the seven shipped names are already written in their own case.
+            // section 1; review L10N-R2-2): the four shipped names (D34) are already written in their own case.
             language = runCatching {
                 getSystemService(LocaleManager::class.java)?.applicationLocales?.takeUnless { it.isEmpty }?.get(0)
                     ?.let { it.getDisplayName(it) }
