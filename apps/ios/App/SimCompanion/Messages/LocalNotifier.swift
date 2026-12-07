@@ -7,19 +7,25 @@ import UserNotifications
 /// remote push. The title and text go to the system only: they are never logged (the log line carries the kind and a
 /// count). NF-2: an SMS notice has its conversation's thread, its route in the user info (ids only, `SmsNoticeRoute`) and,
 /// for a sender that can get a reply, the Reply category; a reply that was not sent gets a "Not sent" notice. The
-/// notification delegate and the category are registered at launch by `AppDelegate` (`NoticeSetup`), not here.
+/// notification delegate and the category are registered at launch by `AppDelegate` (`NoticeSetup`), not here. NF-3:
+/// the app icon badge, and the removal of the notices of texts read and missed calls seen (`ReadNotices`).
 @MainActor
 final class LocalNotifier {
     private let center = UNUserNotificationCenter.current()
     private var asked = false
     var onLog: ((String) -> Void)?
+    /// NF-3: the person allows this app's notifications (also each launch once allowed): the badge is set again.
+    var onAuthorized: (() -> Void)?
 
     /// Asked when the user opens the phone or messages screen (never at launch).
     func requestAuthorization() {
         guard !asked else { return }
         asked = true
         center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
-            Task { @MainActor in self?.onLog?("NOTIFY authorization granted=\(granted)") }
+            Task { @MainActor in
+                self?.onLog?("NOTIFY authorization granted=\(granted)")
+                if granted { self?.onAuthorized?() }
+            }
         }
     }
 
@@ -164,6 +170,54 @@ final class LocalNotifier {
     func removeReply(identifier: String) {
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    }
+
+    // MARK: NF-3: the app icon badge, and the notices of what was read
+
+    /// NF-3: the app icon's number (`BadgeCounts.badge`: unread received texts plus unseen missed calls; 0 clears it).
+    /// iOS shows it only if the person allowed badges, asked with the alerts (`requestAuthorization`, never at launch).
+    /// [failed] runs on the main actor when iOS reports an error (`ReadState.badgeNotShown`). The log line carries the
+    /// count only.
+    func setBadge(_ count: Int, failed: @escaping @MainActor @Sendable () -> Void = {}) {
+        center.setBadgeCount(count) { [weak self] error in
+            let ok = error == nil
+            Task { @MainActor in
+                self?.onLog?("NOTIFY badge count=\(count) ok=\(ok)")
+                if !ok { failed() }
+            }
+        }
+    }
+
+    /// NF-3: the notices of the received texts [ids] go: they were read (here, or on the Android phone).
+    func removeTexts(_ ids: [UInt64]) {
+        guard !ids.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: ReadNotices.texts(ids))
+        onLog?("NOTIFY removed kind=sms_read count=\(ids.count)")
+    }
+
+    /// NF-3: exactly the notices [ids] go (`ReadNotices.missedCalls`: the missed calls seen), also one not delivered yet.
+    /// [kind]: the log's word.
+    func removeNotices(_ ids: [String], kind: String) {
+        guard !ids.isEmpty else { return }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        onLog?("NOTIFY removed kind=\(kind) count=\(ids.count)")
+    }
+
+    /// NF-3: the delivered notices [select] picks (`ReadNotices`, from their identifiers and threads only) go, once
+    /// Notification Center's list arrives; [select] runs on the main actor then. [kind]: the log's word.
+    func removeDelivered(kind: String, _ select: @escaping @MainActor @Sendable ([DeliveredNotice]) -> [String]) {
+        center.getDeliveredNotifications { [weak self] delivered in
+            let notices = delivered.map {
+                DeliveredNotice(identifier: $0.request.identifier, thread: $0.request.content.threadIdentifier)
+            }
+            Task { @MainActor in
+                let ids = select(notices)
+                guard !ids.isEmpty else { return }
+                self?.center.removeDeliveredNotifications(withIdentifiers: ids)
+                self?.onLog?("NOTIFY removed kind=\(kind) count=\(ids.count)")
+            }
+        }
     }
 
     /// The title and subtitle of a reply notice of [route]'s class (no class: "Not confirmed", the safe side).

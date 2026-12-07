@@ -149,6 +149,8 @@ struct RecentsList: View {
         .listStyle(.plain)
         .searchable(text: $search, prompt: Text("calls.search"))
         .refreshable { phone.refresh() }
+        .onAppear { phone.recentsAppeared() } // NF-3: the missed calls it shows are seen, their notices go
+        .onDisappear { phone.recentsDisappeared() }
     }
 }
 

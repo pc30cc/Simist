@@ -29,11 +29,11 @@
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
-      "sha256": "cff91202ec5b56d45eaedbe4fd6fecb11793350936222d9b870f221eb42a5a18"
+      "sha256": "959a72cd22fae0ce8e7701c31bfa493be409930e64f93dfed6f122ec5ebca509"
     },
     {
       "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
-      "sha256": "47fa8c9b27b2802cf0148595a52a0e463c0406d03e7cdde4af59e7ec2c6fd1ad"
+      "sha256": "ae7ec5d0d743f76ccdf5374be2877cd617f5cfff54444597480b53890044fc0e"
     },
     {
       "path": "apps/ios/App/SimCompanion/Calls/UssdSheet.swift",
@@ -1814,6 +1814,20 @@
       "from": "0e86e15030ab4034daf2a5ee59f886df97d70244c2fb6ad6a5a8985443a41216",
       "to": "4fb479c7c690212fd34329a39b235b8eee97f78fcbe207122cd33ce95848ed5a",
       "reason": "owner decision D36 (2Tell): pairing.scan.denied.body names 2Tell, the app's name in iOS Settings since the display name changed; 207 keys in the same order as en, every other value unchanged, no label pin changed",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Calls/PhoneView.swift",
+      "from": "cff91202ec5b56d45eaedbe4fd6fecb11793350936222d9b870f221eb42a5a18",
+      "to": "959a72cd22fae0ce8e7701c31bfa493be409930e64f93dfed6f122ec5ebca509",
+      "reason": "merge of claude/nf3-read-badge (50b957d, owner decision D38) into main: NF-3 adds two lines, an onAppear/onDisappear pair that reports the screen shown to PhoneCenter's read state (RecentsList: recentsAppeared/recentsDisappeared; ThreadView: threadAppeared/threadDisappeared). No label, literal, anchor or launch key changes; the run texts quoting this file read the same.",
+      "date": "2026-12-07"
+    },
+    {
+      "path": "apps/ios/App/SimCompanion/Messages/MessagesView.swift",
+      "from": "47fa8c9b27b2802cf0148595a52a0e463c0406d03e7cdde4af59e7ec2c6fd1ad",
+      "to": "ae7ec5d0d743f76ccdf5374be2877cd617f5cfff54444597480b53890044fc0e",
+      "reason": "merge of claude/nf3-read-badge (50b957d, owner decision D38) into main: NF-3 adds two lines, an onAppear/onDisappear pair that reports the screen shown to PhoneCenter's read state (RecentsList: recentsAppeared/recentsDisappeared; ThreadView: threadAppeared/threadDisappeared). No label, literal, anchor or launch key changes; the run texts quoting this file read the same.",
       "date": "2026-12-07"
     }
   ]

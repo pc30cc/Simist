@@ -23,7 +23,7 @@ enum NoticeSetup {
     /// the mapping is in SimCompanionPhone and tested there. Set again at each change of the setting (`PhoneCenter`):
     /// `setNotificationCategories` replaces this app's categories (this is the only one).
     static func registerCategories(lockScreenReply: Bool) {
-        // One Reply action; no "Mark as read" (the iPhone has no read state yet: NF-3).
+        // One Reply action; no "Mark as read" (NF-3's read state follows opening the thread; an owner question, WS-NF3).
         let reply = UNTextInputNotificationAction(identifier: NotificationRoutes.replyAction,
                                                   title: String(localized: "messages.notification.reply"),
                                                   options: NotificationRoutes.replyNotificationOptions(

@@ -2035,6 +2035,114 @@ MUTATIONS=(
   "NR23|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|        if route.replyClass == .unconfirmed { return .unconfirmed } // it may have gone out: never in a composer||swift_suite"
   # NF-2, owner decision D27: the setting off and the Reply still asks no unlock (the mapping ignores the setting).
   "NR24|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|lockScreenReply ? [] : [.authenticationRequired]|[]|swift_suite"
+  # NF-3 (WS-NF3): the badge without the missed calls, a negative count, a missed call counted twice, a thread on
+  # screen or opened that reads nothing, a mark that covers later texts, texts read that keep their notices, the
+  # Android read flag ignored, the missed list that sees nothing.
+  "NB1|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unreadTexts.addingReportingOverflow(unseenMissedCalls)|unreadTexts.addingReportingOverflow(0)|swift_suite"
+  "NB2|apps/ios/Sources/SimCompanionPhone/ReadState.swift|self.unreadTexts = max(0, unreadTexts)|self.unreadTexts = unreadTexts|swift_suite"
+  "NB3|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard !ref.isEmpty, !unseenCalls.contains(ref) else { return false }|guard !ref.isEmpty else { return false }|swift_suite"
+  "NB4|apps/ios/Sources/SimCompanionPhone/ReadState.swift|for id in visible.sorted() { read(conversation: id, in: messages) }||swift_suite"
+  "NB5|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return m.id <= through|return true|swift_suite"
+  "NB6|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if isUnread(m) { unread.insert(m.id) } else if counted.contains(m.id) { read.insert(m.id) }|if isUnread(m) { unread.insert(m.id) }|swift_suite"
+  "NB7|apps/ios/Sources/SimCompanionPhone/ReadState.swift|m.box == .inbox && !m.read && !isReadHere(m)|m.box == .inbox && !isReadHere(m)|swift_suite"
+  "NB8|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = missedListOpened ? missedCallsSeen() : []|let seen: [Data] = []|swift_suite"
+  "NB9|apps/ios/Sources/SimCompanionPhone/ReadState.swift|marks.unseenCalls.removeAll { listedCalls.contains(\$0) }||swift_suite"
+  "NB10|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, !m.read, readHere.insert(m.id).inserted { changed = true }||swift_suite"
+  # NF-3: Unpair that keeps the marks or counts the next pairing at once; a badge set before the texts can be
+  # counted or set again unchanged; texts countable before the session is known.
+  "NB11|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.clear() // NF-3: the read marks and the unseen missed calls too||swift_suite"
+  "NB12|apps/ios/Sources/SimCompanionPhone/ReadState.swift|        textsKnown = false||swift_suite"
+  "NB13|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard loaded, textsKnown else { return nil }|guard loaded else { return nil }|swift_suite"
+  "NB14|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard b != shown else { return nil }||swift_suite"
+  "NB15|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard connected, statusKnown else { return false }||swift_suite"
+  # NF-3: the stored marks: missed calls not written, a file that cannot be read taken as none (and so replaced),
+  # a write while it cannot be read, the marks made meanwhile not merged, a mark lowered, no bound, a file beyond
+  # its bounds read.
+  "NB16|apps/ios/Sources/SimCompanionPhone/ReadState.swift|calls: marks.unseenCalls.map(NotificationRoutes.hex))|calls: [])|swift_suite"
+  "NB17|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return FileManager.default.fileExists(atPath: url.path) ? .unreadable : .none|return .none|swift_suite"
+  "NB18|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard loaded else { return } // a file that cannot be read now is never replaced||swift_suite"
+  "NB19|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let all = stored.merged(with: marks)|let all = stored|swift_suite"
+  "NB20|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let raised = id > (old ?? 0)|let raised = true|swift_suite"
+  "NB21|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if order.count > Self.maxThreads { // the one just read is last: never among these|if false {|swift_suite"
+  "NB22|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count <= ReadMarks.maxUnseenCalls else { return .none }|true else { return .none }|swift_suite"
+  # NF-3: which notices go: a draft or another conversation removed, the conversation's own thread or its texts in
+  # the shared thread kept, the shared thread taken for a conversation, a seen missed call's notice kept, unread
+  # texts or the summary swept.
+  "NB23|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard case (.message, let id)? = NotificationRoutes.kind(ofIdentifier: d.identifier) else { return nil }|let id = UInt64(0)|swift_suite"
+  "NB24|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return held.contains(id) ? d.identifier : nil|return d.identifier|swift_suite"
+  "NB25|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return held.contains(id) ? d.identifier : nil|return nil|swift_suite"
+  "NB26|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let early = !textsKnown|let early = false|swift_suite"
+  "NB27|apps/ios/Sources/SimCompanionPhone/ReadState.swift|refs.map { PhoneNotice.missedCall(ref:|refs.dropFirst().map { PhoneNotice.missedCall(ref:|swift_suite"
+  "NB28|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return isRead(id) ? d.identifier : nil|return d.identifier|swift_suite"
+  "NB29|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return noneUnread && d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil|return d.identifier.hasPrefix(summaryPrefix) ? d.identifier : nil|swift_suite"
+  # NF-3: the store: a missed call never counted, the conversations list ignoring what was read here, a text that
+  # came in late counted read, a sent text among a conversation's notices, a sent text taken as read (the sweep).
+  "NB30|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.noteMissedCall(m.callRef) // NF-3: counted until the missed-calls list is opened||swift_suite"
+  "NB31|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return readState.isUnread(m)|return m.box == .inbox && !m.read|swift_suite"
+  "NB32|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if m.box == .inbox, marks.covers(m) { late.insert(m.id) }||swift_suite"
+  "NB33|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if late.remove(m.id) != nil { changed = true }||swift_suite"
+  "NB34|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unheld.contains(msg.id) { readState.arrived(msg) }||swift_suite"
+  "NB35|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|Set(messages.values.filter { \$0.box == .inbox && PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|Set(messages.values.filter { PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|swift_suite"
+  "NB36|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|guard let m = messages[id], m.box == .inbox else { return false }|guard let m = messages[id] else { return false }|swift_suite"
+  # NF-3 review round 1: CURSOR_INVALID dropping the marks; a Reply that reads nothing.
+  "NB37|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { forgetMark() }|if r.code == .cursorInvalid, answers == .sms { forgetMark(); readState.clear() }|swift_suite"
+  "NB38|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if marks.read(thread: m.threadID, through: m.id) { save() }|if false { save() }|swift_suite"
+  # NF-3 review round 1: missed calls seen before the call log's sync listed them (never listed, every call seen, a row
+  # not written yet taken as read, the call log's change ignored, nothing seen without a call log, a call of an
+  # earlier session waiting for a change its session lost).
+  "NB39|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(requestedCalls)||swift_suite"
+  "NB40|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let seen = marks.unseenCalls.filter { listedCalls.contains(\$0) }|let seen = marks.unseenCalls|swift_suite"
+  "NB41|apps/ios/Sources/SimCompanionPhone/ReadState.swift|requestedCalls.formUnion(marks.unseenCalls.filter { !unwritten.contains(\$0) })|requestedCalls.formUnion(marks.unseenCalls)|swift_suite"
+  "NB42|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // the rows are written||swift_suite"
+  "NB43|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten.insert(ref)||swift_suite"
+  "NB44|apps/ios/Sources/SimCompanionPhone/ReadState.swift|listedCalls.formUnion(marks.unseenCalls)||swift_suite"
+  "NB56|apps/ios/Sources/SimCompanionPhone/ReadState.swift|unwritten = [] // noted in an earlier session||swift_suite"
+  # NF-3 review round 1: a badge not shown never set again. Round 2 retargets NB46 and NB47 (the code they mutated is
+  # gone): the marks of conversations read early raised over a text not shown (the fold's order), a text whose event
+  # comes late never flagged; NB24 to NB26 and NB34 likewise (a not-held text's notice removed, none removed, an open
+  # before the texts are known raising the mark, a recovered text never flagged); NB10 and NB38 follow the renames.
+  "NB45|apps/ios/Sources/SimCompanionPhone/ReadState.swift|shown = nil||swift_suite"
+  "NB46|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.sorted(by: { \$0.id < \$1.id })|.sorted(by: { \$0.id > \$1.id })|swift_suite"
+  "NB47|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unknown { readState.arrived(ev.message) } else if notified { readState.arrived(ev.message) }||swift_suite"
+  # NF-3 review round 1: a covered thread or Recents list counted as shown (a sheet over the list, the call screen over
+  # a notice's sheet, the notice's sheet over Recents).
+  "NB48|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering == 0 ? Set(listThreads.keys) : []|return Set(listThreads.keys)|swift_suite"
+  "NB49|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return covering <= 1 ? Set(sheetThreads.keys) : []|return Set(sheetThreads.keys)|swift_suite"
+  "NB50|apps/ios/Sources/SimCompanionPhone/ReadState.swift|recents > 0 && covering == 0 && sheetThreads.isEmpty|recents > 0|swift_suite"
+  # NF-3 review round 1: texts counted from while the SMS sync has pages left (the cap, a refusal).
+  "NB51|apps/ios/Sources/SimCompanionPhone/ReadState.swift|smsSyncPending: client.needsSync.contains(.sms))|smsSyncPending: false)|swift_suite"
+  # NF-3 review round 1: at the bound the conversation just read evicted, one read again not counted as read last, the
+  # file losing the order; a late text replied to left unread.
+  "NB52|apps/ios/Sources/SimCompanionPhone/ReadState.swift|order.append(thread)|order.insert(thread, at: 0)|swift_suite"
+  "NB53|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !last {|if old == nil {|swift_suite"
+  "NB54|apps/ios/Sources/SimCompanionPhone/ReadState.swift|threads: marks.order.map { Stored.Thread(t: \$0, to: marks.threads[\$0] ?? 0) }|threads: marks.threads.keys.sorted().map { Stored.Thread(t: \$0, to: marks.threads[\$0] ?? 0) }|swift_suite"
+  "NB55|apps/ios/Sources/SimCompanionPhone/ReadState.swift|late.remove(m.id) // a text that came in late, replied to: read too||swift_suite"
+  # NF-3 review round 2: a recovered text the store held before (a backlog event's, read in its thread) flagged late; a
+  # text an earlier process knew (at or below the sync mark, or notified by it) flagged late when its event comes
+  # again; a Reply or an open before the texts are known raising the mark (over texts not held yet); the marks of
+  # conversations read before then never raised, or raised before the texts are known; a seen missed call, a read
+  # text or a summary with nothing unread posted; an order-only change not written; a file with too many
+  # conversations read.
+  "NB57|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if unheld.contains(msg.id) { readState.arrived(msg) }|readState.arrived(msg)|swift_suite"
+  "NB58|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|var unknown = ev.message.id > (mark.syncedThrough ?? 0)|var unknown = true|swift_suite"
+  "NB59|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) { unknown = false }||swift_suite"
+  "NB60|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard textsKnown, m.threadID != 0 else {|guard m.threadID != 0 else {|swift_suite"
+  "NB61|apps/ios/Sources/SimCompanionPhone/ReadState.swift|foldEarlyReads(messages)||swift_suite"
+  "NB62|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard textsKnown, !readEarly.isEmpty else { return }|guard !readEarly.isEmpty else { return }|swift_suite"
+  "NB63|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|readState.isUnseen(ref)|true|swift_suite"
+  "NB64|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|case .message(let id, _, _): return !receivedRead(id)|case .message: return true|swift_suite"
+  "NB65|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|badgeCounts.unreadTexts > 0|true|swift_suite"
+  "NB66|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let reordered = all.order != stored.order|let reordered = false|swift_suite"
+  "NB67|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count|s.calls.count|swift_suite"
+  # NF-3 re-review of round 2: a later SMS that reuses a deleted row's id, notified as new, not flagged (read by the
+  # old mark); the fold of conversations read early never run again once stopped below a text not shown; with no call
+  # log served, a missed call that comes in while the list stays shown seen, a list shown again not counted as
+  # appearing, the status's lack of a call log kept after it changed.
+  "NB68|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|} else if notified { readState.arrived(ev.message) }|}|swift_suite"
+  "NB69|apps/ios/Sources/SimCompanionPhone/ReadState.swift|if !pending { readEarly.remove(t) }|readEarly.remove(t)|swift_suite"
+  "NB70|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let appeared = missedListOpened && !missedListShown|let appeared = missedListOpened|swift_suite"
+  "NB71|apps/ios/Sources/SimCompanionPhone/ReadState.swift|missedListShown = false // shown again: it appears||swift_suite"
+  "NB72|apps/ios/Sources/SimCompanionPhone/ReadState.swift|noCallLogNow = false // the status is given again before each refresh||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

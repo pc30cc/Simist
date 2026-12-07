@@ -77,8 +77,10 @@ private final class ReplyRun {
 final class PhoneCenter {
     @ObservationIgnored let commands: CommandClient
     /// The SMS notice mark (gateway ids only) is kept in a file so that a relaunch's sync can still notify a message
-    /// whose event was lost (MESSAGES.md §5.3, companion behaviour); everything else in the store is memory only.
-    @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport())
+    /// whose event was lost (MESSAGES.md §5.3, companion behaviour), and NF-3's read marks (gateway ids only,
+    /// PRIVACY_DATA_MAP C26) so that what was read here stays read; everything else in the store is memory only.
+    @ObservationIgnored let store = ConversationStore(noticeMarks: SmsNoticeMarkFile.applicationSupport(),
+                                                      readMarks: ReadMarksFile.applicationSupport())
     /// The D22 call switches (UserDefaults; PRIVACY_DATA_MAP C3), read again until they can be read (`followSwitches`).
     @ObservationIgnored private let integrations: IntegrationSettings
     /// NF-2 (D27): the "Reply from the Lock Screen without unlocking" value the SMS category was last set with.
@@ -281,6 +283,7 @@ final class PhoneCenter {
             self?.mediaLine(l)
         }
         notifier.onLog = { [weak self] l in self?.onLog?(l) }
+        notifier.onAuthorized = { [weak self] in self?.badgeAllowed() } // NF-3
         contactsProvider.onLog = { [weak self] l in self?.onLog?(l) }
         // A tap on a call notification opens the app's call screen.
         NotificationCenter.default.addObserver(forName: CallNoticeTap.name, object: nil, queue: .main) { [weak self] n in
@@ -350,6 +353,11 @@ final class PhoneCenter {
         let authenticated = commands.connected
         noteReplyFetch(e) // NF-2: before the client forgets which request a page answers
         window.observe(e, client: commands) // before the client: which cursor request a page answers
+        // NF-3: the last page of the call log's cursor sync (before the client forgets which request it answers).
+        var callLogSynced = false
+        if case .callLogPage(let p)? = e.body, !p.hasMore_p {
+            callLogSynced = commands.syncDataset(answering: e.correlationID) == .callLog
+        }
         switch e.body {
         case .callState(let c)? where authenticated && c.status == .ended:
             planner.noteEnded(c.callRef, cause: c.endCause) // the client drops ENDED states; keep the cause for CallKit
@@ -361,17 +369,45 @@ final class PhoneCenter {
         // check on a quiet link (WS-I §8.13). Other errors keep the time-out: the same request would only be refused again.
         case .error(let r)? where r.code == .cursorInvalid:
             if let d = commands.syncDataset(answering: e.correlationID) { pacer.answered(d) }
+        // NF-3: the gateway says so after the row is written: the missed calls noted before it are in the call log.
+        case .datasetChanged(let d)? where authenticated && d.dataset == .callLog:
+            store.readState.callLogChanged()
         default: break
         }
         // The store asks the client which of its sync requests a page or an error answers: before the client forgets it.
         contactsProvider.observe(e) // switch 3's re-read (explicit fetches) and dataset_changed(CONTACTS)
         let notices = store.observe(e, client: commands)
-        for n in notices { notify(n) }
+        if callLogSynced { store.readState.callLogSynced() } // NF-3: the list can show the calls it read
+        switch e.body {
+        case .smsPage?, .smsEvent?, .missedCall?, .callLogPage?: post(notices, followRead: true) // NF-3: read first
+        default: post(notices, followRead: false)
+        }
         if case .smsPage? = e.body, !notices.isEmpty { onLog?("PHONE sms sync notices=\(notices.count)") }
         switch e.body {
         case .smsPage?, .smsEvent?, .callLogPage?, .contactsPage?, .missedCall?: version += 1
         default: break
         }
+    }
+
+    /// The store's notices go to Notification Center. NF-3: the read state follows first ([followRead], or any notice),
+    /// then only what still tells the person something is posted (`ConversationStore.needsPosting`): a text read as it
+    /// came in (its thread on screen, the app in front), a missed call seen as it came in (Recents on screen), or a
+    /// summary once no text is unread gets no notice.
+    private func post(_ notices: [PhoneNotice], followRead: Bool) {
+        if followRead || !notices.isEmpty { followReadState() }
+        var skipped: [String: Int] = [:]
+        for n in notices {
+            guard store.needsPosting(n) else {
+                switch n {
+                case .message: skipped["kind=sms reason=read", default: 0] += 1
+                case .missedCall: skipped["kind=missed_call reason=seen", default: 0] += 1
+                case .messageSummary: skipped["kind=sms_summary reason=none_unread", default: 0] += 1
+                }
+                continue
+            }
+            notify(n)
+        }
+        for (k, count) in skipped.sorted(by: { $0.key < $1.key }) { onLog?("NOTIFY not posted \(k) count=\(count)") }
     }
 
     /// A notice to Notification Center; for a received SMS (NF-2) with its route and, when its sender can get a reply,
@@ -410,6 +446,7 @@ final class PhoneCenter {
                 pacer.reset()
                 onLog?("PHONE session connected=\(connected)")
                 contactsProvider.sessionChanged(connected: connected)
+                if connected { store.readState.sessionStarted() } // NF-3: before this session's call-log sync
             }
             // A session lost in the background ends at once: iOS suspends the app, no tick runs through the grace.
             let steps = connected
@@ -423,6 +460,7 @@ final class PhoneCenter {
             followScreen()
             collectUssd()
             if connected { syncIfDue(); contactsProvider.startIfDue(); askThreadTargetRows() }
+            followTextsSettled() // NF-3: the badge, once this session's SMS sync has ended
         } while again
         armCallTick()
     }
@@ -546,7 +584,8 @@ final class PhoneCenter {
     /// notifications in Notification Center (RC2).
     func clear() {
         notifier.removeAll()
-        store.clear()
+        store.clear() // NF-3's read marks too (PRIVACY_DATA_MAP C26)
+        notifier.setBadge(0) { [weak self] in self?.store.readState.badgeNotShown() } // NF-3: the next pairing's waits
         window = SyncWindow() // the earlier phone's SMS dates must not arm the new pairing's requests (WS-I §8.13)
         RichTextCache.shared.clear()
         ussdLines.removeAll()
@@ -668,11 +707,13 @@ final class PhoneCenter {
         phoneAppCall = nil
         dial(number, sim: sim)
         presentThreadSoon() // NF-2: a tapped notice waited for this choice (review round 3, N5)
+        followReadState() // NF-3: the screen under it is shown again, unless the call screen covers it
     }
 
     func cancelPhoneAppCall() {
         phoneAppCall = nil
         presentThreadSoon()
+        followReadState() // NF-3: the screen under it is shown again
     }
 
     /// An action on the call screen: through CallKit while CallKit holds the call, else straight to the gateway. A tap
@@ -873,9 +914,11 @@ final class PhoneCenter {
             case .send(let to, let sim):
                 let result = submitMessage(to: to, body: text, sim: sim)
                 if case .finish(let o) = run.plan.sent(result, nowMs: replyClockMs()) {
+                    if o == .sent { readReplied(run) }
                     return await endReply(o, route, text)
                 }
             case .finish(let o):
+                if o == .sent { readReplied(run) } // NF-3, also after an expiry: the Android phone reported it sent
                 if run.endedByExpiry { return } // logged, and its notice handed over, by `expireReplies`
                 return await endReply(o, route, text)
             }
@@ -1053,12 +1096,14 @@ final class PhoneCenter {
     /// A sheet of these screens appeared, or its input changed (`heldInput`).
     func presentationOpened(_ id: UUID, holdsInput: Bool) {
         presentations[id] = holdsInput
+        screensHidden() // NF-3: a thread or the Recents list it covers is opened again when it closes
     }
 
-    /// A sheet of these screens closed: a waiting thread may come up.
+    /// A sheet of these screens closed: a waiting thread may come up. NF-3: a screen it covered is shown again.
     func presentationClosed(_ id: UUID) {
         presentations[id] = nil
         presentThreadSoon()
+        followReadState()
     }
 
     /// The app's scene went to the background (`SimCompanionApp`). A target whose sheet has not been shown leaves the
@@ -1073,9 +1118,13 @@ final class PhoneCenter {
         if let t = pendingThreads.head, t.id == threadTargetShown, !shownText.isEmpty { postThreadAgain(t, draft: shownText) }
     }
 
-    /// The app's scene is active again: the shown sheet's draft notice goes (the sheet holds the text).
+    /// The app's scene is active again: the shown sheet's draft notice goes (the sheet holds the text). NF-3: the threads
+    /// and the Recents list on screen count as opened now.
     func sceneBecameActive() {
         if let t = pendingThreads.head, t.id == threadTargetShown { notifier.removeReply(identifier: t.noticeID) }
+        readScreens = []
+        store.readState.missedListHidden()
+        followReadState()
     }
 
     /// [t]'s draft goes to Notification Center under the target's one identifier (`sms-reply-…`, no category, the
@@ -1103,6 +1152,123 @@ final class PhoneCenter {
         for t in pendingThreads.targets where !threadRowsAsked.contains(t.id) && store.messages[t.route.messageID] == nil {
             let id = t.route.messageID
             if commands.requestFetch(.sms, ranges: [id...id], pageSize: 1) != nil { threadRowsAsked.insert(t.id) }
+        }
+    }
+
+    // MARK: NF-3: read state and the app icon badge
+
+    /// The threads and the Recents list on screen (`ThreadView`, `RecentsList`), counted by `ShownScreens`. Memory only.
+    @ObservationIgnored private var screens = ShownScreens()
+    /// The threads read as shown at the last `followReadState`: one shown again after that (reopened, uncovered, the
+    /// app back in front) has its notices of texts not held removed again.
+    @ObservationIgnored private var readScreens: Set<String> = []
+
+    /// The threads and whether the Recents list are shown now: only with the app in front, and only while nothing
+    /// covers them (`ShownScreens`): an open sheet of these screens (`heldInput`: a composer, the USSD sheet, the call
+    /// screen, the scanner, a tapped notice's sheet), the call screen about to come up, or a Phone-app call's SIM choice.
+    private func shownNow() -> (threads: Set<String>, recents: Bool) {
+        guard UIApplication.shared.applicationState == .active else { return ([], false) }
+        let callScreen = showCallScreen && (screenCall != nil || dialingNumber != nil) // `CallScreenPresenter`'s rule
+        let covering = presentations.count + (phoneAppCall == nil ? 0 : 1) + (callScreen ? 1 : 0)
+        return (screens.visibleThreads(covering: covering), screens.recentsVisible(covering: covering))
+    }
+
+    /// Conversation [id]'s thread appeared ([inNoticeSheet]: in a tapped notice's sheet, NF-2): once shown, its texts
+    /// are read and its notices go.
+    func threadAppeared(_ id: String, inNoticeSheet: Bool) {
+        screens.threadAppeared(id, inNoticeSheet: inNoticeSheet)
+        followReadState()
+    }
+
+    func threadDisappeared(_ id: String, inNoticeSheet: Bool) {
+        screens.threadDisappeared(id, inNoticeSheet: inNoticeSheet)
+        screensHidden()
+    }
+
+    /// The Recents list appeared: once shown, the missed calls it shows are seen and their notices go.
+    func recentsAppeared() {
+        screens.recentsAppeared()
+        followReadState()
+    }
+
+    func recentsDisappeared() {
+        screens.recentsDisappeared()
+        screensHidden()
+    }
+
+    /// NF-3: the threads and the Recents list no longer shown (gone, or covered) count as opened again when shown again:
+    /// a thread's notices go again (`readScreens`), and the Recents list appears again (`ReadState.missedListHidden`:
+    /// with no call log served, the missed calls noted by then are seen then).
+    private func screensHidden() {
+        let shown = shownNow()
+        readScreens.formIntersection(shown.threads)
+        if !shown.recents { store.readState.missedListHidden() }
+    }
+
+    /// Badges were allowed (`LocalNotifier.onAuthorized`): the badge is set again, whatever was set before.
+    private func badgeAllowed() {
+        store.readState.badgeNotShown()
+        followReadState()
+    }
+
+    /// NF-2's Reply went out (the Android phone reported it sent): the conversation of the text replied to is read up
+    /// to it (`ReadState.replied`), from its row held or brought by the reply's fetch.
+    private func readReplied(_ run: ReplyRun) {
+        guard let m = store.messages[run.route.messageID] ?? run.fetchedRow else { return }
+        store.readState.replied(to: m)
+        followReadState()
+    }
+
+    /// Conversation [id]'s delivered text notices go (`ReadNotices.conversation`): those of its held texts, wherever
+    /// they were posted. A text not held keeps its notice until it is held and read (the sweep). Never a draft notice
+    /// (`sms-reply-…`).
+    private func removeConversationNotices(_ id: String) {
+        let held = store.receivedIDs(conversation: id)
+        notifier.removeDelivered(kind: "sms_read") { ReadNotices.conversation($0, held: held) }
+    }
+
+    /// The read state follows the screens and the store (`ConversationStore.refreshReadState`): the threads shown are
+    /// read, the missed calls the Recents list shows are seen, the notices of what was read or seen go, the badge is
+    /// set when it changed (once the texts can be counted), and the screens redraw.
+    @discardableResult
+    private func followReadState() -> ReadState.Refresh {
+        if commands.deviceStatus != nil, !serves(.callLogSync) { store.readState.noCallLog() } // no list will show them
+        let shown = shownNow()
+        let r = store.refreshReadState(visible: shown.threads, missedListOpened: shown.recents)
+        for id in shown.threads.subtracting(readScreens).sorted() { removeConversationNotices(id) }
+        readScreens = shown.threads
+        notifier.removeTexts(r.read)
+        if !r.callsSeen.isEmpty {
+            onLog?("PHONE missed calls seen count=\(r.callsSeen.count)")
+            notifier.removeNotices(ReadNotices.missedCalls(r.callsSeen), kind: "missed_call")
+        }
+        if !r.read.isEmpty, r.counts.unreadTexts == 0 { sweepReadNotices() } // the last unread one: the summary goes too
+        if let b = r.badge {
+            // Not shown (an error): the next refresh sets it again; not at once, which an error that stays repeats.
+            notifier.setBadge(b) { [weak self] in self?.store.readState.badgeNotShown() }
+        }
+        version += 1
+        return r
+    }
+
+    /// Once this session's SMS sync has ended (`ReadState.textsCountable`: its last page came, never at the page cap nor
+    /// after a refusal), the texts can be counted from: the badge is set from then on, and the notices of texts read
+    /// meanwhile go.
+    private func followTextsSettled() {
+        guard !store.readState.textsKnown, ReadState.textsCountable(commands) else { return }
+        store.readState.textsSettled()
+        let r = followReadState()
+        onLog?("PHONE read state settled unread_texts=\(r.counts.unreadTexts) unseen_missed=\(r.counts.unseenMissedCalls)")
+        sweepReadNotices()
+    }
+
+    /// The delivered notices of held texts read (on the Android phone, or here) go (`ReadNotices.sweep`), and the summary
+    /// of recovered texts once none is unread.
+    private func sweepReadNotices() {
+        notifier.removeDelivered(kind: "sms_read") { [weak self] delivered in
+            guard let self else { return [] }
+            let noneUnread = self.store.readState.textsKnown && self.store.badgeCounts.unreadTexts == 0
+            return ReadNotices.sweep(delivered, isRead: { self.store.receivedRead($0) }, noneUnread: noneUnread)
         }
     }
 
@@ -1196,7 +1362,7 @@ final class PhoneCenter {
         // (MESSAGES.md §5.3; the store holds a cursor sync's recovery while this fetch is under way). A fetch that can
         // ask nothing more in this session ends here and returns what it found.
         let ended = store.fetchGapIfDue(client: commands)
-        for n in ended { notify(n) }
+        post(ended, followRead: false)
         if !ended.isEmpty { onLog?("PHONE sms sync notices=\(ended.count)") }
         store.fetchOlderIfDue(client: commands) // "Load older": a range that came back empty, a wider one below it
         let features = Set(commands.deviceStatus?.features ?? [])
@@ -1207,7 +1373,11 @@ final class PhoneCenter {
         let wall = UInt64(Date().timeIntervalSince1970 * 1000)
         for d in due {
             // Only the recent history until the sync has brought a row (SMS) or without a stored cursor (call log).
-            if !window.request(d, client: commands, wallMs: wall) { pacer.notSent(d) }
+            if !window.request(d, client: commands, wallMs: wall) {
+                pacer.notSent(d)
+            } else if d == .callLog {
+                store.readState.callLogRequested() // NF-3: the missed calls whose rows this sync reads
+            }
         }
     }
 }
