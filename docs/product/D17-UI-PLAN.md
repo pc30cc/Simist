@@ -137,6 +137,10 @@ none (owner decision D28, 2026-12-07), and the script that makes them is a local
    comparisons, nothing from the reference app.
 
 ## 5. Design tokens ("Nightglass")
+> **Android, since owner decision D37:** the gateway shell no longer draws these tokens; it uses standard Material 3
+> with the phone's dynamic colours, light or dark (`docs/product/ANDROID-MATERIAL-SHELL.md`). The Android lines of
+> this section describe the D21 preview. The iPhone shell and `tokens.json` are unchanged.
+
 Our own token set, used only for the product shells. The development screens keep their current system look.
 `packages/design/tokens.json` (U2) becomes the single source, mirrored in `SimCompanionShell/ShellTokens.swift` and
 `gateway/ui/theme/ShellColors.kt`; a Linux Swift test and a JVM test check both mirrors against the JSON and enforce
