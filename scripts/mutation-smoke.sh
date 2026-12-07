@@ -1841,7 +1841,7 @@ MUTATIONS=(
   "NB16|apps/ios/Sources/SimCompanionPhone/ReadState.swift|calls: marks.unseenCalls.map(NotificationRoutes.hex))|calls: [])|swift_suite"
   "NB17|apps/ios/Sources/SimCompanionPhone/ReadState.swift|return FileManager.default.fileExists(atPath: url.path) ? .unreadable : .none|return .none|swift_suite"
   "NB18|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard loaded else { return } // a file that cannot be read now is never replaced||swift_suite"
-  "NB19|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let all = stored.merged(with: marks)|let all = stored|swift_suite"
+  "NB19|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let all = kept.merged(with: marks)|let all = kept|swift_suite"
   "NB20|apps/ios/Sources/SimCompanionPhone/ReadState.swift|guard thread != 0, id > (threads[thread] ?? 0) else { return false }|guard thread != 0 else { return false }|swift_suite"
   "NB21|apps/ios/Sources/SimCompanionPhone/ReadState.swift|.prefix(threads.count - Self.maxThreads).map(\.key)|.prefix(0).map(\.key)|swift_suite"
   "NB22|apps/ios/Sources/SimCompanionPhone/ReadState.swift|s.threads.count <= ReadMarks.maxThreads, s.calls.count <= ReadMarks.maxUnseenCalls else { return .none }|true else { return .none }|swift_suite"
@@ -1864,6 +1864,10 @@ MUTATIONS=(
   "NB34|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if let m = messages[id] { readState.arrived(m) }||swift_suite"
   "NB35|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|Set(messages.values.filter { \$0.box == .inbox && PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|Set(messages.values.filter { PhoneFormat.matchKey(\$0.address) == id }.map(\.id))|swift_suite"
   "NB36|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|return m.box == .inbox && m.read|return m.read|swift_suite"
+  # NF-3: a sync that cannot resume (CURSOR_INVALID) keeps the texts' marks of another history, also when it came
+  # before the stored marks could be read.
+  "NB37|apps/ios/Sources/SimCompanionPhone/ConversationStore.swift|if r.code == .cursorInvalid, answers == .sms { readState.textsReset() } // NF-3: the read marks too||swift_suite"
+  "NB38|apps/ios/Sources/SimCompanionPhone/ReadState.swift|let kept = storedTextsGone ? ReadMarks(unseenCalls: stored.unseenCalls) : stored|let kept = stored|swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

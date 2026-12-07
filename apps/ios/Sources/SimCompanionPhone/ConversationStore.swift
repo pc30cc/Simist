@@ -339,6 +339,7 @@ public final class ConversationStore {
             // the client starts again from an empty cursor. The mark may not match that history: forget it, so the new
             // sync is a first full sync (silent) and sets a new mark and floor at its first page.
             if r.code == .cursorInvalid, answers == .sms { forgetMark() }
+            if r.code == .cursorInvalid, answers == .sms { readState.textsReset() } // NF-3: the read marks too
         default:
             break
         }

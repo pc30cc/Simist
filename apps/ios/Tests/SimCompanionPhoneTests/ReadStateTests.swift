@@ -201,6 +201,31 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         #expect(s.refreshReadState(visible: [], missedListOpened: false).read.isEmpty)
     }
 
+    @Test func aSyncThatCannotResumeForgetsTheTextsMarksButNotTheMissedCalls() throws {
+        let d = directory()
+        defer { try? FileManager.default.removeItem(at: d) }
+        let file = ReadMarksFile(directory: d)
+        let s = filledStore(file)
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
+        var report = SCv1_ErrorReport()
+        report.code = .cursorInvalid
+        var e = SCv1_Envelope()
+        e.error = report
+        s.observe(e, authenticated: true, answers: .callLog) // another dataset's cursor: nothing changes
+        #expect(unread(s, aliceID) == 0)
+        s.observe(e, authenticated: true, answers: .sms)
+        #expect(unread(s, aliceID) == 2, "its ids may be another history's: never a new text counted read")
+        #expect(file.load() == .marks(ReadMarks(unseenCalls: [callRef(1), callRef(2)])))
+        // Before the stored marks could be read (the first unlock), the stored texts' marks go when they are read.
+        let memory = MemoryReadMarksStore(ReadMarks(threads: [aliceThread: 11], unseenCalls: [callRef(4)]))
+        memory.unreadable = true
+        let state = ReadState(store: memory)
+        state.textsReset()
+        memory.unreadable = false
+        #expect(state.counts([sms(10)]) == BadgeCounts(unreadTexts: 1, unseenMissedCalls: 1))
+        #expect(memory.marks == ReadMarks(unseenCalls: [callRef(4)]))
+    }
+
     // MARK: When the badge is set
 
     @Test func theBadgeWaitsUntilTheTextsCanBeCountedAndIsSetOnlyWhenItChanges() {

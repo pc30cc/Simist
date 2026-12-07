@@ -256,6 +256,8 @@ public final class ReadState {
     /// Received texts new to this iPhone whose id a mark of this iPhone already covered (`arrived`): unread until their
     /// conversation is read again. Memory only.
     private var late: Set<UInt64> = []
+    /// The texts' history was reset (`textsReset`) before the stored marks could be read: theirs go when they are.
+    private var storedTextsGone = false
     /// The badge set last in this process; nil: none yet.
     private var shown: Int?
     /// The store's texts can be counted from (`textsSettled`), since the launch or the last `clear`.
@@ -283,7 +285,9 @@ public final class ReadState {
             if !marks.isEmpty { store.save(marks) }
         case .marks(let stored):
             loaded = true
-            let all = stored.merged(with: marks)
+            // A history reset meanwhile (`textsReset`): the stored texts' marks are another history's.
+            let kept = storedTextsGone ? ReadMarks(unseenCalls: stored.unseenCalls) : stored
+            let all = kept.merged(with: marks)
             marks = all
             if all != stored { store.save(all) }
         }
@@ -335,6 +339,17 @@ public final class ReadState {
         }
         if marked { save() }
         return changed || marked
+    }
+
+    /// The gateway cannot resume the SMS sync (`CURSOR_INVALID`: unknown, expired, history deleted, store reset): its ids
+    /// may now be another history's, so the texts' marks go, as the SMS notice mark does. The unseen missed calls stay.
+    /// Texts read here before then may count unread again: the safe side (never a new text counted read).
+    public func textsReset() {
+        if !loaded { storedTextsGone = true }
+        marks.threads.removeAll()
+        readRows.removeAll()
+        late.removeAll()
+        save()
     }
 
     /// A missed call the gateway reported (`missed_call`), not seen yet; the same `call_ref` counts once.
@@ -418,6 +433,7 @@ public final class ReadState {
         late.removeAll()
         store.clear()
         loaded = true
+        storedTextsGone = false
         textsKnown = false
         shown = 0
         return 0
