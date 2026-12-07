@@ -225,6 +225,33 @@ intent filter: open until the owner fixes the domain and the signing identity), 
 limiting, monitoring/alerting, and the Android/iOS sign-in screens (the coordinating session builds them against
 `openapi/openapi.yaml`).
 
+### 15. Amendment 2026-12-07: prepaid reseller model (owner decision)
+The owner replaced commissions with prepayment, for simplicity:
+- **Wallets** (`wallets`, append-only `wallet_entries` with `balance_after`) for resellers and customers, per currency.
+  An admin with `wallets.manage` (finance, super_admin) credits or debits any wallet with a reference and reason; a
+  reseller reports a transfer (`wallet_topup_requests`), which finance approves (credit) or rejects. Nothing moves
+  money: a credit records a transfer a person checked.
+- **Credit:** a reseller may buy below zero only down to `credit_limit_minor`, set per reseller by a super_admin
+  (default 0). Lowering it below the current debt only blocks further purchases. Customers never go below zero.
+- **Packages** (`reseller_packages`: product, 1-500 codes, price) are bought from the portal (`package_orders`, price
+  copied); each yields single-use **activation codes**: 12 symbols from a 31-symbol alphabet without look-alikes
+  (≈59 bits), looked up by HMAC, stored AES-GCM sealed only so the owning reseller can see and print them again;
+  admins see the last four characters. Validity `code_validity_days` (setting, default 365); EXPIRED is derived.
+  Redemption is rate-limited per IP and per account. Unused (also expired) codes can be taken back by `wallets.manage`;
+  their unit price returns to the reseller wallet (gift codes carry none).
+- **Redemption and wallet purchase happen on the website only** (`/v1/customer/redeem`, `/v1/customer/wallet/buy`);
+  the apps sell nothing and show no purchase link. A new period starts when the current one of the same product
+  ends (no overlap). Grants record `source` `activation_code`, `wallet` or `gift`; website actions have no staff
+  author (`created_by` NULL, allowed only for those two sources).
+- **Gifts** (`gifts`, append-only, super_admin only, re-auth and Idempotency-Key): wallet credit to one or all
+  customers or resellers, a plan of N days to one or all customers, or free codes to one or all resellers.
+- **One panel user per reseller** (`reseller_owner`); `reseller_staff` is no longer invited (kept for existing rows).
+  The portal's referral, registration, commission, statement and payout routes were removed; the commission ledger
+  and its admin routes stay as recorded history and are no longer shown in the panel.
+- Risk: codes are bearer values; a leaked unused code can be redeemed by anyone. Mitigations: single use, expiry,
+  rate limits, last-4 only for admins, take-back of unused codes. Apple's rules on unlocking features bought outside
+  the App Store remain an open question for the iPhone app's display (it shows status only, no purchase link).
+
 ## Alternatives considered
 - **Hosted identity service** (spec §24 allows it): rejected for now: a foreign SaaS may be unreachable from Iran
   (spec §29 "Regional reachability") and adds an external dependency and cost; the chosen pieces are standard,

@@ -183,3 +183,21 @@ redirects to `/admin/login`. No API path changed.
 Commands: `npm run build` ok (35 routes); `tsc --noEmit` ok; `npm run lint` ok; `npm test` 10/10;
 `scripts/admin-e2e.sh` 11 passed (new test: home page, old-address redirect, per-panel sign-in redirects);
 screenshots reviewed (light site page, phone reseller sign-in).
+
+## 12. Prepaid reseller model (owner request, 2026-12-07)
+The owner chose prepayment over commissions: reseller wallet with an admin-set credit limit, packages of activation
+codes bought with it, codes redeemed by customers on the website, customer wallets, admin top-ups, top-up approval,
+taking back unused codes, gifts to one or all customers or resellers; one panel user per reseller; nothing sold in the
+apps. Details in ADR-0012 §15. Status: IMPLEMENTED, AUTOMATED_TEST_VERIFIED (host), not yet on the owner's server at
+the time of writing this line.
+- API: migration 0004 (wallets, wallet_entries, wallet_topup_requests, reseller_packages, package_orders,
+  activation_codes, gifts; grant sources); `internal/server/wallets.go`, `wallets_handlers.go`; 22 new routes;
+  permissions `wallets.manage`, `gifts.send`, `portal.wallet`; portal commission/payout/referral routes removed.
+- Tests: `TestPrepaidResellerFlow`, `TestCustomerWalletAndGifts` (credit limit, debtors, sealed codes, owner-only full
+  codes, loose typing, single use, extension, expiry, refund, top-up approval, history sums, permissions, gifts to one
+  and to all); authorization matrix covers every new route.
+- Commands: `go vet ./...` ok; `gofmt -l .` empty; `go test -count=1 -race ./...` with PostgreSQL 16.15: all ok;
+  OpenAPI regenerated; web `tsc --noEmit` ok, `npm run lint` ok, `npm test` 10/10; `scripts/admin-e2e.sh` 12 passed
+  (new `e2e/prepaid.spec.ts`: reseller buys a package, finance approves a top-up, a customer redeems a code typed
+  loosely, the reuse is refused, the reseller sees it used with a masked email, a super admin gifts credit to all);
+  screenshots reviewed (phone: reseller home, codes).
