@@ -30,6 +30,7 @@ type walletView struct {
 
 type walletEntryView struct {
 	ID           int64     `json:"id"`
+	Currency     string    `json:"currency"`
 	AmountMinor  int64     `json:"amount_minor"`
 	BalanceAfter int64     `json:"balance_after"`
 	Kind         string    `json:"kind"`
@@ -103,13 +104,13 @@ func (s *Server) walletEntries(c *Ctx, q querier, col ownerCol, ownerID string, 
 		WHERE w.`+string(col)+` = $1`, ownerID).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	items, err := collect(ctx, q, `SELECT e.id, e.amount_minor, e.balance_after, e.kind, e.reference, e.reason,
+	items, err := collect(ctx, q, `SELECT e.id, w.currency, e.amount_minor, e.balance_after, e.kind, e.reference, e.reason,
 		coalesce(u.display_name, ''), e.created_at
 		FROM wallet_entries e JOIN wallets w ON w.id = e.wallet_id LEFT JOIN staff_users u ON u.id = e.created_by
 		WHERE w.`+string(col)+` = $1 ORDER BY e.id DESC LIMIT $2 OFFSET $3`, []any{ownerID, limit, offset},
 		func(r pgx.Rows) (walletEntryView, error) {
 			var v walletEntryView
-			return v, r.Scan(&v.ID, &v.AmountMinor, &v.BalanceAfter, &v.Kind, &v.Reference, &v.Reason, &v.CreatedBy, &v.CreatedAt)
+			return v, r.Scan(&v.ID, &v.Currency, &v.AmountMinor, &v.BalanceAfter, &v.Kind, &v.Reference, &v.Reason, &v.CreatedBy, &v.CreatedAt)
 		})
 	return items, total, err
 }

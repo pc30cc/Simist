@@ -10,18 +10,18 @@ func TestPricingDraftApproveHistoryTrialPublic(t *testing.T) {
 	fin := e.signIn(t, "finance@example.test")
 	fin.reauth()
 	pid := e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`)
-	if r := fin.req("PUT", "/v1/admin/products/"+pid+"/prices", map[string]any{"region": "DE", "currency": "EUR",
+	if r := fin.req("PUT", "/v1/admin/products/"+pid+"/prices", map[string]any{"region": "DE", "currency": "USD",
 		"amount_minor": 499, "reason": "draft for a test region"}, nil); r.Code != 200 {
 		t.Fatalf("draft price: %d %s", r.Code, r.Body)
 	}
 	// Finance cannot approve (owner decision = super_admin).
-	if r := fin.req("POST", "/v1/admin/products/"+pid+"/prices/approve", map[string]any{"region": "DE", "currency": "EUR",
+	if r := fin.req("POST", "/v1/admin/products/"+pid+"/prices/approve", map[string]any{"region": "DE", "currency": "USD",
 		"reason": "try"}, nil); r.errCode() != "forbidden" {
 		t.Fatalf("finance approved: %d %s", r.Code, r.Body)
 	}
 	sa := e.signIn(t, "superadmin@example.test")
 	sa.reauth()
-	if r := sa.req("POST", "/v1/admin/products/"+pid+"/prices/approve", map[string]any{"region": "DE", "currency": "EUR",
+	if r := sa.req("POST", "/v1/admin/products/"+pid+"/prices/approve", map[string]any{"region": "DE", "currency": "USD",
 		"reason": "owner approved"}, nil); r.Code != 200 {
 		t.Fatalf("approve: %d %s", r.Code, r.Body)
 	}
@@ -29,7 +29,7 @@ func TestPricingDraftApproveHistoryTrialPublic(t *testing.T) {
 		t.Fatalf("status %s", st)
 	}
 	// A changed amount goes back to DRAFT; history keeps every step and is append-only.
-	fin.req("PUT", "/v1/admin/products/"+pid+"/prices", map[string]any{"region": "DE", "currency": "EUR", "amount_minor": 599, "reason": "new amount"}, nil)
+	fin.req("PUT", "/v1/admin/products/"+pid+"/prices", map[string]any{"region": "DE", "currency": "USD", "amount_minor": 599, "reason": "new amount"}, nil)
 	if st := e.one(t, `SELECT status FROM product_prices WHERE product_id = $1 AND region = 'DE'`, pid); st != "DRAFT" {
 		t.Fatalf("changed price kept approval: %s", st)
 	}
@@ -100,7 +100,7 @@ func TestDiscountCodeAttributesAndLimits(t *testing.T) {
 	product := e.one(t, `SELECT id::text FROM products WHERE sku = 'sub.year'`)
 	sale := func(ref string) resp {
 		return fin.req("POST", "/v1/admin/accounts/"+acc+"/purchases", map[string]any{"product_id": product,
-			"environment": "production", "external_ref": ref, "amount_minor": 10_800_000, "currency": "IRR",
+			"environment": "production", "external_ref": ref, "amount_minor": 10_800_000, "currency": "IRT",
 			"occurred_at": e.clk.now().UTC().Format(time.RFC3339), "reason": "sale with a code", "discount_code": "SHOPC10"}, ikey())
 	}
 	if r := sale("DISC-1"); r.Code != 201 {

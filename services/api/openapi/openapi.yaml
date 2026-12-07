@@ -297,11 +297,20 @@ components:
                   id: {type: integer}
                   amount_minor: {type: integer}
                   balance_after: {type: integer}
+                  currency: {type: string, enum: [IRT, USD]}
                   kind: {type: string, enum: [admin_credit, admin_debit, gift, plan_purchase]}
                   reference: {type: string}
                   reason: {type: string}
                   created_at: {type: string, format: date-time}
             total: {type: integer}
+        wallets:
+          type: array
+          description: every wallet the customer has (IRT toman, USD dollars in cents)
+          items:
+            type: object
+            properties:
+              currency: {type: string, enum: [IRT, USD]}
+              balance_minor: {type: integer}
         plans:
           type: array
           items:
@@ -312,8 +321,13 @@ components:
               name_fa: {type: string}
               name_en: {type: string}
               duration_days: {type: [integer, "null"]}
-              price_minor: {type: integer}
-              currency: {type: string}
+              prices:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    currency: {type: string, enum: [IRT, USD]}
+                    price_minor: {type: integer}
     RedeemCode:
       type: object
       additionalProperties: false
@@ -334,6 +348,7 @@ components:
       properties:
         product_id: {type: string, format: uuid}
         request_id: {type: string, format: uuid, description: "chosen once per purchase; a repeat answers 200 already_done without a second debit"}
+        currency: {type: string, enum: [IRT, USD], description: "which wallet pays (default IRT)"}
     WalletBought:
       type: object
       properties:

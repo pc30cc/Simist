@@ -21,10 +21,22 @@ type packageView struct {
 	ProductEN  string    `json:"product_name_en"`
 	Days       *int      `json:"duration_days"`
 	CodeCount  int       `json:"code_count"`
-	PriceMinor int64     `json:"price_minor"`
+	PriceMinor int64     `json:"price_minor"` // in Currency (IRT)
 	Currency   string    `json:"currency"`
+	PriceUSD   *int64    `json:"price_usd_minor"` // optional dollar price, in cents
 	Active     bool      `json:"active"`
 	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// priceIn: the package's price in a currency, or false when it has none.
+func (p packageView) priceIn(cur string) (int64, bool) {
+	switch {
+	case cur == p.Currency:
+		return p.PriceMinor, true
+	case cur == "USD" && p.PriceUSD != nil:
+		return *p.PriceUSD, true
+	}
+	return 0, false
 }
 
 func (s *Server) listPackages(c *Ctx, q querier, onlyActive bool, id string) ([]packageView, error) {
@@ -38,12 +50,12 @@ func (s *Server) listPackages(c *Ctx, q querier, onlyActive bool, id string) ([]
 		args = append(args, id)
 	}
 	return collect(c.Context(), q, `SELECT k.id, k.name_fa, k.name_en, k.product_id, p.sku, p.name_fa, p.name_en,
-		p.duration_days, k.code_count, k.price_minor, k.currency, k.active, k.updated_at
+		p.duration_days, k.code_count, k.price_minor, k.currency, k.price_usd_minor, k.active, k.updated_at
 		FROM reseller_packages k JOIN products p ON p.id = k.product_id WHERE `+where+`
 		ORDER BY k.active DESC, k.price_minor`, args, func(r pgx.Rows) (packageView, error) {
 		var v packageView
 		return v, r.Scan(&v.ID, &v.NameFA, &v.NameEN, &v.ProductID, &v.ProductSKU, &v.ProductFA, &v.ProductEN, &v.Days,
-			&v.CodeCount, &v.PriceMinor, &v.Currency, &v.Active, &v.UpdatedAt)
+			&v.CodeCount, &v.PriceMinor, &v.Currency, &v.PriceUSD, &v.Active, &v.UpdatedAt)
 	})
 }
 
@@ -60,8 +72,9 @@ type packageReq struct {
 	NameEN     *string `json:"name_en"`
 	ProductID  *string `json:"product_id"`
 	CodeCount  *int    `json:"code_count"`
-	PriceMinor *int64  `json:"price_minor"`
-	Currency   *string `json:"currency"`
+	PriceMinor *int64  `json:"price_minor"`     // toman
+	Currency   *string `json:"currency"`        // IRT (the toman price's currency); optional
+	PriceUSD   *int64  `json:"price_usd_minor"` // optional dollar price in cents; 0 removes it
 	Active     *bool   `json:"active"`
 	Reason     string  `json:"reason"`
 }
@@ -117,15 +130,21 @@ func (in *packageReq) check(c *Ctx, s *Server, create bool) error {
 			return err
 		}
 	}
-	if err := need(in.Currency != nil, "currency"); err != nil {
-		return err
+	if in.Currency == nil && create {
+		irt := "IRT"
+		in.Currency = &irt
 	}
 	if in.Currency != nil {
 		v := strings.ToUpper(strings.TrimSpace(*in.Currency))
-		if !currencyRe.MatchString(v) {
-			return badRequest("currency", "an ISO 4217 code")
+		if v != "IRT" {
+			return badRequest("currency", "a package's main price is in toman (IRT); the dollar price is price_usd_minor")
 		}
 		*in.Currency = v
+	}
+	if in.PriceUSD != nil && *in.PriceUSD != 0 {
+		if err := validAmount("price_usd_minor", *in.PriceUSD); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -140,9 +159,13 @@ func (s *Server) handleCreatePackage(c *Ctx) error {
 	}
 	active := in.Active == nil || *in.Active
 	var id string
+	var usd *int64
+	if in.PriceUSD != nil && *in.PriceUSD > 0 {
+		usd = in.PriceUSD
+	}
 	if err := c.Tx.QueryRow(c.Context(), `INSERT INTO reseller_packages (name_fa, name_en, product_id, code_count,
-		price_minor, currency, active, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, *in.NameFA, *in.NameEN,
-		*in.ProductID, *in.CodeCount, *in.PriceMinor, *in.Currency, active, c.User.ID).Scan(&id); err != nil {
+		price_minor, currency, price_usd_minor, active, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, *in.NameFA,
+		*in.NameEN, *in.ProductID, *in.CodeCount, *in.PriceMinor, *in.Currency, usd, active, c.User.ID).Scan(&id); err != nil {
 		return err
 	}
 	out, err := s.listPackages(c, c.Tx, false, id)
@@ -177,8 +200,9 @@ func (s *Server) handlePatchPackage(c *Ctx) error {
 	if _, err := c.Tx.Exec(c.Context(), `UPDATE reseller_packages SET name_fa = coalesce($2, name_fa),
 		name_en = coalesce($3, name_en), product_id = coalesce($4, product_id), code_count = coalesce($5, code_count),
 		price_minor = coalesce($6, price_minor), currency = coalesce($7, currency), active = coalesce($8, active),
-		updated_at = $9 WHERE id = $1`, id, in.NameFA, in.NameEN, in.ProductID, in.CodeCount, in.PriceMinor, in.Currency,
-		in.Active, s.now()); err != nil {
+		updated_at = $9, price_usd_minor = CASE WHEN $10::bigint IS NULL THEN price_usd_minor
+			WHEN $10::bigint = 0 THEN NULL ELSE $10::bigint END WHERE id = $1`, id, in.NameFA, in.NameEN, in.ProductID,
+		in.CodeCount, in.PriceMinor, in.Currency, in.Active, s.now(), in.PriceUSD); err != nil {
 		return err
 	}
 	after, err := s.listPackages(c, c.Tx, false, id)
@@ -248,6 +272,12 @@ func (s *Server) handlePortalBuyPackage(c *Ctx) error {
 	if err != nil {
 		return err
 	}
+	var in struct {
+		Currency string `json:"currency"` // IRT (default) or USD: which wallet pays
+	}
+	if err := c.Decode(&in); err != nil {
+		return err
+	}
 	ctx := c.Context()
 	pk, err := s.listPackages(c, c.Tx, true, pid)
 	if err != nil {
@@ -257,6 +287,14 @@ func (s *Server) handlePortalBuyPackage(c *Ctx) error {
 		return errNotFound
 	}
 	p := pk[0]
+	cur := strings.ToUpper(strings.TrimSpace(in.Currency))
+	if cur == "" {
+		cur = p.Currency
+	}
+	price, ok := p.priceIn(cur)
+	if !ok {
+		return badRequest("currency", "this package has no price in "+cur)
+	}
 	var status string
 	if err := c.Tx.QueryRow(ctx, `SELECT status FROM resellers WHERE id = $1 FOR UPDATE`, rid).Scan(&status); err != nil {
 		return err
@@ -264,11 +302,11 @@ func (s *Server) handlePortalBuyPackage(c *Ctx) error {
 	if status != "ACTIVE" {
 		return &APIError{Status: 409, Code: "reseller_inactive", Message: "this reseller is not active"}
 	}
-	w, err := s.lockWallet(c, ownerReseller, rid, p.Currency)
+	w, err := s.lockWallet(c, ownerReseller, rid, cur)
 	if err != nil {
 		return err
 	}
-	if p.PriceMinor > w.AvailableMinor {
+	if price > w.AvailableMinor {
 		return errInsufficient
 	}
 	st, err := s.settings(ctx, c.Tx)
@@ -278,40 +316,40 @@ func (s *Server) handlePortalBuyPackage(c *Ctx) error {
 	var oid string
 	if err := c.Tx.QueryRow(ctx, `INSERT INTO package_orders (reseller_id, package_id, product_id, code_count, price_minor,
 		currency, source, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6,'purchase',$7,$8) RETURNING id`, rid, p.ID,
-		p.ProductID, p.CodeCount, p.PriceMinor, p.Currency, c.User.ID, s.now()).Scan(&oid); err != nil {
+		p.ProductID, p.CodeCount, price, cur, c.User.ID, s.now()).Scan(&oid); err != nil {
 		return err
 	}
-	after, err := s.post(c, w.ID, -p.PriceMinor, "package_purchase", "", "package: "+p.NameFA, &oid)
+	after, err := s.post(c, w.ID, -price, "package_purchase", "", "package: "+p.NameFA, &oid)
 	if err != nil {
 		return err
 	}
 	// Integer split; the remainder of an uneven price stays on the first code so refunds add up exactly.
-	unit := p.PriceMinor / int64(p.CodeCount)
-	codes, err := s.issueCodes(c, oid, rid, p.ProductID, p.CodeCount, unit, p.Currency, st.CodeValidityDays)
+	unit := price / int64(p.CodeCount)
+	codes, err := s.issueCodes(c, oid, rid, p.ProductID, p.CodeCount, unit, cur, st.CodeValidityDays)
 	if err != nil {
 		return err
 	}
-	if rem := p.PriceMinor - unit*int64(p.CodeCount); rem != 0 {
+	if rem := price - unit*int64(p.CodeCount); rem != 0 {
 		if _, err := c.Tx.Exec(ctx, `UPDATE activation_codes SET unit_price_minor = unit_price_minor + $2
 			WHERE id = (SELECT id FROM activation_codes WHERE order_id = $1 ORDER BY id LIMIT 1)`, oid, rem); err != nil {
 			return err
 		}
 	}
 	if err := c.Audit("package.buy", "package_order", oid, "package bought by the reseller", nil, map[string]any{
-		"package_id": p.ID, "codes": p.CodeCount, "price_minor": p.PriceMinor, "currency": p.Currency,
+		"package_id": p.ID, "codes": p.CodeCount, "price_minor": price, "currency": cur,
 		"balance_after": after}); err != nil {
 		return err
 	}
 	// The reply carries the codes once; the stored replay copy does not (codes are kept sealed only). A replay
 	// answers with the order and points to the codes page.
 	replay, err := json.Marshal(map[string]any{"order_id": oid, "codes": []string{}, "codes_count": len(codes),
-		"codes_on_codes_page": true, "balance_minor": after, "currency": p.Currency})
+		"codes_on_codes_page": true, "balance_minor": after, "currency": cur})
 	if err != nil {
 		return err
 	}
 	c.idemBody = replay
 	return c.JSON(201, map[string]any{"order_id": oid, "codes": codes, "codes_count": len(codes), "balance_minor": after,
-		"currency": p.Currency})
+		"currency": cur})
 }
 
 func (s *Server) handlePortalCodes(c *Ctx) error {
@@ -419,7 +457,7 @@ func (s *Server) handlePortalRequestTopup(c *Ctx) error {
 		cur = st.DefaultCurrency
 	}
 	if !currencyRe.MatchString(cur) {
-		return badRequest("currency", "an ISO 4217 code")
+		return badRequest("currency", currencyHint)
 	}
 	ref, err := refOK("reference", in.Reference, true)
 	if err != nil {
@@ -531,7 +569,7 @@ func (s *Server) handleSetCreditLimit(c *Ctx) error {
 	}
 	cur := strings.ToUpper(strings.TrimSpace(in.Currency))
 	if !currencyRe.MatchString(cur) {
-		return badRequest("currency", "an ISO 4217 code")
+		return badRequest("currency", currencyHint)
 	}
 	if in.CreditLimitMinor < 0 || in.CreditLimitMinor > 1_000_000_000_000_000 {
 		return badRequest("credit_limit_minor", "0 (no credit) or a positive amount")
@@ -584,7 +622,7 @@ func (s *Server) handleWalletAdjust(c *Ctx) error {
 	}
 	cur := strings.ToUpper(strings.TrimSpace(in.Currency))
 	if !currencyRe.MatchString(cur) {
-		return badRequest("currency", "an ISO 4217 code")
+		return badRequest("currency", currencyHint)
 	}
 	ref, err := refOK("reference", in.Reference, false)
 	if err != nil {
@@ -884,7 +922,7 @@ func (s *Server) handleSendGift(c *Ctx) error {
 			in.Currency = st.DefaultCurrency
 		}
 		if !currencyRe.MatchString(in.Currency) {
-			return badRequest("currency", "an ISO 4217 code")
+			return badRequest("currency", currencyHint)
 		}
 		amount, currency = in.AmountMinor, in.Currency
 	default:
@@ -1029,32 +1067,68 @@ func (s *Server) handleSendGift(c *Ctx) error {
 // app token is refused on these routes (store rules, ADR-0012 §15).
 var errWebOnly = &APIError{Status: 403, Code: "web_only", Message: "this is done on the website, not in the app"}
 
-type walletPlan struct {
-	ProductID  string `json:"product_id"`
-	SKU        string `json:"sku"`
-	NameFA     string `json:"name_fa"`
-	NameEN     string `json:"name_en"`
-	Days       *int   `json:"duration_days"`
-	PriceMinor int64  `json:"price_minor"`
+type planPrice struct {
 	Currency   string `json:"currency"`
+	PriceMinor int64  `json:"price_minor"`
 }
 
-// plansFor: active products with an approved price in the currency (the lowest when several regions have one).
-func (s *Server) plansFor(c *Ctx, q querier, currency, productID string) ([]walletPlan, error) {
+type walletPlan struct {
+	ProductID string      `json:"product_id"`
+	SKU       string      `json:"sku"`
+	NameFA    string      `json:"name_fa"`
+	NameEN    string      `json:"name_en"`
+	Days      *int        `json:"duration_days"`
+	Prices    []planPrice `json:"prices"` // approved prices, one per currency (toman first, then dollars)
+}
+
+// plansFor: active products with at least one approved price; per currency the lowest approved price when several
+// regions have one.
+func (s *Server) plansFor(c *Ctx, q querier, productID string) ([]walletPlan, error) {
 	where := "p.active"
-	args := []any{currency}
+	args := []any{}
 	if productID != "" {
-		where += " AND p.id = $2"
+		where += " AND p.id = $1"
 		args = append(args, productID)
 	}
-	return collect(c.Context(), q, `SELECT p.id, p.sku, p.name_fa, p.name_en, p.duration_days, min(pp.amount_minor), $1
-		FROM products p JOIN product_prices pp ON pp.product_id = p.id AND pp.status = 'APPROVED' AND pp.currency = $1
-		WHERE `+where+` GROUP BY p.id ORDER BY min(pp.amount_minor)`, args, func(r pgx.Rows) (walletPlan, error) {
-		var v walletPlan
-		return v, r.Scan(&v.ProductID, &v.SKU, &v.NameFA, &v.NameEN, &v.Days, &v.PriceMinor, &v.Currency)
-	})
+	rows, err := collect(c.Context(), q, `SELECT p.id, p.sku, p.name_fa, p.name_en, p.duration_days, pp.currency,
+		min(pp.amount_minor) FROM products p JOIN product_prices pp ON pp.product_id = p.id AND pp.status = 'APPROVED'
+		WHERE `+where+` GROUP BY p.id, pp.currency ORDER BY p.sku, pp.currency = 'USD', pp.currency`, args,
+		func(r pgx.Rows) (struct {
+			walletPlan
+			planPrice
+		}, error) {
+			var v struct {
+				walletPlan
+				planPrice
+			}
+			return v, r.Scan(&v.ProductID, &v.SKU, &v.NameFA, &v.NameEN, &v.Days, &v.Currency, &v.PriceMinor)
+		})
+	if err != nil {
+		return nil, err
+	}
+	out := []walletPlan{}
+	for _, r := range rows {
+		if len(out) == 0 || out[len(out)-1].ProductID != r.ProductID {
+			p := r.walletPlan
+			p.Prices = nil
+			out = append(out, p)
+		}
+		out[len(out)-1].Prices = append(out[len(out)-1].Prices, r.planPrice)
+	}
+	return out, nil
 }
 
+func (p walletPlan) priceIn(cur string) (int64, bool) {
+	for _, x := range p.Prices {
+		if x.Currency == cur {
+			return x.PriceMinor, true
+		}
+	}
+	return 0, false
+}
+
+// handleCustomerWallet: every wallet the customer has (toman, dollars or both), their history and the plans the
+// wallets can buy with their prices per currency.
 func (s *Server) handleCustomerWallet(c *Ctx) error {
 	if c.Cust.Kind != "web" {
 		return errWebOnly
@@ -1075,13 +1149,20 @@ func (s *Server) handleCustomerWallet(c *Ctx) error {
 	for i := range entries {
 		entries[i].CreatedBy = "" // staff names are not shown to customers
 	}
-	plans, err := s.plansFor(c, c.Q, st.DefaultCurrency, "")
+	plans, err := s.plansFor(c, c.Q, "")
 	if err != nil {
 		return err
 	}
+	type pub struct {
+		Currency     string `json:"currency"`
+		BalanceMinor int64  `json:"balance_minor"`
+	}
+	list := []pub{}
+	for _, w := range ws {
+		list = append(list, pub{w.Currency, w.BalanceMinor})
+	}
 	w := walletOrZero(ws, st.DefaultCurrency)
-	w.ID = ""
-	return c.JSON(200, map[string]any{"wallet": map[string]any{"currency": w.Currency, "balance_minor": w.BalanceMinor},
+	return c.JSON(200, map[string]any{"wallet": pub{w.Currency, w.BalanceMinor}, "wallets": list,
 		"entries": listResult[walletEntryView]{entries, total, 50, 0}, "plans": plans})
 }
 
@@ -1148,6 +1229,7 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 	var in struct {
 		ProductID string `json:"product_id"`
 		RequestID string `json:"request_id"` // chosen by the page once per purchase; a repeat is answered, not charged
+		Currency  string `json:"currency"`   // which wallet pays: IRT or USD (default: the default currency)
 	}
 	if err := c.Decode(&in); err != nil {
 		return err
@@ -1163,7 +1245,7 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	plans, err := s.plansFor(c, c.Tx, st.DefaultCurrency, in.ProductID)
+	plans, err := s.plansFor(c, c.Tx, in.ProductID)
 	if err != nil {
 		return err
 	}
@@ -1171,7 +1253,18 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 		return badRequest("product_id", "this plan cannot be bought with the wallet")
 	}
 	p := plans[0]
-	w, err := s.lockWallet(c, ownerAccount, c.Cust.ID, p.Currency)
+	cur := strings.ToUpper(strings.TrimSpace(in.Currency))
+	if cur == "" {
+		cur = st.DefaultCurrency
+	}
+	if !currencyRe.MatchString(cur) {
+		return badRequest("currency", currencyHint)
+	}
+	price, ok := p.priceIn(cur)
+	if !ok {
+		return badRequest("currency", "this plan has no approved price in "+cur)
+	}
+	w, err := s.lockWallet(c, ownerAccount, c.Cust.ID, cur)
 	if err != nil {
 		return err
 	}
@@ -1183,23 +1276,23 @@ func (s *Server) handleCustomerBuy(c *Ctx) error {
 		return err
 	}
 	if done {
-		return c.JSON(200, map[string]any{"already_done": true, "balance_minor": w.BalanceMinor, "currency": p.Currency})
+		return c.JSON(200, map[string]any{"already_done": true, "balance_minor": w.BalanceMinor, "currency": cur})
 	}
-	if w.BalanceMinor < p.PriceMinor {
+	if w.BalanceMinor < price {
 		return errInsufficient
 	}
 	gid, starts, ends, err := s.grantOne(c, c.Cust.ID, p.ProductID, p.Days, "wallet", "bought with the wallet")
 	if err != nil {
 		return err
 	}
-	after, err := s.post(c, w.ID, -p.PriceMinor, "plan_purchase", ref, "plan bought on the website: "+p.SKU, &gid)
+	after, err := s.post(c, w.ID, -price, "plan_purchase", ref, "plan bought on the website: "+p.SKU, &gid)
 	if err != nil {
 		return err
 	}
 	if err := c.Audit("wallet.buy_plan", "customer_account", c.Cust.ID, "plan bought with the wallet", nil,
-		map[string]any{"product_id": p.ProductID, "price_minor": p.PriceMinor, "currency": p.Currency, "grant_id": gid}); err != nil {
+		map[string]any{"product_id": p.ProductID, "price_minor": price, "currency": cur, "grant_id": gid}); err != nil {
 		return err
 	}
 	return c.JSON(201, map[string]any{"product_sku": p.SKU, "starts_at": starts, "ends_at": ends, "balance_minor": after,
-		"currency": p.Currency})
+		"currency": cur})
 }

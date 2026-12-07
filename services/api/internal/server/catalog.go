@@ -181,7 +181,7 @@ func (s *Server) handlePutPrice(c *Ctx) error {
 	}
 	in.Region, in.Currency = strings.ToUpper(in.Region), strings.ToUpper(in.Currency)
 	if len(in.Region) != 2 || !currencyRe.MatchString(in.Currency) || in.AmountMinor < 0 || in.AmountMinor > 1_000_000_000_000 {
-		return badRequest("", "region (ISO 3166 alpha-2), currency (ISO 4217) and a non-negative amount are required")
+		return badRequest("", "region (two letters), currency IRT (toman) or USD and a non-negative amount are required")
 	}
 	ctx := c.Context()
 	var before *int64

@@ -803,7 +803,7 @@ func TestLedgerSaleRefundPayout(t *testing.T) {
 			Entry      *string `json:"commission_entry_id"`
 		}
 		r := fin.req("POST", "/v1/admin/accounts/"+acct.ID+"/purchases", map[string]any{"product_id": product,
-			"environment": envName, "external_ref": ref, "amount_minor": amount, "currency": "IRR",
+			"environment": envName, "external_ref": ref, "amount_minor": amount, "currency": "IRT",
 			"occurred_at": e.clk.now().UTC().Format(time.RFC3339), "reason": "ledger test sale"}, ikey())
 		if r.Code != 201 {
 			t.Fatalf("sale: %d %s", r.Code, r.Body)
@@ -818,7 +818,7 @@ func TestLedgerSaleRefundPayout(t *testing.T) {
 	p2 := sale("LEDGER-2", 2_000_000, "production")
 	sale("LEDGER-3", 500_000, "sandbox")
 	if r := fin.req("POST", "/v1/admin/accounts/"+acct.ID+"/purchases", map[string]any{"product_id": product,
-		"environment": "production", "external_ref": "LEDGER-1", "amount_minor": 1, "currency": "IRR",
+		"environment": "production", "external_ref": "LEDGER-1", "amount_minor": 1, "currency": "IRT",
 		"occurred_at": e.clk.now().UTC().Format(time.RFC3339), "reason": "duplicate"}, ikey()); r.Code != 409 {
 		t.Fatalf("duplicate external ref: %d", r.Code)
 	}
@@ -829,7 +829,7 @@ func TestLedgerSaleRefundPayout(t *testing.T) {
 	}
 	if r := fin.req("POST", "/v1/admin/accounts/"+acct.ID+"/purchases", map[string]any{
 		"product_id": e.one(t, `SELECT id::text FROM products WHERE sku = 'retired.pass'`), "environment": "production",
-		"external_ref": "LEDGER-RETIRED", "amount_minor": 1, "currency": "IRR",
+		"external_ref": "LEDGER-RETIRED", "amount_minor": 1, "currency": "IRT",
 		"occurred_at": e.clk.now().UTC().Format(time.RFC3339), "reason": "inactive product"}, ikey()); r.Code != 422 {
 		t.Fatalf("inactive product sold: %d %s", r.Code, r.Body)
 	}

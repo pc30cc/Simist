@@ -44,7 +44,7 @@ func (s *Server) defaults() Settings {
 		CommissionHoldDays:    14,
 		CommissionRateBps:     nil,
 		CommissionBase:        "",
-		DefaultCurrency:       "IRR",
+		DefaultCurrency:       "IRT",
 		RequireMFA:            false,
 		DeletionGraceDays:     14,
 		CodeValidityDays:      365,
@@ -229,8 +229,8 @@ func (s *Server) handlePatchSettings(c *Ctx) error {
 	}
 	if in.DefaultCurrency != nil {
 		v := strings.ToUpper(strings.TrimSpace(*in.DefaultCurrency))
-		if !regexp.MustCompile(`^[A-Z]{3}$`).MatchString(v) {
-			return badRequest("default_currency", "an ISO 4217 code such as IRR or USD")
+		if !currencyRe.MatchString(v) {
+			return badRequest("default_currency", currencyHint)
 		}
 		changes["default_currency"] = v
 	}

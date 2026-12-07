@@ -136,8 +136,14 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 			return err
 		}
 		products[p["sku"].(string)] = r.ID
-		if _, err := fin.do("PUT", "/v1/admin/products/"+r.ID+"/prices", map[string]any{"region": "IR", "currency": "IRR",
+		if _, err := fin.do("PUT", "/v1/admin/products/"+r.ID+"/prices", map[string]any{"region": "IR", "currency": "IRT",
 			"amount_minor": map[string]int64{"pass.month": 1_500_000, "sub.year": 12_000_000, "lifetime": 30_000_000}[p["sku"].(string)],
+			"reason":       "synthetic draft price"}, nil); err != nil {
+			return err
+		}
+		// A dollar price for each plan as well (crypto/dollar payments later; synthetic values).
+		if _, err := fin.do("PUT", "/v1/admin/products/"+r.ID+"/prices", map[string]any{"region": "US", "currency": "USD",
+			"amount_minor": map[string]int64{"pass.month": 300, "sub.year": 2_400, "lifetime": 6_000}[p["sku"].(string)],
 			"reason":       "synthetic draft price"}, nil); err != nil {
 			return err
 		}
@@ -241,7 +247,7 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 			PurchaseID string `json:"purchase_id"`
 		}
 		if _, err := fin.do("POST", "/v1/admin/accounts/"+acc+"/purchases", map[string]any{"product_id": products[sku],
-			"environment": env, "external_ref": fmt.Sprintf("SYN-%04d", i+1), "amount_minor": amount, "currency": "IRR",
+			"environment": env, "external_ref": fmt.Sprintf("SYN-%04d", i+1), "amount_minor": amount, "currency": "IRT",
 			"occurred_at": clk.now().UTC().Format(time.RFC3339), "reason": "synthetic seed sale"}, &r); err != nil {
 			return err
 		}
@@ -307,17 +313,19 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 	}
 	// Prepaid model: approved prices, packages, reseller wallets (one with credit), codes, a customer wallet, gifts.
 	for _, sku := range []string{"pass.month", "sub.year"} {
-		if _, err := sa.do("POST", "/v1/admin/products/"+products[sku]+"/prices/approve", map[string]any{"region": "IR",
-			"currency": "IRR", "reason": "synthetic seed approval"}, nil); err != nil {
-			return err
+		for _, rc := range [][2]string{{"IR", "IRT"}, {"US", "USD"}} {
+			if _, err := sa.do("POST", "/v1/admin/products/"+products[sku]+"/prices/approve", map[string]any{"region": rc[0],
+				"currency": rc[1], "reason": "synthetic seed approval"}, nil); err != nil {
+				return err
+			}
 		}
 	}
 	pkgs := map[string]string{}
 	for _, p := range []map[string]any{
-		{"name_fa": "۱۰ اشتراک سالانه", "name_en": "10 yearly subscriptions", "product_id": products["sub.year"], "code_count": 10, "price_minor": 90_000_000},
-		{"name_fa": "۵ اشتراک یک‌ماهه", "name_en": "5 one-month passes", "product_id": products["pass.month"], "code_count": 5, "price_minor": 6_000_000},
+		{"name_fa": "۱۰ اشتراک سالانه", "name_en": "10 yearly subscriptions", "product_id": products["sub.year"], "code_count": 10, "price_minor": 90_000_000, "price_usd_minor": 18_000},
+		{"name_fa": "۵ اشتراک یک‌ماهه", "name_en": "5 one-month passes", "product_id": products["pass.month"], "code_count": 5, "price_minor": 6_000_000, "price_usd_minor": 1_200},
 	} {
-		p["currency"], p["reason"] = "IRR", "synthetic seed data"
+		p["currency"], p["reason"] = "IRT", "synthetic seed data"
 		var r struct {
 			ID string `json:"id"`
 		}
@@ -327,13 +335,13 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 		pkgs[p["name_en"].(string)] = r.ID
 	}
 	if _, err := fin.do("POST", "/v1/admin/wallets/adjust", map[string]any{"reseller_id": resellerIDs[0], "amount_minor": 120_000_000,
-		"currency": "IRR", "reference": "SYN-CARD-1", "reason": "synthetic top-up"}, nil); err != nil {
+		"currency": "IRT", "reference": "SYN-CARD-1", "reason": "synthetic top-up"}, nil); err != nil {
 		return err
 	}
 	if _, err := owners[0].do("POST", "/v1/portal/packages/"+pkgs["10 yearly subscriptions"]+"/buy", map[string]any{}, nil); err != nil {
 		return err
 	}
-	if _, err := sa.do("POST", "/v1/admin/resellers/"+resellerIDs[1]+"/credit-limit", map[string]any{"currency": "IRR",
+	if _, err := sa.do("POST", "/v1/admin/resellers/"+resellerIDs[1]+"/credit-limit", map[string]any{"currency": "IRT",
 		"credit_limit_minor": 50_000_000, "reason": "synthetic credit"}, nil); err != nil {
 		return err
 	}
@@ -345,7 +353,7 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 		return err
 	}
 	if _, err := fin.do("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": accounts[0], "amount_minor": 20_000_000,
-		"currency": "IRR", "reason": "synthetic customer top-up"}, nil); err != nil {
+		"currency": "IRT", "reason": "synthetic customer top-up"}, nil); err != nil {
 		return err
 	}
 	if _, err := sa.do("POST", "/v1/admin/gifts", map[string]any{"target": "all_resellers", "kind": "codes",

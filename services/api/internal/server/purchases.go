@@ -65,8 +65,12 @@ func (s *Server) listPurchases(ctx context.Context, q querier, accountID string)
 	return ps, nil
 }
 
+const currencyHint = "IRT (toman) or USD"
+
 var (
-	currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
+	// The panel's currencies (owner decision 2026-12-07): toman (IRT, whole units; the rial is not used anywhere) and
+	// US dollars (USD, cents). IRT is not an ISO 4217 code; it is the common code for the toman.
+	currencyRe = regexp.MustCompile(`^(IRT|USD)$`)
 	extRefRe   = regexp.MustCompile(`^[A-Za-z0-9._:/-]{1,120}$`)
 )
 
@@ -106,7 +110,7 @@ func (s *Server) handleRecordPurchase(c *Ctx) error {
 	case in.AmountMinor <= 0 || in.AmountMinor > 1_000_000_000_000:
 		return badRequest("amount_minor", "a positive whole amount in the currency's minor unit")
 	case !currencyRe.MatchString(in.Currency):
-		return badRequest("currency", "an ISO 4217 code")
+		return badRequest("currency", currencyHint)
 	case in.OccurredAt.IsZero() || in.OccurredAt.After(now.Add(5*time.Minute)) || in.OccurredAt.Before(now.AddDate(-2, 0, 0)):
 		return badRequest("occurred_at", "the time of the sale, not in the future and within two years")
 	}

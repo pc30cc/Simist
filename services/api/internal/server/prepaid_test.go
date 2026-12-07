@@ -18,7 +18,7 @@ func TestPrepaidResellerFlow(t *testing.T) {
 	fin.reauth()
 	ow := e.signIn(t, "owner.c@example.test")
 	rid := e.one(t, `SELECT reseller_id::text FROM staff_users WHERE email = 'owner.c@example.test'`)
-	pkg := e.one(t, `SELECT id::text FROM reseller_packages WHERE name_en = '5 one-month passes'`) // 6 000 000 IRR
+	pkg := e.one(t, `SELECT id::text FROM reseller_packages WHERE name_en = '5 one-month passes'`) // 6 000 000 IRT
 
 	buy := func() resp { return ow.req("POST", "/v1/portal/packages/"+pkg+"/buy", map[string]any{}, ikey()) }
 	// No balance and no credit: refused.
@@ -26,11 +26,11 @@ func TestPrepaidResellerFlow(t *testing.T) {
 		t.Fatalf("buy without balance: %d %s", r.Code, r.Body)
 	}
 	// Credit is set by a super_admin only.
-	if r := fin.req("POST", "/v1/admin/resellers/"+rid+"/credit-limit", map[string]any{"currency": "IRR",
+	if r := fin.req("POST", "/v1/admin/resellers/"+rid+"/credit-limit", map[string]any{"currency": "IRT",
 		"credit_limit_minor": 10_000_000, "reason": "test credit"}, nil); r.errCode() != "forbidden" {
 		t.Fatalf("finance set credit: %d", r.Code)
 	}
-	if r := sa.req("POST", "/v1/admin/resellers/"+rid+"/credit-limit", map[string]any{"currency": "IRR",
+	if r := sa.req("POST", "/v1/admin/resellers/"+rid+"/credit-limit", map[string]any{"currency": "IRT",
 		"credit_limit_minor": 10_000_000, "reason": "test credit"}, nil); r.Code != 200 {
 		t.Fatalf("set credit: %d %s", r.Code, r.Body)
 	}
@@ -168,7 +168,7 @@ func TestPrepaidResellerFlow(t *testing.T) {
 	if r := fin.req("POST", "/v1/admin/resellers/"+rid+"/codes/refund", map[string]any{"code_ids": ids, "reason": "test refund"}, ikey()); r.Code != 200 {
 		t.Fatalf("refund: %d %s", r.Code, r.Body)
 	}
-	if b := e.one(t, `SELECT balance_minor::text FROM wallets WHERE reseller_id = $1 AND currency = 'IRR'`, rid); b != "-2400000" {
+	if b := e.one(t, `SELECT balance_minor::text FROM wallets WHERE reseller_id = $1 AND currency = 'IRT'`, rid); b != "-2400000" {
 		t.Fatalf("balance after refund %s", b)
 	}
 	// A refunded code no longer works.
@@ -224,7 +224,7 @@ func TestCustomerWalletAndGifts(t *testing.T) {
 	cust := e.webLogin(t, "walleter@example.test")
 	var h map[string]string
 	acc := e.one(t, `SELECT id::text FROM customer_accounts WHERE email = 'walleter@example.test'`)
-	month := e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`) // approved 1 500 000 IRR in the seed
+	month := e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`) // approved 1 500 000 IRT in the seed
 
 	n := 0
 	buy := func() resp {
@@ -236,11 +236,11 @@ func TestCustomerWalletAndGifts(t *testing.T) {
 		t.Fatalf("buy with empty wallet: %d %s", r.Code, r.Body)
 	}
 	// Customers never go below zero, even by an admin debit.
-	if r := fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": acc, "amount_minor": -1, "currency": "IRR",
+	if r := fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": acc, "amount_minor": -1, "currency": "IRT",
 		"reason": "test debit"}, ikey()); r.errCode() != "insufficient_balance" {
 		t.Fatalf("debit below zero: %d %s", r.Code, r.Body)
 	}
-	if r := fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": acc, "amount_minor": 2_000_000, "currency": "IRR",
+	if r := fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": acc, "amount_minor": 2_000_000, "currency": "IRT",
 		"reference": "CARD-9", "reason": "test credit"}, ikey()); r.Code != 200 {
 		t.Fatalf("credit: %d %s", r.Code, r.Body)
 	}
@@ -367,7 +367,7 @@ func TestPrepaidHardening(t *testing.T) {
 	}
 	fin.req("POST", "/v1/admin/packages", map[string]any{"name_fa": "۳ کد آزمون", "name_en": "3 test codes",
 		"product_id": e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`), "code_count": 3,
-		"price_minor": 3000, "currency": "IRR", "reason": "hardening test"}, nil).decode(t, &np)
+		"price_minor": 3000, "currency": "IRT", "reason": "hardening test"}, nil).decode(t, &np)
 	pkg := np.ID
 	key := ikey()
 	r := ow.req("POST", "/v1/portal/packages/"+pkg+"/buy", map[string]any{}, key)
@@ -425,5 +425,80 @@ func TestPrepaidHardening(t *testing.T) {
 	})
 	if r := c.req("POST", "/v1/auth/mfa/verify", map[string]string{"code": c.code()}, nil); r.errCode() != "invalid_code" {
 		t.Fatalf("MFA while locked: %d %s", r.Code, r.Body)
+	}
+}
+
+// TestTomanAndDollars: only IRT and USD exist; a customer with both wallets chooses which one pays; a reseller buys a
+// package from its dollar wallet; the rial is refused everywhere.
+func TestTomanAndDollars(t *testing.T) {
+	e := setup(t)
+	fin := e.signIn(t, "finance@example.test")
+	fin.reauth()
+	if r := fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": e.one(t, `SELECT id::text FROM customer_accounts LIMIT 1`),
+		"amount_minor": 100, "currency": "IRR", "reason": "rial refused"}, ikey()); r.Code != 422 {
+		t.Fatalf("IRR accepted: %d %s", r.Code, r.Body)
+	}
+	e.signupVerified(t, "twowallets@example.test")
+	cust := e.webLogin(t, "twowallets@example.test")
+	acc := e.one(t, `SELECT id::text FROM customer_accounts WHERE email = 'twowallets@example.test'`)
+	for _, c := range []struct {
+		cur string
+		amt int64
+	}{{"IRT", 2_000_000}, {"USD", 1_000}} {
+		if r := fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"account_id": acc, "amount_minor": c.amt, "currency": c.cur,
+			"reason": "two wallets"}, ikey()); r.Code != 200 {
+			t.Fatalf("credit %s: %d %s", c.cur, r.Code, r.Body)
+		}
+	}
+	var w struct {
+		Wallets []struct {
+			Currency string `json:"currency"`
+			Balance  int64  `json:"balance_minor"`
+		} `json:"wallets"`
+		Plans []struct {
+			SKU    string `json:"sku"`
+			Prices []struct {
+				Currency string `json:"currency"`
+				Price    int64  `json:"price_minor"`
+			} `json:"prices"`
+		} `json:"plans"`
+	}
+	cust.req("GET", "/v1/customer/wallet", nil, nil).decode(t, &w)
+	if len(w.Wallets) != 2 {
+		t.Fatalf("wallets %+v", w.Wallets)
+	}
+	var usd int64
+	for _, p := range w.Plans {
+		if p.SKU == "pass.month" {
+			for _, x := range p.Prices {
+				if x.Currency == "USD" {
+					usd = x.Price
+				}
+			}
+		}
+	}
+	if usd == 0 {
+		t.Fatalf("no dollar price in %+v", w.Plans)
+	}
+	month := e.one(t, `SELECT id::text FROM products WHERE sku = 'pass.month'`)
+	if r := cust.req("POST", "/v1/customer/wallet/buy", map[string]string{"product_id": month, "currency": "USD",
+		"request_id": "00000000-0000-4000-8000-00000000d01a"}, nil); r.Code != 201 {
+		t.Fatalf("buy in dollars: %d %s", r.Code, r.Body)
+	}
+	if got := e.one(t, `SELECT string_agg(currency || '=' || balance_minor::text, ',' ORDER BY currency) FROM wallets WHERE account_id = $1`, acc); got != fmt.Sprintf("IRT=2000000,USD=%d", 1_000-usd) {
+		t.Fatalf("balances %s", got)
+	}
+	// A reseller pays a package from its dollar wallet.
+	ridB := e.one(t, `SELECT reseller_id::text FROM staff_users WHERE email = 'owner.be@example.test'`)
+	fin.req("POST", "/v1/admin/wallets/adjust", map[string]any{"reseller_id": ridB, "amount_minor": 50_000, "currency": "USD",
+		"reason": "dollar top-up"}, ikey())
+	ow := e.signIn(t, "owner.be@example.test")
+	pkg := e.one(t, `SELECT id::text FROM reseller_packages WHERE name_en = '10 yearly subscriptions'`)
+	r := ow.req("POST", "/v1/portal/packages/"+pkg+"/buy", map[string]any{"currency": "USD"}, ikey())
+	if r.Code != 201 || !strings.Contains(string(r.Body), `"currency":"USD"`) {
+		t.Fatalf("package in dollars: %d %s", r.Code, r.Body)
+	}
+	if got := e.one(t, `SELECT balance_minor::text FROM wallets WHERE reseller_id = $1 AND currency = 'USD'`, ridB); got != "32000" {
+		t.Fatalf("reseller dollar balance %s", got)
 	}
 }

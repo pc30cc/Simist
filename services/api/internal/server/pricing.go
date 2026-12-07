@@ -208,7 +208,7 @@ func (s *Server) handleCreateDiscount(c *Ctx) error {
 		}
 	case "amount":
 		if in.AmountMinor == nil || *in.AmountMinor <= 0 || in.Currency == nil || !currencyRe.MatchString(strings.ToUpper(*in.Currency)) || in.PercentBps != nil {
-			return badRequest("amount_minor", "a positive amount and an ISO 4217 currency")
+			return badRequest("amount_minor", "a positive amount in IRT (toman) or USD")
 		}
 		cur := strings.ToUpper(*in.Currency)
 		in.Currency = &cur
