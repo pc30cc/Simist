@@ -101,7 +101,7 @@ func newEnv(admin string) (*env, error) {
 	u, _ := url.Parse(admin)
 	u.Path = "/" + name
 	cfg := config.Config{Mail: config.MailConfig{Mode: "hold"}, Env: "test", DatabaseURL: u.String(), DBMaxConns: 8, AppName: "2Tell",
-		PublicDomain: "2tell.webyar.app", CookieSecure: false, DataKey: key(), SessionKey: key(),
+		PublicDomain: "2tell.app", CookieSecure: false, DataKey: key(), SessionKey: key(),
 		SessionIdle: 30 * time.Minute, SessionAbsolute: 12 * time.Hour, ReauthWindow: 10 * time.Minute}
 	pool, err := db.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
 	if err != nil {
@@ -472,7 +472,7 @@ func TestMFAEnrolmentRequiredForAdminRoles(t *testing.T) {
 		InviteURL string `json:"invite_url"`
 	}
 	r.decode(t, &cr)
-	if !strings.HasPrefix(cr.InviteURL, "https://2tell.webyar.app/invite#t=") {
+	if !strings.HasPrefix(cr.InviteURL, "https://2tell.app/invite#t=") {
 		t.Fatalf("invite url %s", cr.InviteURL)
 	}
 	tok := strings.SplitN(cr.InviteURL, "#t=", 2)[1]
@@ -617,14 +617,14 @@ func TestReauthAndSettingsBranding(t *testing.T) {
 		ih.ServeHTTP(rec, httptest.NewRequest("GET", "/internal/tls-ask?domain="+d, nil))
 		return rec.Code
 	}
-	if ask("panel.example.org") != 200 || ask("2tell.webyar.app") != 200 || ask("evil.example") != 404 {
+	if ask("panel.example.org") != 200 || ask("2tell.app") != 200 || ask("evil.example") != 404 {
 		t.Fatal("tls ask")
 	}
 	if r := anon.req("GET", "/internal/tls-ask?domain=panel.example.org", nil, nil); r.Code != 404 {
 		t.Fatal("internal route reachable on the public handler")
 	}
 	// Restore.
-	sa.req("PATCH", "/v1/admin/settings", map[string]any{"app_name": "2Tell", "public_domain": "2tell.webyar.app", "reason": "restore"}, nil)
+	sa.req("PATCH", "/v1/admin/settings", map[string]any{"app_name": "2Tell", "public_domain": "2tell.app", "reason": "restore"}, nil)
 	if n := e.one(t, `SELECT count(*)::text FROM audit_events WHERE action = 'settings.update' AND reason = 'rename test'`); n != "1" {
 		t.Fatal("settings change not audited")
 	}

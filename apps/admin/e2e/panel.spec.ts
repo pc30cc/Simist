@@ -113,7 +113,7 @@ test('invite: new release manager sets a password, signs in, enrols TOTP volunta
   await dlg.locator('input[name="reason"]').fill('آزمون دعوت')
   await dlg.getByRole('button', { name: 'ایجاد' }).click()
   const link = (await page.locator('code.mono').first().textContent())!.trim()
-  expect(link).toMatch(/^https:\/\/2tell\.webyar\.app\/invite#t=/)
+  expect(link).toMatch(/^https:\/\/2tell\.app\/invite#t=/)
 
   const ctx = await browser.newContext({ locale: 'fa-IR' })
   const p2 = await ctx.newPage()

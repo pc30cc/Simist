@@ -8,7 +8,7 @@ export interface Branding {
 
 const fallback: Branding = {
   app_name: process.env.APP_NAME || '2Tell',
-  public_domain: process.env.PUBLIC_DOMAIN || '2tell.webyar.app',
+  public_domain: process.env.PUBLIC_DOMAIN || '2tell.app',
   support_email: '',
 }
 

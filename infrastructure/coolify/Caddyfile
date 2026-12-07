@@ -16,6 +16,9 @@
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
+	# www.<domain> answers with a permanent redirect to the bare domain (both names point at this server).
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www https://{re.www.1}{uri} permanent
 	@api path /v1/* /health/*
 	handle @api {
 		reverse_proxy api:8080

@@ -70,7 +70,7 @@ func Load() (Config, error) {
 		ListenAddr:      get("LISTEN_ADDR", ":8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		AppName:         get("APP_NAME", "2Tell"),
-		PublicDomain:    strings.ToLower(get("PUBLIC_DOMAIN", "2tell.webyar.app")),
+		PublicDomain:    strings.ToLower(get("PUBLIC_DOMAIN", "2tell.app")),
 		CookieSecure:    getBool("COOKIE_SECURE", true),
 		TrustProxy:      getBool("TRUST_PROXY", false),
 		SessionIdle:     getDur("SESSION_IDLE", 30*time.Minute),

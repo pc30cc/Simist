@@ -1,5 +1,5 @@
 # Coolify deployment (Docker Compose build pack). In Coolify: Base Directory "/", Docker Compose Location
-# "/infrastructure/coolify/docker-compose.yaml", set the domain (https://2tell.webyar.app) on the "router" service
+# "/infrastructure/coolify/docker-compose.yaml", set the domain (https://2tell.app) on the "router" service
 # only, and fill the environment variables below in Coolify's Environment Variables screen (never in this file).
 services:
   db:

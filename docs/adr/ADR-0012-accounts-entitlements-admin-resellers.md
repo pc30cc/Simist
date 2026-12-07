@@ -19,7 +19,7 @@
   authentication), §26 (separate pairing identity, account identity, purchase, entitlement and device assignment),
   §28 (roles, views, mutations with actor/reason/before/after and an immutable audit, resellers with a transparent
   referral and a commission ledger PENDING → … → PAID/REVERSED, no auto-pay), §29 (Compose, Caddy, backups).
-- D24: a complete, professional Persian (RTL) web panel on `2tell.webyar.app`, domain and app name changeable later;
+- D24: a complete, professional Persian (RTL) web panel on `2tell.app`, domain and app name changeable later;
   dealerships for mobile shops. D23: commercial quality.
 - ADMIN_SCOPE §2: pairing keys, PSKs, QR contents, handshake hashes, session keys, Keystore/Keychain records, SMS,
   OTPs, contacts, call logs, call audio and phone numbers never go to a server.
@@ -135,7 +135,7 @@ gets 409.
 - Statements: CSV (UTF-8 with BOM, formula-leading cells neutralised) for a date range, own only for resellers.
 
 ### 7. Brand and domain are configuration
-`APP_NAME` (default `2Tell`) and `PUBLIC_DOMAIN` (default `2tell.webyar.app`) are environment defaults; a super_admin
+`APP_NAME` (default `2Tell`) and `PUBLIC_DOMAIN` (default `2tell.app`) are environment defaults; a super_admin
 overrides both in Settings (table `settings`, audited). The web app reads them from the API on every request (titles,
 headings, invite and referral links), so a change needs no rebuild. TLS: Caddy uses on-demand certificates and asks
 the API's internal listener (`/internal/tls-ask`, never routed publicly) whether a host is allowed; only the current
