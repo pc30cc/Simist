@@ -15,6 +15,7 @@ import com.example.simcompanion.gateway.command.CommandHost
 import com.example.simcompanion.gateway.media.CallMediaController
 import com.example.simcompanion.gateway.media.FlavorCallAudioPorts
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.gateway.synthrun.SyntheticRunFactory
 import com.example.simcompanion.gateway.telephony.calls.CallObserver
 import com.example.simcompanion.gateway.telephony.TelephonyGraph
 import com.example.simcompanion.protocol.ControlChannelKeyring
@@ -128,6 +129,16 @@ class LinkTestController private constructor(private val context: Context) {
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /**
+     * BAT-1 (docs/lab/BAT-1-design.md 4.2): the debug build's history of typed records, fed from [log]; null in a release
+     * build (`SyntheticRunFactory` in src/release). Made before anything here can log. Host tests replace it.
+     */
+    @Volatile
+    internal var syntheticRun: SyntheticRun? = SyntheticRunFactory.create(context) {
+        val s = _state.value
+        LinkSnapshot(s.phase, s.linkState, s.readySessions, s.auth)
+    }
 
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
@@ -495,6 +506,7 @@ class LinkTestController private constructor(private val context: Context) {
 
     private fun log(line: String) {
         Log.i(TAG, line)
+        syntheticRun?.onLogLine(line)
         set { it.copy(log = (it.log + line).takeLast(MAX_LOG_LINES)) }
     }
 
