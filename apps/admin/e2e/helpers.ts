@@ -49,8 +49,8 @@ export async function freshCode(secret: string): Promise<string> {
   }
 }
 
-export async function signIn(page: Page, l: Login) {
-  await page.goto('/login')
+export async function signIn(page: Page, l: Login, area: 'admin' | 'reseller' = 'admin') {
+  await page.goto(`/${area}/login`)
   await page.locator('input[name="email"]').fill(l.email)
   await page.locator('input[name="password"]').fill(l.password)
   await page.locator('form button[type="submit"]').click()
@@ -59,5 +59,5 @@ export async function signIn(page: Page, l: Login) {
     await page.locator('input[name="code"]').fill(await freshCode(l.totp_secret))
     await page.locator('form button[type="submit"]').click()
   }
-  await page.waitForURL(/\/(dashboard|portal)/)
+  await page.waitForURL(/\/(admin\/dashboard|reseller)/)
 }

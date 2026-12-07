@@ -8,7 +8,7 @@ import { useI18n, useToast } from '@/components/providers'
 import { useSession } from '@/components/session'
 import { Ltr, Notice, TextField, useAction } from '@/components/ui'
 
-export default function MePage() {
+export function MyAccount() {
   const { t } = useI18n()
   const { session, refresh } = useSession()
   const toast = useToast()

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { api, ApiError, setAuthLostHandler, setCsrfToken, setReauthHandler } from '@/lib/api'
+import { areaOf, loginPath } from '@/lib/area'
 import { useI18n } from './providers'
 import { Modal, TextField, errorText } from './ui'
 
@@ -39,7 +40,7 @@ export function useSession(): Ctx {
   return v
 }
 
-/** Loads the session for panel pages; sends people without a full session to /login. */
+/** Loads the session for panel pages; sends people without a full session to their panel's sign-in. */
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const path = usePathname()
@@ -51,7 +52,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [path])
 
   const toLogin = useCallback(() => {
-    router.replace(`/login?next=${encodeURIComponent(pathRef.current || '/')}`)
+    const area = areaOf(pathRef.current)
+    router.replace(`${loginPath(area)}?next=${encodeURIComponent(pathRef.current || `/${area}`)}`)
   }, [router])
 
   const apply = useCallback(

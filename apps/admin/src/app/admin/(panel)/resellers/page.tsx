@@ -33,7 +33,7 @@ export default function ResellersPage() {
             <tbody>
               {data.items.map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/resellers/${r.id}`}>{r.display_name}</Link><div className="small muted">{r.legal_name}</div></td>
+                  <td><Link href={`/admin/resellers/${r.id}`}>{r.display_name}</Link><div className="small muted">{r.legal_name}</div></td>
                   <td>{r.city || '—'}</td>
                   <td><Ltr mono>{r.referral_code}</Ltr></td>
                   <td><Badge tone={resellerTone(r.status)}>{t(`resellers.st_${r.status}`)}</Badge></td>

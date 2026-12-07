@@ -3,7 +3,8 @@ import type { Dict } from './types.ts'
 // English: the second language. Same keys as fa.ts (checked by the type and by i18n.test.ts).
 const en: Dict = {
   common: {
-    appPanel: '{app} admin panel', loading: 'Loading…', save: 'Save', cancel: 'Cancel', confirm: 'Confirm',
+    appPanel: '{app} admin panel', resellerPanel: '{app} reseller panel', adminArea: 'Admin', resellerArea: 'Resellers',
+    backToSite: 'Back to the site', loading: 'Loading…', save: 'Save', cancel: 'Cancel', confirm: 'Confirm',
     close: 'Close', create: 'Create', edit: 'Edit', search: 'Search', searchPlaceholder: 'Search…', filter: 'Filter',
     all: 'All', yes: 'Yes', no: 'No', none: '—', actions: 'Actions', details: 'Details', back: 'Back', next: 'Next',
     previous: 'Previous', pageOf: 'Page {page} of {pages}', total: 'Total: {n}', empty: 'Nothing to show.',
@@ -251,6 +252,16 @@ const en: Dict = {
     reseller: 'Reseller (optional; a sale with this code is credited to the reseller)', validUntil: 'Valid until (optional)',
     maxRedemptions: 'Maximum uses (optional)', redemptions: 'Used', deactivate: 'Deactivate',
     storeRules: 'Selling in-app access through stores (such as Google Play) must follow that store\'s payment rules; this is checked before any payment is connected.',
+  },
+  home: {
+    title: '{app}: your iPhone and your Android phone, together',
+    lead: '{app} links an Android phone with a SIM to your iPhone over a secure local connection.',
+    status: '{app} is in development. Each feature is announced once it has passed its tests on real phones.',
+    start: 'Create an account', signIn: 'Sign in', seePricing: 'See pricing', featuresTitle: 'Why {app}',
+    f1Title: 'Local link', f1Body: 'The two phones talk directly on your own network, not through our server.',
+    f2Title: 'QR pairing', f2Body: "Scan the Android phone's QR code with the iPhone once; the link is checked with that pairing's keys.",
+    f3Title: 'Privacy', f3Body: 'SMS, contacts, calls and pairing keys are not kept on our server.',
+    resellerLink: 'Reseller sign-in',
   },
   errors: {
     generic: 'That did not work. Try again.', forbidden: 'Your role does not allow this.', notFound: 'Not found.',

@@ -1,10 +1,10 @@
 import { SessionProvider } from '@/components/session'
 import { Shell } from '@/components/shell'
 
-export default function PanelLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <Shell>{children}</Shell>
+      <Shell area="admin">{children}</Shell>
     </SessionProvider>
   )
 }

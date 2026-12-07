@@ -15,17 +15,19 @@ test('screens', async ({ browser }) => {
   ] as const) {
     const ctx = await browser.newContext({ ...opts, locale: 'fa-IR' })
     const page = await ctx.newPage()
-    await page.goto('/login')
+    await page.goto('/')
+    await page.screenshot({ path: `${dir}/${name}-site.png`, fullPage: true })
+    await page.goto(name === 'phone' ? '/reseller/login' : '/admin/login')
     await page.screenshot({ path: `${dir}/${name}-login.png` })
-    await signIn(page, L[name === 'phone' ? 'owner.alef@example.test' : name === 'dark' ? 'finance@example.test' : 'superadmin@example.test']!)
+    await signIn(page, L[name === 'phone' ? 'owner.alef@example.test' : name === 'dark' ? 'finance@example.test' : 'superadmin@example.test']!, name === 'phone' ? 'reseller' : 'admin')
     await page.waitForTimeout(500)
     await page.screenshot({ path: `${dir}/${name}-home.png`, fullPage: true })
     if (name !== 'phone') {
-      await page.goto(name === 'dark' ? '/commissions' : '/resellers')
+      await page.goto(name === 'dark' ? '/admin/commissions' : '/admin/resellers')
       await page.waitForTimeout(700)
       await page.screenshot({ path: `${dir}/${name}-list.png`, fullPage: true })
     } else {
-      await page.goto('/portal/finance')
+      await page.goto('/reseller/finance')
       await page.waitForTimeout(700)
       await page.screenshot({ path: `${dir}/${name}-finance.png`, fullPage: true })
     }

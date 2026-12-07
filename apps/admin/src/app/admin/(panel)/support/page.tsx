@@ -44,7 +44,7 @@ export default function SupportPage() {
               {data.items.map((c) => (
                 <tr key={c.id}>
                   <td>{num(c.number)}</td>
-                  <td><Link href={`/support/${c.id}`}>{c.subject}</Link>{c.account_email && <div className="small muted"><Ltr>{c.account_email}</Ltr></div>}</td>
+                  <td><Link href={`/admin/support/${c.id}`}>{c.subject}</Link>{c.account_email && <div className="small muted"><Ltr>{c.account_email}</Ltr></div>}</td>
                   <td>{t(`support.cat_${c.category}`)}</td>
                   <td><Badge tone={statusTone(c.status)}>{t(`support.st_${c.status}`)}</Badge></td>
                   <td>{t(`support.pri_${c.priority}`)}</td>
@@ -76,7 +76,7 @@ function NewCase({ open, onClose }: { open: boolean; onClose: () => void }) {
     const r = await run(() =>
       api<{ id: string }>('POST', '/v1/admin/support/cases', { subject, category, priority, account_id: account.trim() || undefined, note }),
     )
-    if (r) router.push(`/support/${r.id}`)
+    if (r) router.push(`/admin/support/${r.id}`)
   }
   return (
     <Modal open={open} title={t('support.new')} onClose={onClose}>

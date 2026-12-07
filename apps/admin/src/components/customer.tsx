@@ -10,7 +10,7 @@ export function CustomerShell({ children, actions, wide }: { children: React.Rea
     <div className="cust">
       <a href="#main" className="skip">{t('common.skipToContent')}</a>
       <header className="cust-head">
-        <Link href="/my" className="brand cust-brand">
+        <Link href="/" className="brand cust-brand">
           <span className="brand-mark" aria-hidden="true">{branding.app_name.slice(0, 1).toUpperCase()}</span>
           <span>{branding.app_name}</span>
         </Link>
@@ -32,6 +32,7 @@ export function CustomerShell({ children, actions, wide }: { children: React.Rea
             {' '}· <bdi dir="ltr">{branding.support_email}</bdi>
           </>
         )}
+        {' '}· <Link href="/reseller/login">{t('home.resellerLink')}</Link>
       </footer>
     </div>
   )

@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, setCsrfToken } from '@/lib/api'
 import { useI18n } from './providers'
 import { useSession } from './session'
+import { loginPath, type Area } from '@/lib/area'
 
 interface Item {
   href: string
@@ -14,46 +15,54 @@ interface Item {
 }
 
 const adminItems: Item[] = [
-  { href: '/dashboard', label: 'nav.dashboard', perm: 'dashboard.view' },
-  { href: '/accounts', label: 'nav.accounts', perm: 'accounts.read' },
-  { href: '/pairs', label: 'nav.pairs', perm: 'pairs.read' },
-  { href: '/support', label: 'nav.support', perm: 'support.read' },
-  { href: '/catalog', label: 'nav.catalog', perm: 'catalog.read' },
-  { href: '/releases', label: 'nav.releases', perm: 'releases.read' },
-  { href: '/resellers', label: 'nav.resellers', perm: 'resellers.read' },
-  { href: '/commissions', label: 'nav.commissions', perm: 'resellers.read' },
-  { href: '/audit', label: 'nav.audit', perm: 'audit.read' },
-  { href: '/staff', label: 'nav.staff', perm: 'staff.manage' },
-  { href: '/settings', label: 'nav.settings', perm: 'settings.read' },
+  { href: '/admin/dashboard', label: 'nav.dashboard', perm: 'dashboard.view' },
+  { href: '/admin/accounts', label: 'nav.accounts', perm: 'accounts.read' },
+  { href: '/admin/pairs', label: 'nav.pairs', perm: 'pairs.read' },
+  { href: '/admin/support', label: 'nav.support', perm: 'support.read' },
+  { href: '/admin/catalog', label: 'nav.catalog', perm: 'catalog.read' },
+  { href: '/admin/releases', label: 'nav.releases', perm: 'releases.read' },
+  { href: '/admin/resellers', label: 'nav.resellers', perm: 'resellers.read' },
+  { href: '/admin/commissions', label: 'nav.commissions', perm: 'resellers.read' },
+  { href: '/admin/audit', label: 'nav.audit', perm: 'audit.read' },
+  { href: '/admin/staff', label: 'nav.staff', perm: 'staff.manage' },
+  { href: '/admin/settings', label: 'nav.settings', perm: 'settings.read' },
 ]
 
 const portalItems: Item[] = [
-  { href: '/portal', label: 'nav.portal', perm: 'portal.view' },
-  { href: '/portal/customers', label: 'nav.portalCustomers', perm: 'portal.view' },
-  { href: '/portal/finance', label: 'nav.portalFinance', perm: 'portal.finance' },
+  { href: '/reseller', label: 'nav.portal', perm: 'portal.view' },
+  { href: '/reseller/customers', label: 'nav.portalCustomers', perm: 'portal.view' },
+  { href: '/reseller/finance', label: 'nav.portalFinance', perm: 'portal.finance' },
 ]
 
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ children, area }: { children: React.ReactNode; area: Area }) {
   const { t, branding, locale, setLocale, theme, setTheme } = useI18n()
   const { session, can } = useSession()
   const path = usePathname()
   const router = useRouter()
   const [open, setOpen] = useState(false)
 
-  const items = [...adminItems, ...portalItems].filter((i) => can(i.perm))
+  const items = (area === 'admin' ? adminItems : portalItems).filter((i) => can(i.perm))
+  const other: Area = area === 'admin' ? 'reseller' : 'admin'
+  const otherAllowed = can(other === 'admin' ? 'dashboard.view' : 'portal.view')
+  const me = `/${area}/me`
+  // A reseller user who opens the admin address (or the other way round) is taken to their own panel.
+  const allowedHere = area === 'admin' ? adminItems.some((i) => can(i.perm)) : can('portal.view')
+  useEffect(() => {
+    if (!allowedHere && otherAllowed) router.replace(other === 'admin' ? '/admin/dashboard' : '/reseller')
+  }, [allowedHere, otherAllowed, other, router])
   const logout = async () => {
     try {
       await api('POST', '/v1/auth/logout')
     } finally {
       setCsrfToken('')
-      router.replace('/login')
+      router.replace(loginPath(area))
     }
   }
   const changeLocale = (l: 'fa' | 'en') => {
     api('POST', '/v1/auth/locale', { locale: l }).catch(() => {})
     setLocale(l)
   }
-  const active = (href: string) => path === href || (href !== '/portal' && path.startsWith(href + '/'))
+  const active = (href: string) => path === href || (href !== '/reseller' && path.startsWith(href + '/'))
 
   return (
     <div className="shell">
@@ -78,9 +87,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
             <li className="nav-sep">{session.user.display_name}</li>
             <li>
-              <Link href="/me" aria-current={path === '/me' ? 'page' : undefined} onClick={() => setOpen(false)}>
+              <Link href={me} aria-current={path === me ? 'page' : undefined} onClick={() => setOpen(false)}>
                 {t('nav.myAccount')}
               </Link>
+            </li>
+            {otherAllowed && (
+              <li>
+                <Link href={other === 'admin' ? '/admin/dashboard' : '/reseller'}>{other === 'admin' ? t('common.adminArea') : t('common.resellerArea')}</Link>
+              </li>
+            )}
+            <li>
+              <Link href="/">{t('common.backToSite')}</Link>
             </li>
           </ul>
         </nav>

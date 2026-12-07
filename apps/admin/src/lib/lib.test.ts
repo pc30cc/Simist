@@ -7,6 +7,7 @@ import fa from './i18n/fa.ts'
 import en from './i18n/en.ts'
 import { translate, dirOf } from './i18n/index.ts'
 import { formatMoney, parseMoney, toLatinDigits, toPersianDigits, formatDate, formatNumber, formatBps, minorDigits } from './format.ts'
+import { areaOf, homeFor, loginPath, safeNext } from './area.ts'
 import { qs } from './api.ts'
 
 function keys(o: object, prefix = ''): string[] {
@@ -90,4 +91,18 @@ test('basis points as percent', () => {
 test('query strings skip empty values', () => {
   assert.equal(qs({ a: 1, b: '', c: undefined, q: 'x y' }), '?a=1&q=x+y')
   assert.equal(qs({}), '')
+})
+
+test('panel areas: sign-in, landing and redirects stay inside their own panel', () => {
+  assert.equal(areaOf('/reseller/finance'), 'reseller')
+  assert.equal(areaOf('/admin/accounts'), 'admin')
+  assert.equal(loginPath('reseller'), '/reseller/login')
+  assert.equal(homeFor(['dashboard.view', 'portal.view'], 'reseller'), '/reseller')
+  assert.equal(homeFor(['dashboard.view']), '/admin/dashboard')
+  assert.equal(homeFor(['portal.view'], 'admin'), '/reseller')
+  assert.equal(safeNext('/admin/accounts', 'admin'), '/admin/accounts')
+  assert.equal(safeNext('/reseller', 'admin'), null)
+  assert.equal(safeNext('//evil.example', 'admin'), null)
+  assert.equal(safeNext('/\\evil.example', 'admin'), null)
+  assert.equal(safeNext('/administrator', 'admin'), null)
 })

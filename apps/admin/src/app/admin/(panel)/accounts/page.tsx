@@ -63,7 +63,7 @@ export default function AccountsPage() {
               {data.items.map((a) => (
                 <tr key={a.id}>
                   <td>
-                    <Link href={`/accounts/${a.id}`}>
+                    <Link href={`/admin/accounts/${a.id}`}>
                       <Ltr>{a.email}</Ltr>
                     </Link>
                   </td>

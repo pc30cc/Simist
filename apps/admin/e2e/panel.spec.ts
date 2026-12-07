@@ -3,8 +3,23 @@ import { freshCode, logins, signIn } from './helpers'
 
 const L = logins()
 
+test('public home is the site, not a panel; the panels have their own addresses', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('link', { name: 'ساخت حساب' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'ورود نمایندگان فروش' })).toHaveAttribute('href', '/reseller/login')
+  await expect(page.locator('a[href^="/admin"]')).toHaveCount(0)
+  await page.goto('/login')
+  await expect(page).toHaveURL(/\/admin\/login$/)
+  await page.goto('/admin/accounts')
+  await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin%2Faccounts$/)
+  await page.goto('/reseller/finance')
+  await expect(page).toHaveURL(/\/reseller\/login\?next=%2Freseller%2Ffinance$/)
+  await expect(page.getByText('پنل نمایندگان')).toBeVisible()
+})
+
 test('super admin: Persian RTL dashboard, CSP, brand change without rebuild', async ({ page }) => {
-  const res = await page.goto('/login')
+  const res = await page.goto('/admin/login')
   const csp = res?.headers()['content-security-policy'] ?? ''
   expect(csp).toContain("frame-ancestors 'none'")
   expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/)
@@ -31,8 +46,8 @@ test('super admin: Persian RTL dashboard, CSP, brand change without rebuild', as
 })
 
 test('reseller owner: own portal only, consent registration, admin pages refused', async ({ page }) => {
-  await signIn(page, L['owner.alef@example.test']!)
-  await expect(page).toHaveURL(/\/portal$/)
+  await signIn(page, L['owner.alef@example.test']!, 'reseller')
+  await expect(page).toHaveURL(/\/reseller$/)
   await expect(page.getByText('پیوند معرفی شما')).toBeVisible()
   await expect(page.locator('main')).toContainText('/r/')
   await page.getByRole('link', { name: 'مشتریان من' }).click()
@@ -48,8 +63,9 @@ test('reseller owner: own portal only, consent registration, admin pages refused
   await expect(page.getByRole('link', { name: 'مشتریان و مجوزها' })).toHaveCount(0)
   const status = await page.evaluate(async () => (await fetch('/v1/admin/accounts')).status)
   expect(status).toBe(403)
-  await page.goto('/accounts')
-  await expect(page.getByText('نقش شما اجازهٔ این کار را ندارد.')).toBeVisible()
+  // The admin address takes a reseller user back to their own panel.
+  await page.goto('/admin/accounts')
+  await expect(page).toHaveURL(/\/reseller$/)
 })
 
 test('support: manual licence grant with a reason, shown with a Jalali date', async ({ page }) => {
@@ -115,7 +131,7 @@ test('invite: new release manager sets a password, signs in, enrols TOTP volunta
   await p2.locator('input[name="new-password-2"]').fill('a long synthetic passphrase')
   await p2.getByRole('button', { name: 'ثبت گذرواژه' }).click()
   await expect(p2.getByText('گذرواژه ثبت شد.', { exact: false })).toBeVisible()
-  await p2.goto('/login')
+  await p2.goto('/admin/login')
   await p2.locator('input[name="email"]').fill('e2e.release@example.test')
   await p2.locator('input[name="password"]').fill('a long synthetic passphrase')
   await p2.locator('form button[type="submit"]').click()

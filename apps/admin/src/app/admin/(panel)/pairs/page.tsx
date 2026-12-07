@@ -65,7 +65,7 @@ export default function PairsPage() {
                   <td className="nowrap">{date(p.assigned_at, false)}</td>
                   <td>{p.released_at ? <Badge>{t('pairs.released')}</Badge> : <Badge tone="ok">{t('accounts.active')}</Badge>}</td>
                   <td className="row">
-                    {can('accounts.read') && <Link className="btn btn-sm" href={`/accounts/${p.account_id}`}>{t('common.details')}</Link>}
+                    {can('accounts.read') && <Link className="btn btn-sm" href={`/admin/accounts/${p.account_id}`}>{t('common.details')}</Link>}
                     {can('pairs.release') && !p.released_at && (
                       <button className="btn btn-sm" onClick={() => setRelease(p.id)}>{t('pairs.release')}</button>
                     )}

@@ -40,7 +40,7 @@ export default function CasePage({ params }: { params: Promise<{ id: string }> }
             <span>{t(`support.cat_${c.category}`)}</span>·<span>{t(`support.pri_${c.priority}`)}</span>·<span>{c.assignee_name ?? '—'}</span>
           </div>
           {c.account_id && (
-            <p className="small">{t('support.account')}: {can('accounts.read') ? <Link href={`/accounts/${c.account_id}`}><Ltr>{c.account_email}</Ltr></Link> : <Ltr>{c.account_email}</Ltr>}</p>
+            <p className="small">{t('support.account')}: {can('accounts.read') ? <Link href={`/admin/accounts/${c.account_id}`}><Ltr>{c.account_email}</Ltr></Link> : <Ltr>{c.account_email}</Ltr>}</p>
           )}
         </div>
         {write && <button className="btn" onClick={() => setEdit(true)}>{t('support.update')}</button>}

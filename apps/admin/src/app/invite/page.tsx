@@ -59,7 +59,7 @@ export default function InvitePage() {
         {ok && (
           <>
             <Notice kind="ok">{t('invite.success')}</Notice>
-            <Link className="btn btn-primary" href="/login">
+            <Link className="btn btn-primary" href="/admin/login">
               {t('invite.goLogin')}
             </Link>
           </>

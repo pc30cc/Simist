@@ -172,3 +172,14 @@ the super-admin email. Status: **DEPLOYED** (owner's server), not a store/produc
   Coolify's UI later needs the owner (Docker Compose app, compose path `/infrastructure/coolify/docker-compose.yaml`,
   domain on `router`, the same env values), after which `/opt/2tell` is stopped (`dc.sh down`, volume kept).
 - Update: `cd /opt/2tell/src && git pull && cd .. && ./dc.sh up -d --build`.
+
+## 11. Separate addresses for the site and the two panels (owner request, 2026-12-07)
+The owner asked that the domain open the site, not the panel, and that admin and reseller areas be separate.
+`/` is now a public home page (no claim beyond what phones have verified; G2-MEDIA wording rule kept); the admin panel
+moved to `/admin/*` (sign-in `/admin/login`, not linked from the site) and the reseller portal to `/reseller/*`
+(sign-in `/reseller/login`, linked in the footer). Same API and roles; a reseller user opening `/admin` is sent to
+`/reseller`; `next=` after sign-in is accepted only inside the same panel (`src/lib/area.ts`, unit-tested); `/login`
+redirects to `/admin/login`. No API path changed.
+Commands: `npm run build` ok (35 routes); `tsc --noEmit` ok; `npm run lint` ok; `npm test` 10/10;
+`scripts/admin-e2e.sh` 11 passed (new test: home page, old-address redirect, per-panel sign-in redirects);
+screenshots reviewed (light site page, phone reseller sign-in).
