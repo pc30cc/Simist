@@ -272,8 +272,12 @@ public final class ReadState {
     private var marks = ReadMarks()
     /// The stored marks have been read (or there were none). Until then nothing is written and no badge is set.
     private var loaded = false
-    /// Received texts without an Android conversation id (`thread_id` 0) read here: memory only.
-    private var readRows: Set<UInt64> = []
+    /// Received texts read here that no mark covers: those without an Android conversation id (`thread_id` 0), and
+    /// those read before the store's texts could be counted from (`textsKnown`). Memory only.
+    private var readHere: Set<UInt64> = []
+    /// Android conversations read before the texts could be counted from: their marks rise once they can
+    /// (`foldEarlyReads`), never over a text not shown.
+    private var readEarly: Set<UInt64> = []
     /// Received texts counted unread at the last `refresh` (memory only).
     private var counted: Set<UInt64> = []
     /// Received texts new to this iPhone whose id a mark of this iPhone already covered (`arrived`): unread until their
@@ -316,7 +320,8 @@ public final class ReadState {
             loaded = true
             let all = stored.merged(with: marks)
             marks = all
-            if all != stored { store.save(all) }
+            let reordered = all.order != stored.order // the order decides which conversation goes at the bound
+            if all != stored || reordered { store.save(all) }
         }
     }
 
@@ -325,15 +330,16 @@ public final class ReadState {
         if marks.isEmpty { store.clear() } else { store.save(marks) }
     }
 
-    /// Read on this iPhone: its conversation's mark covers it (and it did not come in late), or (no conversation id) it
-    /// was read in this process.
+    /// Read on this iPhone: its conversation's mark covers it (and it did not come in late), or it was read in this
+    /// process without a mark (`readHere`).
     public func isReadHere(_ m: SCv1_SmsMessage) -> Bool {
-        (marks.covers(m) && !late.contains(m.id)) || (m.threadID == 0 && readRows.contains(m.id))
+        (marks.covers(m) && !late.contains(m.id)) || readHere.contains(m.id)
     }
 
-    /// A received text new to this iPhone (the store notices it now: never held or notified here before). A mark that
-    /// covers it was set without it (its event was lost and it came back late, below a text read here): it stays unread
-    /// until its conversation is read again. Memory only: after a relaunch the mark covers it again.
+    /// A received text new to this iPhone comes into the store (`ConversationStore`: its `sms_event`, or the recovery of
+    /// a sync or gap-fetch page, also one folded into the summary; never a text held before, nor one an earlier process
+    /// knew). A mark that covers it was set without it (its event was lost and it came back late, below a text read
+    /// here): it stays unread until its conversation is read again. Memory only: after a relaunch the mark covers it.
     public func arrived(_ m: SCv1_SmsMessage) {
         prepare()
         if m.box == .inbox, marks.covers(m) { late.insert(m.id) }
@@ -345,19 +351,24 @@ public final class ReadState {
     }
 
     /// The person opened conversation [id] (`Conversation.id`), or it is on screen with the app in front: every text
-    /// of it in [messages] is read here, by its Android conversation, up to the highest gateway id held there; a later
-    /// text of the conversation (a higher id) is unread again. Returns whether a mark changed.
+    /// of it in [messages] is read here. Once the texts can be counted from (`textsKnown`: the store holds the sync's
+    /// window), by its Android conversation, up to the highest gateway id held there; a later text of the conversation
+    /// (a higher id) is unread again. Before that the store may lack texts below the ones shown (a tapped notice's row
+    /// fetched alone while the sync pages up): only the texts held are read, in memory, and the marks rise later
+    /// (`foldEarlyReads`). Returns whether anything changed.
     @discardableResult
     public func read(conversation id: String, in messages: some Sequence<SCv1_SmsMessage>) -> Bool {
         prepare()
         var highest: [UInt64: UInt64] = [:]
         var changed = false
+        let early = !textsKnown // before the texts are known: no mark rises (`foldEarlyReads`)
         for m in messages where PhoneFormat.matchKey(m.address) == id {
-            if m.threadID == 0 {
-                if m.box == .inbox, !m.read, readRows.insert(m.id).inserted { changed = true }
+            if late.remove(m.id) != nil { changed = true }
+            if m.threadID == 0 || early {
+                if m.box == .inbox, !m.read, readHere.insert(m.id).inserted { changed = true }
+                if m.threadID != 0 { readEarly.insert(m.threadID) }
             } else {
                 highest[m.threadID] = max(highest[m.threadID] ?? 0, m.id)
-                if late.remove(m.id) != nil { changed = true }
             }
         }
         var marked = false
@@ -369,25 +380,44 @@ public final class ReadState {
     }
 
     /// NF-2's Reply to the received text [m] went out: its conversation is read up to it, as Messages marks a thread
-    /// read when you reply; a later text stays unread.
+    /// read when you reply; a later text stays unread. Before the texts are known, that text only (as an open), and
+    /// the mark rises later (`foldEarlyReads`).
     public func replied(to m: SCv1_SmsMessage) {
         prepare()
         guard m.box == .inbox else { return }
         late.remove(m.id) // a text that came in late, replied to: read too
-        if m.threadID == 0 {
-            readRows.insert(m.id)
-        } else if marks.read(thread: m.threadID, through: m.id) {
-            save()
+        guard textsKnown, m.threadID != 0 else { // no mark: that text only (before the texts are known, as an open)
+            readHere.insert(m.id)
+            if m.threadID != 0 { readEarly.insert(m.threadID) }
+            return
         }
+        if marks.read(thread: m.threadID, through: m.id) { save() }
     }
 
-    /// What conversation [id] is read up to now (after `read(conversation:in:)`): the lowest mark of its Android
-    /// conversations held in [messages]; 0 when none. A notice of a text not held above it may be of one not read.
-    public func readThrough(conversation id: String, in messages: some Sequence<SCv1_SmsMessage>) -> UInt64 {
+    /// The conversations read before the texts could be counted from, now that they can: each mark rises over the texts
+    /// held from it up that are read (here, on the Android phone, or sent), up to the last one before the first text
+    /// still unread (one the sync brought later, never shown). The texts read here above that stay read in memory.
+    private func foldEarlyReads(_ messages: some Collection<SCv1_SmsMessage>) {
+        guard textsKnown, !readEarly.isEmpty else { return }
+        let threads = readEarly.sorted()
+        readEarly = []
+        var marked = false
+        for t in threads {
+            let from = marks.threads[t] ?? 0
+            var through = from
+            for m in messages.filter({ $0.threadID == t && $0.id > from }).sorted(by: { $0.id < $1.id }) {
+                guard m.box != .inbox || m.read || readHere.contains(m.id) else { break } // unread: not shown
+                through = m.id
+            }
+            if through > from, marks.read(thread: t, through: through) { marked = true }
+        }
+        if marked { save() }
+    }
+
+    /// Missed call [ref] is counted, not seen yet (`noteMissedCall`): its notice is still news.
+    public func isUnseen(_ ref: Data) -> Bool {
         prepare()
-        var threads = Set<UInt64>()
-        for m in messages where m.threadID != 0 && PhoneFormat.matchKey(m.address) == id { threads.insert(m.threadID) }
-        return threads.map { marks.threads[$0] ?? 0 }.min() ?? 0
+        return marks.unseenCalls.contains(ref)
     }
 
     /// A missed call the gateway reported (`missed_call`), not seen yet; the same `call_ref` counts once.
@@ -456,8 +486,8 @@ public final class ReadState {
     }
 
     /// The store's texts can now be counted from (the app: its session's SMS cursor sync has ended, `textsCountable`).
-    /// Until then, after a launch or `clear`, no badge is set: the held texts are not all back yet, and iOS keeps the
-    /// badge it showed.
+    /// Until then, after a launch or `clear`, no badge is set and no mark rises: the held texts are not all back yet,
+    /// and iOS keeps the badge it showed. The next `refresh` raises the marks of the conversations read meanwhile.
     public func textsSettled() {
         textsKnown = true
     }
@@ -479,13 +509,15 @@ public final class ReadState {
                        smsSyncPending: client.needsSync.contains(.sms))
     }
 
-    /// Follows the screens and the store: each conversation in [visible] (its thread on screen and not covered, the app
-    /// in front) is read, and while [missedListOpened] (the missed-calls list on screen and not covered, the app in
-    /// front) the missed calls it can show are seen; then the counts over [messages], the texts read since the last
-    /// refresh (here, or by the Android phone's read flag), the missed calls seen, and the badge to set.
+    /// Follows the screens and the store: the marks of conversations read before the texts were known rise
+    /// (`foldEarlyReads`), each conversation in [visible] (its thread on screen and not covered, the app in front) is
+    /// read, and while [missedListOpened] (the missed-calls list on screen and not covered, the app in front) the
+    /// missed calls it can show are seen; then the counts over [messages], the texts read since the last refresh (here,
+    /// or by the Android phone's read flag), the missed calls seen, and the badge to set.
     public func refresh(_ messages: some Collection<SCv1_SmsMessage>, visible: Set<String>,
                         missedListOpened: Bool) -> Refresh {
         prepare()
+        foldEarlyReads(messages)
         for id in visible.sorted() { read(conversation: id, in: messages) }
         let seen = missedListOpened ? missedCallsSeen() : []
         var unread = Set<UInt64>()
@@ -519,7 +551,8 @@ public final class ReadState {
     @discardableResult
     public func clear() -> Int {
         marks = ReadMarks()
-        readRows.removeAll()
+        readHere.removeAll()
+        readEarly.removeAll()
         counted.removeAll()
         late.removeAll()
         listedCalls.removeAll()
@@ -554,17 +587,14 @@ public enum ReadNotices {
         ids.map { NotificationRoutes.messagePrefix + "\($0)" }
     }
 
-    /// The person opened a conversation's thread: its delivered text notices go. Those of the texts it holds ([held]),
-    /// also when posted in the shared thread (no key then), and those in its notification thread (`sms-c-` and its
-    /// [token], NF-2) up to [through], the highest gateway id it holds: a text not held below it (iOS ended the app
-    /// since) is read by its mark; one above it is not, and keeps its notice.
-    public static func conversation(_ delivered: [DeliveredNotice], token: String?, held: Set<UInt64>,
-                                    through: UInt64) -> [String] {
-        let thread = token.map { NotificationRoutes.threadIdentifier($0) }.flatMap { $0 == NotificationRoutes.sharedThread ? nil : $0 }
-        return delivered.compactMap { d in
+    /// The person opened a conversation's thread: the delivered notices of the texts it holds ([held], all read now)
+    /// go, in whatever thread they were posted. Never one of a text not held: whether it is read is not known (the sync
+    /// may not have brought it yet, or it is in another of the conversation's Android conversations); the sweep removes
+    /// it once it is held and read (`sweep`).
+    public static func conversation(_ delivered: [DeliveredNotice], held: Set<UInt64>) -> [String] {
+        delivered.compactMap { d in
             guard case (.message, let id)? = NotificationRoutes.kind(ofIdentifier: d.identifier) else { return nil }
-            if held.contains(id) { return d.identifier }
-            return d.thread == thread && id <= through ? d.identifier : nil
+            return held.contains(id) ? d.identifier : nil
         }
     }
 

@@ -389,21 +389,25 @@ final class PhoneCenter {
         }
     }
 
-    /// The store's notices go to Notification Center. NF-3: their texts are new to this iPhone (`ConversationStore.noticed`)
-    /// and the read state follows first ([followRead], or any notice): a text read as it came in (its thread on screen,
-    /// the app in front) gets no notice.
+    /// The store's notices go to Notification Center. NF-3: the read state follows first ([followRead], or any notice),
+    /// then only what still tells the person something is posted (`ConversationStore.needsPosting`): a text read as it
+    /// came in (its thread on screen, the app in front), a missed call seen as it came in (Recents on screen), or a
+    /// summary once no text is unread gets no notice.
     private func post(_ notices: [PhoneNotice], followRead: Bool) {
-        store.noticed(notices)
         if followRead || !notices.isEmpty { followReadState() }
-        var read = 0
+        var skipped: [String: Int] = [:]
         for n in notices {
-            if case .message(let id, _, _) = n, store.receivedRead(id) {
-                read += 1
+            guard store.needsPosting(n) else {
+                switch n {
+                case .message: skipped["kind=sms reason=read", default: 0] += 1
+                case .missedCall: skipped["kind=missed_call reason=seen", default: 0] += 1
+                case .messageSummary: skipped["kind=sms_summary reason=none_unread", default: 0] += 1
+                }
                 continue
             }
             notify(n)
         }
-        if read > 0 { onLog?("NOTIFY not posted kind=sms reason=read count=\(read)") }
+        for (k, count) in skipped.sorted(by: { $0.key < $1.key }) { onLog?("NOTIFY not posted \(k) count=\(count)") }
     }
 
     /// A notice to Notification Center; for a received SMS (NF-2) with its route and, when its sender can get a reply,
@@ -1202,16 +1206,12 @@ final class PhoneCenter {
         followReadState()
     }
 
-    /// Conversation [id]'s delivered text notices go (`ReadNotices.conversation`): those of its held texts, also posted
-    /// in the shared thread, and those in its notification thread up to what it is read up to (a text not held above it
-    /// keeps its notice). Never a draft notice (`sms-reply-…`).
+    /// Conversation [id]'s delivered text notices go (`ReadNotices.conversation`): those of its held texts, wherever
+    /// they were posted. A text not held keeps its notice until it is held and read (the sweep). Never a draft notice
+    /// (`sms-reply-…`).
     private func removeConversationNotices(_ id: String) {
-        let token = tokens(create: false)?.token(conversationID: id)
         let held = store.receivedIDs(conversation: id)
-        let through = store.readThrough(conversation: id)
-        notifier.removeDelivered(kind: "sms_read") {
-            ReadNotices.conversation($0, token: token, held: held, through: through)
-        }
+        notifier.removeDelivered(kind: "sms_read") { ReadNotices.conversation($0, held: held) }
     }
 
     /// The read state follows the screens and the store (`ConversationStore.refreshReadState`): the threads shown are

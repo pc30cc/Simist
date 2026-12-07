@@ -1,7 +1,8 @@
 // Host tests of NF-3's pure read state (ReadState.swift): the badge's arithmetic, clearing when a thread or the missed
 // list is opened, the Android phone's read flag, a Reply, when the badge is set, Unpair, the marks across a relaunch, a
-// file that cannot be read, which notices go, and which screens count as shown. Fictional +1 555 0100 xx numbers,
-// invented texts and made-up ids only.
+// file that cannot be read, which notices go and which are posted at all, texts that come in late or before the texts
+// are known (through the store's real sync and recovery), and which screens count as shown. Fictional +1 555 0100 xx
+// numbers, invented texts and made-up ids only.
 
 import Foundation
 import SimCompanionCommands
@@ -75,6 +76,90 @@ private func filledStore(_ marks: ReadMarksStore = MemoryReadMarksStore()) -> Co
 }
 
 private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversations.first { $0.id == id }?.unread }
+
+/// Gateway timestamps of `Session`'s texts: after the first full sync's floor.
+private let floorMs: UInt64 = 1_700_000_000_000
+private let dayMs: UInt64 = 86_400_000
+
+private func dated(_ id: UInt64, at ts: UInt64, read: Bool = false) -> SCv1_SmsMessage {
+    var m = sms(id, read: read)
+    m.timestampMs = ts
+    return m
+}
+
+/// The store as the app drives it: a session of `CommandClient` (its SMS cursor sync, its `sms_event`s sorted by
+/// `eventClass`), the store's own notice mark (`SmsNoticeMark`) and its recovery, and `post` as `PhoneCenter.post`.
+private final class Session {
+    final class Clock { var now = floorMs }
+    let clock = Clock()
+    let client = CommandClient(nowMs: { 1_000 }, random: { n in Data((0..<n).map { _ in UInt8.random(in: 0...255) }) })
+    let marks: MemoryReadMarksStore
+    let store: ConversationStore
+    private var sent: [SCv1_Envelope] = []
+    private var seq: UInt64 = 0
+
+    init(_ marks: MemoryReadMarksStore = MemoryReadMarksStore(), noticeMarks: SmsNoticeMarkStore = MemorySmsNoticeMarkStore()) {
+        self.marks = marks
+        let c = clock
+        store = ConversationStore(noticeMarks: noticeMarks, readMarks: marks, nowMs: { c.now })
+    }
+
+    /// A session comes up (READY, then the Android phone's status).
+    func connect() {
+        client.sessionReady(minor: 1, authenticated: true) { [unowned self] fill in
+            var e = SCv1_Envelope()
+            e.messageID = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
+            fill(&e)
+            self.sent.append(e)
+            return true
+        }
+        var st = SCv1_DeviceStatus()
+        st.revision = 1
+        st.features = [.smsSync, .smsEvents, .callLogSync]
+        var e = SCv1_Envelope()
+        e.deviceStatus = st
+        deliver(e)
+    }
+
+    @discardableResult
+    func deliver(_ e: SCv1_Envelope) -> [PhoneNotice] {
+        let n = store.observe(e, client: client)
+        client.receive(e)
+        return n
+    }
+
+    func received(_ m: SCv1_SmsMessage) -> [PhoneNotice] {
+        seq += 1
+        return deliver(event(.received, m, seq: seq))
+    }
+
+    /// One page of the SMS cursor sync, answering the request it sends.
+    func syncPage(_ ms: [SCv1_SmsMessage], more: Bool = false) -> [PhoneNotice] {
+        _ = client.requestSync(.sms)
+        var p = SCv1_SmsPage()
+        p.messages = ms
+        p.hasMore_p = more
+        p.nextCursor = Data([UInt8(truncatingIfNeeded: ms.count)])
+        var e = SCv1_Envelope()
+        e.correlationID = sent.last!.messageID
+        e.smsPage = p
+        return deliver(e)
+    }
+
+    /// `PhoneCenter.post`: the read state follows the screens first, then what still tells something is posted.
+    func post(_ notices: [PhoneNotice], visible: Set<String> = [], recents: Bool = false)
+        -> (posted: [String], refresh: ReadState.Refresh) {
+        let r = store.refreshReadState(visible: visible, missedListOpened: recents)
+        return (notices.filter { store.needsPosting($0) }.map(\.identifier), r)
+    }
+
+    /// The first full sync of the pairing ([ids], dated before its floor: history, silent), then its texts are known.
+    func paired(_ ids: ClosedRange<UInt64>) {
+        connect()
+        #expect(syncPage(ids.map { dated($0, at: floorMs - 1_000 + $0) }).isEmpty)
+        store.readState.textsSettled()
+    }
+}
 
 @Suite struct ReadStateTests {
     // MARK: Badge arithmetic
@@ -156,20 +241,199 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
     }
 
     @Test func aTextThatComesInLateBelowOneReadHereStaysUnreadUntilItsThreadIsReadAgain() {
-        let s = filledStore()
-        s.readState.textsSettled()
-        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false) // read through 11
-        // Text 9 of the same conversation comes back late (its event was lost): new to this iPhone, so unread.
-        s.observe(page([sms(9)]), authenticated: true)
-        s.noticed([.message(id: 9, address: alice, body: "Invented text"), .messageSummary(count: 2, anchorID: 3)])
-        s.noticed([.message(id: 99, address: alice, body: "Not held")]) // not held: nothing
-        #expect(!s.receivedRead(9) && unread(s, aliceID) == 1)
-        #expect(s.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 2)
-        // Its thread read again.
-        let r = s.refreshReadState(visible: [aliceID], missedListOpened: false)
-        #expect(r.read == [9] && r.counts.unreadTexts == 1 && s.receivedRead(9))
+        let run = Session()
+        run.paired(1...10)
+        // Text 11's event is lost; 12 comes live and its thread is read: the mark covers 11, never shown.
+        run.clock.now = floorMs + 60_000
+        #expect(run.post(run.received(dated(12, at: run.clock.now))).posted == ["sms-12"])
+        _ = run.post([], visible: [aliceID])
+        // The sync recovers 11 (new to this iPhone): it came in late, so unread and posted.
+        let recovered = run.syncPage([dated(11, at: floorMs + 30_000)])
+        #expect(recovered.map(\.identifier) == ["sms-11"])
+        let after = run.post(recovered)
+        #expect(after.posted == ["sms-11"] && after.refresh.counts.unreadTexts == 1 && !run.store.receivedRead(11))
+        #expect(unread(run.store, aliceID) == 1)
+        // A page that brings it again (held now) changes nothing; its thread read again reads it.
+        #expect(run.syncPage([dated(11, at: floorMs + 30_000)]).isEmpty && !run.store.receivedRead(11))
+        let r = run.post([], visible: [aliceID])
+        #expect(r.refresh.read == [11] && r.refresh.counts.unreadTexts == 0 && run.store.receivedRead(11))
+        // A text whose event comes after a later text of its conversation was read here is late the same way.
+        _ = run.post([], visible: [])
+        #expect(run.post(run.received(dated(14, at: run.clock.now))).posted == ["sms-14"])
+        _ = run.post([], visible: [aliceID])
+        _ = run.post([], visible: [])
+        let delayed = run.post(run.received(dated(13, at: run.clock.now)))
+        #expect(delayed.posted == ["sms-13"] && delayed.refresh.counts.unreadTexts == 1 && !run.store.receivedRead(13))
         // What the sweep of notices asks: read on the Android phone or here; received texts held only.
-        #expect(s.receivedRead(13) && s.receivedRead(10) && !s.receivedRead(12) && !s.receivedRead(14) && !s.receivedRead(99))
+        #expect(run.store.receivedRead(12) && !run.store.receivedRead(99))
+    }
+
+    /// A text an earlier process of the app knew (at or below the sync mark, or notified by it) is not new to this
+    /// iPhone when its event comes again: covered by the mark, it stays read. One new to it below the mark is late.
+    @Test func aTextAnEarlierProcessKnewIsNotLateWhenItsEventComesAgain() {
+        let marks = MemoryReadMarksStore()
+        let notices = MemorySmsNoticeMarkStore()
+        let first = Session(marks, noticeMarks: notices)
+        first.paired(1...10)
+        first.clock.now = floorMs + 60_000
+        #expect(first.post(first.received(dated(12, at: first.clock.now))).posted == ["sms-12"])
+        _ = first.post([], visible: [aliceID]) // read up to 12: also text 10 (history, unread on the Android phone)
+        // A new process: the events of 10 and 12 come again (backlog of its first session).
+        let next = Session(marks, noticeMarks: notices)
+        next.clock.now = floorMs + dayMs
+        next.connect()
+        _ = next.received(dated(10, at: floorMs - 1_000 + 10))
+        _ = next.received(dated(12, at: floorMs + 60_000))
+        #expect(next.store.receivedRead(10), "at or below the sync mark: known before")
+        #expect(next.store.receivedRead(12), "notified by the earlier process: known before")
+        _ = next.received(dated(11, at: floorMs + 30_000))
+        #expect(!next.store.receivedRead(11), "new to this iPhone, below the mark: late")
+    }
+
+    /// Review round 2 (b): a backlog event's text is held and shown at once; read in its thread, it is not notified
+    /// again nor counted unread when the session's sync recovers it (the store knew it held it: not new to this iPhone).
+    @Test func aBacklogTextReadInItsThreadIsNeitherPostedNorUnreadWhenTheSyncRecoversIt() {
+        let run = Session()
+        run.paired(1...10)
+        // A day later, a session whose opening brings texts 11 to 13 as events: backlog (dated before the session).
+        run.client.sessionEnded()
+        run.clock.now = floorMs + dayMs
+        run.connect()
+        var events: [PhoneNotice] = []
+        for id in UInt64(11)...13 { events += run.received(dated(id, at: floorMs + id * 60_000)) }
+        #expect(events.isEmpty, "backlog: held, its notice left to the recovery")
+        #expect(run.post([], visible: [aliceID]).refresh.counts.unreadTexts == 0)
+        _ = run.post([], visible: [])
+        // The sync recovers them: the recovery has its notices, none of which is posted; nothing is unread.
+        let recovered = run.syncPage((UInt64(11)...13).map { dated($0, at: floorMs + $0 * 60_000) })
+        #expect(recovered.map(\.identifier) == ["sms-11", "sms-12", "sms-13"])
+        let after = run.post(recovered)
+        #expect(after.posted.isEmpty, "read on this iPhone already")
+        #expect(after.refresh.counts == .zero && after.refresh.badge == nil, "0, as set when the thread was read")
+        // Read before the texts were known (in memory only), the same.
+        let early = Session()
+        early.connect()
+        #expect(early.syncPage((1...10).map { dated($0, at: floorMs - 1_000 + $0) }).isEmpty)
+        early.client.sessionEnded()
+        early.clock.now = floorMs + dayMs
+        early.connect()
+        for id in UInt64(11)...13 { _ = early.received(dated(id, at: floorMs + id * 60_000)) }
+        _ = early.post([], visible: [aliceID])
+        _ = early.post([], visible: [])
+        let again = early.syncPage((UInt64(11)...13).map { dated($0, at: floorMs + $0 * 60_000) })
+        early.store.readState.textsSettled()
+        let settled = early.post(again)
+        #expect(again.count == 3 && settled.posted.isEmpty && settled.refresh.counts.unreadTexts == 0)
+    }
+
+    /// Review round 2 (a): texts the recovery counts in its summary (beyond `maxRecoveredNotices`) come in late too.
+    @Test func recoveredTextsCountedInTheSummaryComeInLateToo() {
+        let run = Session()
+        run.paired(1...10)
+        // Live; the events of 11 to 19 are lost, 20 comes live and its thread is read (only 20 held).
+        run.clock.now = floorMs + 60_000
+        #expect(run.post(run.received(dated(20, at: run.clock.now))).posted == ["sms-20"])
+        _ = run.post([], visible: [aliceID])
+        _ = run.post([], visible: [])
+        // The sync brings 11 to 19: three notices and the summary of six; all nine are unread, never shown.
+        let recovered = run.syncPage((UInt64(11)...19).map { dated($0, at: floorMs + $0) })
+        #expect(recovered.map(\.identifier) == ["sms-more-11", "sms-17", "sms-18", "sms-19"])
+        let after = run.post(recovered)
+        #expect(after.refresh.counts.unreadTexts == 9 && after.posted == recovered.map(\.identifier))
+        #expect((UInt64(11)...19).allSatisfy { !run.store.receivedRead($0) })
+        // Read in the thread: all of them.
+        #expect(run.post([], visible: [aliceID]).refresh.counts.unreadTexts == 0)
+    }
+
+    /// Review round 2 (c): after a relaunch the sync pages up from the window's oldest row, and a tapped notice's row is
+    /// fetched alone. Its thread opened then reads the texts it holds only: a text not held keeps its notice and stays
+    /// unread when the sync brings it, and the conversation's mark rises once the texts are known, never over it.
+    @Test func openingAThreadBeforeTheTextsAreKnownReadsOnlyTheTextsItHolds() {
+        let memory = MemoryReadMarksStore()
+        let s = ConversationStore(readMarks: memory)
+        s.observe(page([sms(600)]), authenticated: true) // the tapped notice's row
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false) // the notice's sheet shows the thread
+        s.readState.replied(to: sms(600)) // and its Reply went out
+        #expect(s.receivedRead(600) && memory.saves == 0, "read in memory; no mark yet")
+        let token = String(repeating: "ab", count: 16)
+        let delivered = [DeliveredNotice(identifier: "sms-300", thread: "sms-c-" + token), // the earlier process's
+                         DeliveredNotice(identifier: "sms-600", thread: "sms-c-" + token)]
+        #expect(ReadNotices.conversation(delivered, held: s.receivedIDs(conversation: aliceID)) == ["sms-600"])
+        // The sync brings text 300 (unread on the Android phone) while the thread is closed: unread.
+        _ = s.refreshReadState(visible: [], missedListOpened: false)
+        s.observe(page([sms(300), sms(450, box: .sent, read: true)]), authenticated: true)
+        #expect(s.refreshReadState(visible: [], missedListOpened: false).counts.unreadTexts == 1 && !s.receivedRead(300))
+        // The texts known: the mark does not rise over 300, never shown; 600 stays read.
+        s.readState.textsSettled()
+        let settled = s.refreshReadState(visible: [], missedListOpened: false)
+        #expect(settled.counts.unreadTexts == 1 && !s.receivedRead(300) && s.receivedRead(600))
+        #expect(memory.marks == nil)
+        // Opened again: read up to the newest held.
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
+        #expect(s.receivedRead(300) && memory.marks?.threads[aliceThread] == 600)
+
+        // The texts below the one shown all read (on the Android phone, sent, or shown here): the mark rises over them
+        // once the texts are known, and over the texts shown above them. A reply before that reads its text only.
+        let t = ConversationStore(readMarks: MemoryReadMarksStore())
+        t.observe(page([sms(600)]), authenticated: true)
+        _ = t.refreshReadState(visible: [aliceID], missedListOpened: false)
+        _ = t.refreshReadState(visible: [], missedListOpened: false)
+        t.observe(page([sms(300, read: true), sms(450, box: .sent, read: true), sms(700)]), authenticated: true)
+        t.readState.replied(to: sms(700))
+        #expect(t.receivedRead(700))
+        t.observe(page([sms(800)]), authenticated: true)
+        t.readState.textsSettled()
+        let folded = t.refreshReadState(visible: [], missedListOpened: false)
+        #expect(folded.counts.unreadTexts == 1 && !t.receivedRead(800))
+        #expect(t.readState.isReadHere(sms(500)), "the mark rose through 700")
+        #expect(!t.readState.isReadHere(sms(750)), "never over 800's place")
+    }
+
+    /// Review round 2 (d): no call log served and Recents on screen: the missed call is seen as it comes in, in the
+    /// refresh before its notice, so its notice is not posted.
+    @Test func aMissedCallSeenAsItComesInIsNotPosted() {
+        let s = ConversationStore()
+        s.readState.textsSettled()
+        let notices = s.observe(missed(7), authenticated: true)
+        #expect(notices.map(\.identifier) == ["missed-070707070707"])
+        #expect(s.needsPosting(notices[0]), "not seen yet")
+        s.readState.noCallLog() // `followReadState`: the status serves no call log
+        let r = s.refreshReadState(visible: [], missedListOpened: true)
+        #expect(r.callsSeen == [callRef(7)] && r.counts.unseenMissedCalls == 0)
+        #expect(!s.needsPosting(notices[0]), "seen before it was posted")
+        // Recents not shown: posted. A missed call without a reference cannot be seen: always posted.
+        let next = s.observe(missed(8), authenticated: true)
+        _ = s.refreshReadState(visible: [], missedListOpened: false)
+        #expect(next.allSatisfy { s.needsPosting($0) })
+        #expect(s.needsPosting(.missedCall(ref: Data(), number: "")))
+    }
+
+    /// The summary of recovered texts tells nothing once no text is unread (all read as they came in).
+    @Test func theSummaryIsNotPostedOnceNoTextIsUnread() {
+        let s = filledStore()
+        let summary = PhoneNotice.messageSummary(count: 4, anchorID: 10)
+        #expect(s.needsPosting(summary), "not countable yet: posted")
+        s.readState.textsSettled()
+        _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
+        #expect(s.needsPosting(summary), "Bob's text is unread")
+        _ = s.refreshReadState(visible: [bobID], missedListOpened: false)
+        #expect(!s.needsPosting(summary))
+        #expect(!s.needsPosting(.message(id: 10, address: alice, body: "Invented text")))
+        #expect(s.needsPosting(.message(id: 99, address: alice, body: "Not held")), "not held: posted")
+    }
+
+    @Test func anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged() {
+        var stored = ReadMarks()
+        stored.read(thread: 1, through: 10)
+        stored.read(thread: 2, through: 20)
+        let memory = MemoryReadMarksStore(stored)
+        memory.unreadable = true // before the first unlock
+        let state = ReadState(store: memory)
+        state.textsSettled()
+        state.read(conversation: aliceID, in: [sms(5, thread: 1)]) // read last now, its mark unchanged
+        memory.unreadable = false
+        state.prepare()
+        #expect(memory.saves == 1 && memory.marks?.order == [2, 1], "the order decides which goes at the bound")
     }
 
     @Test func openingTheMissedListSeesTheMissedCallsItShows() {
@@ -269,6 +533,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         defer { try? FileManager.default.removeItem(at: d) }
         let file = ReadMarksFile(directory: d)
         let s = filledStore(file)
+        s.readState.textsSettled()
         _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
         var report = SCv1_ErrorReport()
         report.code = .cursorInvalid
@@ -301,9 +566,8 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         s.observe(event(.received, sms(21, from: bob, thread: 0), seq: 2), authenticated: true)
         s.readState.replied(to: sms(21, from: bob, thread: 0))
         #expect(s.receivedRead(21) && !s.receivedRead(12))
-        // A text that came in late below a mark: replying to it reads it.
-        s.observe(page([sms(8)]), authenticated: true)
-        s.noticed([.message(id: 8, address: alice, body: "Invented text")])
+        // A text that came in late below a mark (its event came after the mark was raised over it): replying reads it.
+        s.observe(event(.received, sms(8), seq: 3), authenticated: true)
         #expect(!s.receivedRead(8))
         s.readState.replied(to: sms(8))
         #expect(s.receivedRead(8))
@@ -446,6 +710,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         let d = directory()
         defer { try? FileManager.default.removeItem(at: d) }
         let first = filledStore(ReadMarksFile(directory: d))
+        first.readState.textsSettled()
         _ = first.refreshReadState(visible: [aliceID], missedListOpened: false)
         first.observe(missed(3), authenticated: true)
         // A new process: the store is empty until the sync brings the texts back (unread on the Android phone still).
@@ -489,6 +754,13 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         try Data(#"{"v":1,"threads":[{"t":4,"to":9}],"calls":["zz"]}"#.utf8).write(to: file.url!)
         #expect(file.load() == .none)
         // Beyond its bounds: not this app's file as it writes it.
+        let threads = (1...UInt64(ReadMarks.maxThreads + 1)).map { #"{"t":\#($0),"to":5}"# }.joined(separator: ",")
+        try Data((#"{"v":1,"threads":["# + threads + #"],"calls":[]}"#).utf8).write(to: file.url!)
+        #expect(file.load() == .none)
+        let within = (1...UInt64(ReadMarks.maxThreads)).map { #"{"t":\#($0),"to":5}"# }.joined(separator: ",")
+        try Data((#"{"v":1,"threads":["# + within + #"],"calls":[]}"#).utf8).write(to: file.url!)
+        guard case .marks(let full) = file.load() else { Issue.record("at the bound: loaded"); return }
+        #expect(full.threads.count == ReadMarks.maxThreads)
         let calls = Array(repeating: #""aa""#, count: ReadMarks.maxUnseenCalls + 1).joined(separator: ",")
         try Data((#"{"v":1,"threads":[],"calls":["# + calls + "]}").utf8).write(to: file.url!)
         #expect(file.load() == .none)
@@ -521,6 +793,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         let memory = MemoryReadMarksStore(ReadMarks(threads: [bobThread: 12]))
         memory.unreadable = true
         let state = ReadState(store: memory)
+        state.textsSettled()
         state.noteMissedCall(callRef(4))
         state.read(conversation: aliceID, in: [sms(10)])
         #expect(memory.saves == 0 && memory.clears == 0)
@@ -555,6 +828,7 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
         // Through the read state: the conversation on screen is never the one that goes, also at the lowest mark.
         let memory = MemoryReadMarksStore(m)
         let state = ReadState(store: memory)
+        state.textsSettled()
         state.read(conversation: aliceID, in: [sms(1, thread: 20_000)])
         #expect(state.isReadHere(sms(1, thread: 20_000)) && !state.isReadHere(sms(2, thread: 20_000)))
         #expect(memory.marks?.threads[20_000] == 1 && memory.marks?.threads[3] == nil)
@@ -585,30 +859,29 @@ private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversati
             notice("missed-0101", "missed-calls"),
             notice("call-incoming-0202", "calls"),
         ]
-        #expect(ReadNotices.conversation(delivered, token: token, held: [42, 45], through: 45) == ["sms-41", "sms-42"])
-        #expect(ReadNotices.conversation(delivered, token: nil, held: [42], through: 45) == ["sms-42"])
-        // A token that is not one names no thread (never the shared one).
-        #expect(ReadNotices.conversation(delivered, token: "not-a-token", held: [], through: 45) == [])
+        #expect(ReadNotices.conversation(delivered, held: [42, 45]) == ["sms-42"])
+        #expect(ReadNotices.conversation(delivered, held: [41, 42, 43, 30]) == ["sms-41", "sms-42", "sms-43"],
+                "held: its notice goes in whatever thread; never the summary, a draft or a call")
+        #expect(ReadNotices.conversation(delivered, held: []) == [])
         #expect(ReadNotices.texts([7, 12]) == ["sms-7", "sms-12"])
     }
 
-    @Test func aNoticeOfATextNotHeldAboveTheMarkStays() {
-        let delivered = [
-            notice("sms-41", "sms-c-" + token), // not held, below the mark: read by it
-            notice("sms-50", "sms-c-" + token), // not held, above the mark: a later text, unread
-            notice("sms-60", "sms-c-" + token), // held: read now whatever its id
-        ]
-        #expect(ReadNotices.conversation(delivered, token: token, held: [60], through: 45) == ["sms-41", "sms-60"])
-        #expect(ReadNotices.conversation(delivered, token: token, held: [], through: 0) == [], "no mark: none")
-        // Through the store: what its thread is read up to is the lowest mark of its Android conversations.
+    @Test func aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt() {
+        // The earlier process posted 41 and 50; this one holds 45 (sent) and 60 so far.
+        let delivered = [notice("sms-41", "sms-c-" + token), notice("sms-50", "sms-c-" + token),
+                         notice("sms-60", "sms-c-" + token)]
         let s = ConversationStore()
-        s.observe(page([sms(41), sms(45, box: .sent, read: true), sms(30, thread: 8)]), authenticated: true)
-        #expect(s.readThrough(conversation: aliceID) == 0)
+        s.readState.textsSettled()
+        s.observe(page([sms(45, box: .sent, read: true), sms(60)]), authenticated: true)
         _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
-        #expect(s.readThrough(conversation: aliceID) == 30, "the sent row counts in its own conversation")
-        s.observe(page([sms(47, thread: 8, box: .sent, read: true)]), authenticated: true)
+        #expect(s.readState.isReadHere(sms(50)), "the open raised the mark over 50")
+        #expect(ReadNotices.conversation(delivered, held: s.receivedIDs(conversation: aliceID)) == ["sms-60"],
+                "not held: whether it is read is not known here (another Android conversation, or not synced yet)")
+        // Once held and read, the sweep takes it.
+        s.observe(page([sms(50, thread: 8)]), authenticated: true)
+        #expect(ReadNotices.sweep(delivered, isRead: { s.receivedRead($0) }, noneUnread: false) == ["sms-60"])
         _ = s.refreshReadState(visible: [aliceID], missedListOpened: false)
-        #expect(s.readThrough(conversation: aliceID) == 45 && s.readThrough(conversation: bobID) == 0)
+        #expect(ReadNotices.sweep(delivered, isRead: { s.receivedRead($0) }, noneUnread: false) == ["sms-50", "sms-60"])
     }
 
     @Test func seenMissedCallsRemoveExactlyTheirNotices() {

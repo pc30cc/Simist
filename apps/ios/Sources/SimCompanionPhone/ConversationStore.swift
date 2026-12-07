@@ -280,10 +280,11 @@ public final class ConversationStore {
             var seen = Set<UInt64>()
             // Not held before, or held only from a backlog event: the recovery below decides its notice (RG18).
             let fresh = p.messages.filter { (messages[$0.id] == nil || backlog[$0.id] != nil) && seen.insert($0.id).inserted }
+            let unheld = Set(fresh.filter { messages[$0.id] == nil }.map(\.id)) // NF-3: new to this iPhone (`recover`)
             if request != nil || answers == .sms { for m in p.messages { backlog[m.id] = nil } } // decided by this page
-            if request != nil { return gapPage(p, fresh: fresh) } // it lists the page's rows itself
+            if request != nil { return gapPage(p, fresh: fresh, unheld: unheld) } // it lists the page's rows itself
             list(p.messages)
-            if answers == .sms { return syncPage(p, fresh: fresh) }
+            if answers == .sms { return syncPage(p, fresh: fresh, unheld: unheld) }
         case .smsEvent(let ev)?:
             switch ev.kind {
             case .received, .changed:
@@ -292,6 +293,12 @@ public final class ConversationStore {
                 put(ev.message)
                 trim()
                 if ev.kind == .received, isNew, ev.message.box == .inbox, !ev.message.read {
+                    // NF-3: new to this iPhone (above the sync mark, not notified by an earlier process), whatever its
+                    // notice: below a read mark, it came in late (a page that recovers it later finds it held).
+                    if ev.message.id > (mark.syncedThrough ?? 0),
+                       !mark.wasNotified(ev.message.id, timestampMs: ev.message.timestampMs) {
+                        readState.arrived(ev.message)
+                    }
                     return eventNotice(ev.message, sessionKnown: sessionKnown)
                 }
             case .removed:
@@ -357,11 +364,11 @@ public final class ConversationStore {
     /// and could also end the sync early); the gap fetch finds the floor's first row instead of walking that history
     /// (`Locate`). Once a mark exists, a page's messages may be recovered (`recover`) and the mark moves to the page's
     /// highest id.
-    private func syncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
+    private func syncPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage], unheld: Set<UInt64>) -> [PhoneNotice] {
         var m = mark
         let highest = p.messages.map(\.id).max() ?? 0
         if let through = m.syncedThrough {
-            recover(fresh, mark: m)
+            recover(fresh, mark: m, unheld: unheld)
             m.syncedThrough = max(through, highest)
             // A row at or after the floor above the mark: the floor's first row is at or below it, so below the mark now.
             if gap.locate != nil, p.messages.contains(where: { $0.id > through && $0.timestampMs >= m.floorMs }) { searchOver() }
@@ -386,12 +393,12 @@ public final class ConversationStore {
     /// arrived after the pairing dated below the floor (clock skew: silent) is listed when it comes (§8.14); older ones
     /// are left to "Load older". Such a page puts the mark at the gateway's newest row: only then may the floor be
     /// pulled back to the clock.
-    private func gapPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage]) -> [PhoneNotice] {
+    private func gapPage(_ p: SCv1_SmsPage, fresh: [SCv1_SmsMessage], unheld: Set<UInt64>) -> [PhoneNotice] {
         var m = mark
         let listedFrom = p.hasMore_p ? m.floorMs : min(m.floorMs, windowStart)
         list(p.messages.filter { $0.timestampMs >= listedFrom })
         if let through = m.syncedThrough {
-            recover(fresh, mark: m)
+            recover(fresh, mark: m, unheld: unheld)
             m.syncedThrough = max(through, p.messages.map(\.id).max() ?? 0)
             setMark(m)
             if !gap.done, gap.locate == nil, p.hasMore_p, let newest = p.messages.max(by: { $0.id < $1.id }),
@@ -456,11 +463,14 @@ public final class ConversationStore {
     /// not notified from its `sms_event` (same id and timestamp). This is how a message whose event was lost at a link
     /// drop, or while the app was not running, is still notified, once; and a message whose event came as backlog
     /// (`liveFrom`: held, but counted as new here). Also for the later pages of the first full sync.
-    private func recover(_ fresh: [SCv1_SmsMessage], mark m: SmsNoticeMark) {
+    /// NF-3: each one not held before the page ([unheld]) is new to this iPhone (`ReadState.arrived`), whether it gets
+    /// a notice of its own or is counted in the summary; one held from a backlog event was new when its event came.
+    private func recover(_ fresh: [SCv1_SmsMessage], mark m: SmsNoticeMark, unheld: Set<UInt64>) {
         guard let through = m.syncedThrough else { return }
         for msg in fresh where msg.id > through && msg.box == .inbox && !msg.read && msg.timestampMs >= m.floorMs
             && !m.wasNotified(msg.id, timestampMs: msg.timestampMs) {
             recovery.add(msg)
+            if unheld.contains(msg.id) { readState.arrived(msg) }
         }
     }
 
@@ -1108,16 +1118,15 @@ public final class ConversationStore {
         Set(messages.values.filter { $0.box == .inbox && PhoneFormat.matchKey($0.address) == id }.map(\.id))
     }
 
-    /// What conversation [id] is read up to on this iPhone (`ReadState.readThrough`): the notices of texts not held up
-    /// to it go with its thread's (`ReadNotices.conversation`); 0 when none.
-    public func readThrough(conversation id: String) -> UInt64 {
-        readState.readThrough(conversation: id, in: messages.values)
-    }
-
-    /// The texts of [notices] (the store's, from `observe` or `fetchGapIfDue`) are new to this iPhone (`ReadState.arrived`).
-    public func noticed(_ notices: [PhoneNotice]) {
-        for case .message(let id, _, _) in notices {
-            if let m = messages[id] { readState.arrived(m) }
+    /// NF-3: whether [n] still tells the person something once the read state has followed the screens
+    /// (`refreshReadState`): a text not read (here or on the Android phone), a missed call not seen (with no reference
+    /// it cannot be seen: always), the summary of recovered texts unless the texts are known and none is unread. One read
+    /// or seen as it came in gets no notice.
+    public func needsPosting(_ n: PhoneNotice) -> Bool {
+        switch n {
+        case .message(let id, _, _): return !receivedRead(id)
+        case .missedCall(let ref, _): return ref.isEmpty || readState.isUnseen(ref)
+        case .messageSummary: return !readState.textsKnown || badgeCounts.unreadTexts > 0
         }
     }
 
