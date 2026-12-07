@@ -293,7 +293,7 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
    - Next with you, at a time you choose: repeat B9 (the null occurrence) in a run with the app's own debug history
      (BAT-1, so a relay gap cannot make an occurrence null) and the F17/F18 diagnostics (merged cae4fc2, TR #220, host
      only: the iPhone's start-request and manager lines, the history keeping them and iOS's restore line, and iOS's own
-     lifecycle lines of the app in `lt1-ios-STAMP.sys` on the Mac); first a Mac build of main with them;
+     lifecycle lines of the app in `lt1-ios-STAMP.sys` on the Mac); the Mac build of main 16a7a30 with them passed (TR #221, build only);
      then a longer run on battery without a debugger (BAT-1: design in `docs/lab/BAT-1-design.md`; its debug-only
      histories, report and read-back are merged into main (0d0122d, TR #219, host only, not on a phone); the owner
      answered Q1 on 2026-12-07 (D26: «اگر لازم هست انجام بده»; needed, so yes): the timed series with one exact
