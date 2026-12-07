@@ -1808,6 +1808,10 @@ MUTATIONS=(
   "NR19|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|facts.segmentsSent > 0) {|false) {|swift_suite"
   "NR20|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|segmentsSent > 0) ?? .expiredAfterSend|false) ?? .expiredAfterSend|swift_suite"
   "NR21|apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift|case .submitted, .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|case .sentReported, .deliveryReported, .completed, .outcomeUnknown: return true|swift_suite"
+  # NF-2 review round 4: a fifth tap that evicts the sheet on screen (the head) instead of the oldest target not shown,
+  # and a "Not confirmed" draft put in the exact-sender composer.
+  "NR22|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|guard let i = targets.firstIndex(where: { \$0.id != shown }) else { return target }|guard let i = targets.indices.first else { return target }|swift_suite"
+  "NR23|apps/ios/Sources/SimCompanionPhone/ThreadTargets.swift|        if route.replyClass == .unconfirmed { return .unconfirmed } // it may have gone out: never in a composer||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
