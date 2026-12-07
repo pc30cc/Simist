@@ -256,6 +256,16 @@ private func typeNames(_ value: Any, depth: Int) -> [String] {
         #expect(src.store.outgoing == before.3 && src.store.outgoing.isEmpty)
     }
 
+    /// Review R3-COPY-3: the sample phone's Forget and Delete do not ask first: those confirmations promise a deletion and
+    /// tell the person to forget this iPhone on their real Android phone, and the sample phone deletes nothing.
+    @Test func theSamplePhoneDoesNotAskBeforeAForgetOrDeleteThatDoesNothing() throws {
+        #expect(ShellMode.live.asksBeforeForgetOrDelete)
+        #expect(!ShellMode.sample.asksBeforeForgetOrDelete)
+        let src = try source()
+        #expect(src.perform(.forgetPhone) == .sampleNothingDone(.sampleNothingDeleted))
+        #expect(src.perform(.deleteCopies) == .sampleNothingDone(.sampleNothingDeleted))
+    }
+
     @Test func emergencyNumbersGoToThisIPhonesOwnPhoneAppInTheSamplePhoneToo() throws {
         let src = try source()
         for n in ["112", "911", "۱۱۰", "1 1 2"] {

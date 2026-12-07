@@ -8,7 +8,8 @@
 //   or Keep), then runs the development path's own `LinkSessionModel.unpair()` through the source, which also deletes
 //   what this iPhone copied and this app's notifications. While one of main's D22 switches is on, the message also says
 //   that calls in the Phone app's Recents stay and that the list in the Contacts app goes (`CopiesOutsideApp`, review
-//   HC2-3). The sample phone forgets nothing and says so.
+//   HC2-3). The sample phone forgets nothing and says so at once, without that confirmation, which would promise a
+//   deletion (`ShellMode.asksBeforeForgetOrDelete`, review R3-COPY-3).
 
 import SimCompanionShell
 import SwiftUI
@@ -35,7 +36,11 @@ struct AndroidPhoneView: View {
                     }
                     SettingsRow(symbol: "trash", tile: ShellTokens.Tile.alerts, title: .androidForget, detail: nil,
                                 role: .destructive) {
-                        forgetAsked = true
+                        if model.mode.asksBeforeForgetOrDelete {
+                            forgetAsked = true
+                        } else {
+                            model.forgetPhone() // the sample phone: "nothing was deleted"
+                        }
                     }
                 }
             }

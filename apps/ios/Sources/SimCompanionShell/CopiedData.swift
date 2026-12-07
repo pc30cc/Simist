@@ -73,6 +73,14 @@ public struct CopiesOutsideApp: Equatable, Sendable {
     }
 }
 
+extension ShellMode {
+    /// Whether "Forget this phone" and "Delete copies from this iPhone" ask for a confirmation first. Only the live
+    /// phone's do: the sample phone forgets and deletes nothing (`DemoShellSource`), and those confirmations promise a
+    /// deletion and tell the person to forget this iPhone on their real Android phone. So a sample tap shows at once
+    /// what it did not do ("Sample phone: nothing was deleted."; COPY-RULES section 6, review R3-COPY-3).
+    public var asksBeforeForgetOrDelete: Bool { self == .live }
+}
+
 /// What the delete would cut into: one operation of the command client, by phase and final deadline.
 public struct OperationSnapshot: Equatable, Sendable {
     public let phase: OperationPhase

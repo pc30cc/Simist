@@ -12,7 +12,8 @@
 // source's `deleteCopies`): it would forget what is under way. A sent SMS waits for its delivery report until its final
 // deadline, and nothing in the command client changes when that passes, so the page waits for the source's
 // `deleteCopiesRecheck` and redraws then: the reason goes away once deleting is allowed (U10 review R2). Once deleted,
-// the copies come back at the next link or with pull to refresh. The sample phone deletes nothing and says so.
+// the copies come back at the next link or with pull to refresh. The sample phone deletes nothing and says so at once,
+// without the confirmation, which would promise a deletion (`ShellMode.asksBeforeForgetOrDelete`, review R3-COPY-3).
 
 import SimCompanionShell
 import SwiftUI
@@ -62,6 +63,8 @@ struct CopiedDataView: View {
                     SecondaryButton(title: .copiedDelete, role: .destructive) {
                         if case .refused = source.deleteCopies {
                             model.deleteCopies() // shows the reason
+                        } else if !model.mode.asksBeforeForgetOrDelete {
+                            model.deleteCopies() // the sample phone: "nothing was deleted"
                         } else {
                             deleteAsked = true
                         }
