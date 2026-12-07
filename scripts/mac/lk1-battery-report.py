@@ -10,7 +10,7 @@ Usage: lk1-battery-report.py LOG_DIR STAMP [--readback-stamp S2]
 Inputs in LOG_DIR (STAMP: the run's capture stamp; S2: the read-back capture's stamp, scripts/mac/lk1-battery-readback.sh):
   battery-gw-STAMP-R1.jsonl, battery-gw-STAMP-R2.jsonl  the gateway history right after replug and after the end bracket
   battery-gw-sha256-STAMP.txt     the phone's own `sha256sum` of the history file (the hash only)
-  battery-gw-series-STAMP.json    the series state file (absent: the timed series waits for the owner's answer to Q1)
+  battery-gw-series-STAMP.json    the series state file (copied for the evidence; absent when no series was ever armed)
   battery-gw-ring-STAMP.log       `adb logcat -d -v epoch -s SCLinkTest:I` through --ring-filter: only the SYNTH lines C5
                                   reads (queued, acked, not acknowledged, not sent), each cut after the part C5 reads
   battery-ios-STAMP.jsonl, battery-ios-delivered-STAMP.json  the iPhone history merged from its dumps (--merge-ios-dump)
@@ -33,9 +33,13 @@ CLOCK_MONOTONIC (counts sleep), `u` uptime; `w` each phone's wall. Two-clock del
 end brackets, with linear drift assumed and checked (drift_not_linear). Relay and logcat lines carry no year: it is
 taken from the histories, and their local time zone is the Mac's (both phones and the Mac in one zone).
 
-NOT IMPLEMENTED in the apps: the timed series (section 3: `arm`, `fire`, `next`, `end`, `stale`, `guard`, `power`,
-`proc{why:"alarm"}`) waits for the owner's answer to Q1. The report reads those records (shared fixture
-tests/fixtures/battery-history/records.tsv), but a history without an `arm` is "not a battery run" (C3 fails).
+The timed series (section 3; owner decision D26: debug gateway builds, one exact allow-while-idle alarm per planned
+event, armed by lk1-battery-start.sh) writes `arm`, `fire`, `next`, `end`, `stale`, `guard`, `power`, the refusal
+`send{res:"refused", why:"no_session"}` and `proc{why:"alarm"}` (shared fixture tests/fixtures/battery-history/
+records.tsv). A history without an `arm` is "not a battery run" (C3 fails). A planned event without its `fire` is
+"alarm did not fire (<why>)", why from the series' `end`: restart (gateway_restarted), stopped (stopped, superseded),
+exact_not_allowed (the next alarm could not be exact: the series ended, it never sets an inexact one) or unknown (no
+`end`: a force stop, or the history was read before the event's time).
 
 A record that does not validate (C1) is left out of everything else. When the gateway history holds a `cap` record,
 the events after it are reported as "history capped" and not judged, and C3 says the gateway history was capped.
@@ -75,7 +79,7 @@ POWER_EVS = ["screen_on", "screen_off", "plug_on", "plug_off", "deep_on", "deep_
              "saver_on", "saver_off"]
 SEND_WHY = ["release_build", "no_ready_session", "no_session", "link_refused", "count_out_of_range", "other"]
 ARM_REFUSED = ["release_build", "plan_invalid", "no_session", "no_ready_session", "exact_not_allowed"]
-END_WHY = ["done", "stopped", "superseded", "gateway_restarted"]
+END_WHY = ["done", "stopped", "superseded", "gateway_restarted", "exact_not_allowed"]
 AUTHZ = ["not-determined", "denied", "authorized", "provisional", "ephemeral", "unknown"]
 SETTING = ["not-supported", "disabled", "enabled", "unknown"]
 THERMAL = ["nominal", "fair", "serious", "critical", "unknown"]
@@ -188,7 +192,7 @@ NOT_SHOWN = [
     "the detail the whitelist drops (BLE error text, reasons, RSSI)",
 ]
 CAPPED = "history capped (the gateway history's %s cap came before this event: not judged)"
-Q1_NOTE = "no armed series in the gateway history: the timed series is not implemented (waits for the owner's answer to Q1)"
+NO_ARM_NOTE = "no armed series in the gateway history (no `arm` record: lk1-battery-start.sh arms it)"
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -724,7 +728,7 @@ def report(log_dir, stamp, readback=None, tz=None):
     else:
         c3.append("R1 or R2 missing")
     if arm is None:
-        c3.append(Q1_NOTE if not arms else "%d armed series in one history" % len(arms))
+        c3.append(NO_ARM_NOTE if not arms else "%d armed series in one history" % len(arms))
     if cap_rec is not None:
         c3.append("the gateway history was capped (%s cap at i=%d): the events after it are not judged"
                   % (cap_rec["level"], cap_rec["i"]))
@@ -972,7 +976,8 @@ def report(log_dir, stamp, readback=None, tz=None):
             continue
         if f is None:
             why = ("restart" if end_rec and end_rec["why"] == "gateway_restarted" else
-                   "stopped" if end_rec and end_rec["why"] in ("stopped", "superseded") else "unknown")
+                   "stopped" if end_rec and end_rec["why"] in ("stopped", "superseded") else
+                   "exact_not_allowed" if end_rec and end_rec["why"] == "exact_not_allowed" else "unknown")
             fires_missing.append({"seq": seq, "why": why})
             ev["verdict"] = "alarm did not fire (%s)" % why
             events.append(ev)
@@ -1114,8 +1119,8 @@ def report(log_dir, stamp, readback=None, tz=None):
     # C9, C10 ---------------------------------------------------------------------------------------------------------
     battery_reasons, debugger_reasons = [], []
     if arm is None:
-        battery_reasons.append(Q1_NOTE)
-        debugger_reasons.append(Q1_NOTE)
+        battery_reasons.append(NO_ARM_NOTE)
+        debugger_reasons.append(NO_ARM_NOTE)
     for e in events:
         if "fired_t" not in e:
             continue
@@ -1762,19 +1767,38 @@ def _self_test():
         written = os.listdir(d)
     ok(rcs == [3, 3, 3, 3, 2] and written == [], "BLOCKED exits: %s, files %s" % (rcs, written))
 
-    # No arm (today's apps: no timed series): not a battery run, C3 fails, nothing else invented.
+    # No arm (the series was never armed): not a battery run, C3 fails, nothing else invented.
     s = Synth().build()
     s.gw = [x for x in s.gw if x["k"] not in ("arm", "fire", "next", "pw", "power")]
     for k, x in enumerate(s.gw):
         x["i"] = k
     r = _run(s)
-    ok(not _check(r, "C3")["ok"] and Q1_NOTE in _check(r, "C3")["detail"] and not r["run"]["battery_run"]
-       and r["events"] == [], "no arm: Q1 note")
+    ok(not _check(r, "C3")["ok"] and NO_ARM_NOTE in _check(r, "C3")["detail"] and not r["run"]["battery_run"]
+       and r["events"] == [], "no arm: the no-arm note")
+
+    # A series whose next alarm could not be exact ends (it never sets an inexact one): its later events did not fire.
+    s = Synth().build()
+    at = next(n for n, x in enumerate(s.gw) if x["k"] == "next" and x["seq"] == 1003)
+    s.gw[at] = {"v": 1, "i": at, "k": "end", "t": s.gw[at]["t"], "up": s.gw[at]["up"], "w": s.gw[at]["w"],
+                "series": 1, "why": "exact_not_allowed"}
+    s.gw = [x for x in s.gw if x.get("seq") != 1003]
+    s.ios = [x for x in s.ios if x.get("seq") != 1003]
+    s.delivered = [x for x in s.delivered if x["seq"] != 1003]
+    s.ring = [x for x in s.ring if "seq=1003 " not in x]
+    for k, x in enumerate(s.gw):
+        x["i"] = k
+    for k, x in enumerate(s.ios):
+        x["i"] = k
+    r = _run(s)
+    ok(r["events"][2]["verdict"] == "alarm did not fire (exact_not_allowed)"
+       and r["gateway"]["fires_missing"] == [{"seq": 1003, "why": "exact_not_allowed"}]
+       and _check(r, "C1")["ok"], "exact alarms lost mid-series: %s, %s" % (r["events"][2], _check(r, "C1")))
 
     print("self-test: OK (%d checks: schema and both fixtures, digest golden vector, dump merge, base run, brackets, "
           "seq collision, clock error, midnight, outcome_missing, I1, R1 prefix, sha256, hex id, plug, debugger, "
-          "no Doze, exchange sleep, wall step, iPhone reboot, few bracket events, no arm, dump queued/lost, torn record, "
-          "gateway cap, ring filter, schema-invalid records, BLOCKED exits; synthetic lines only)" % n)
+          "no Doze, exchange sleep, wall step, iPhone reboot, few bracket events, no arm, exact alarms lost, "
+          "dump queued/lost, torn record, gateway cap, ring filter, schema-invalid records, BLOCKED exits; "
+          "synthetic lines only)" % n)
 
 
 def main(argv):
