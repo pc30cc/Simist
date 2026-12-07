@@ -128,10 +128,14 @@ screen:
   b5998b5): <2tell-old path>`:
   - apps/android/labhelper/.../helper/CaptureBacklogGuard.kt <- android/helper/.../app/twotell/helper/HelperMain.kt
     lines 380-382 (the drain on open) and 514-539 (the standing-delay guard), and android/helper/.../app/twotell/helper/
-    CallAudio.kt lines 158-170 (backlogFrames, drain). The lab CallAudio.kt (Capture.backlogFrames, Capture.drain) and
-    HelperMain.kt (the drain on open, the guard in the downlink thread) call it; both already carry the header above.
+    CallAudio.kt lines 149-151 (the read position, the timestamp, the counting of blocking reads) and 155-170
+    (backlogFrames with its getTimestamp check, drain with its counting). Its CaptureReader holds the read counting; the
+    lab CallAudio.kt (which passes it the AudioRecord's calls) and HelperMain.kt (the drain on open, the downlink loop
+    with the guard) use it; both already carry the header above.
   The lab HelperBridge's urgent-audio reader thread follows 2tell-old's android/app/.../app/twotell/audio/HelperBridge.kt
-  line 109 as design only (no code taken). MediaWarmup, FrameTiming and the pump's timing figures are new.
+  line 109, and the helper's urgent-audio downlink thread follows 2tell-old's android/helper/.../app/twotell/helper/
+  HelperMain.kt lines 511 and 1047-1050, as design only (no code taken). MediaWarmup, FrameTiming and the pump's timing
+  figures are new.
   New, not adapted (no Tether code): PeerUid.kt, SynthPhrase.kt, the ToneDetector scoring, LabCallAudioPort.kt,
   LabActivity.kt. Not taken: Net.kt and everything in docs/product/2tell-old-comparison.md section 3 (self-ADB, adb
   tcpip, Wireless-debugging pairing, WRITE_SECURE_SETTINGS, ShareProxy, the APK self-updater, USSD screen automation).
