@@ -13,6 +13,12 @@ export default function Home() {
   return (
     <CustomerShell wide actions={<Link href="/my/login" className="btn btn-sm">{t('home.signIn')}</Link>}>
       <section className="hero">
+        <span className="brand-logo" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="on-light hero-mark" src="/brand/D2-mark-on-light.svg" alt="" width={320} height={160} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="on-dark hero-mark" src="/brand/D2-mark-on-dark.svg" alt="" width={320} height={160} />
+        </span>
         <h1>{t('home.title')}</h1>
         <p className="hero-lead">{t('home.lead')}</p>
         <div className="row">

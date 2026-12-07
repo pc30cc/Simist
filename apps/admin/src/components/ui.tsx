@@ -390,3 +390,29 @@ export function CurrencySelect({ value, onChange, label, name = 'currency' }: { 
       options={[{ value: 'IRT', label: t('currency.IRT') }, { value: 'USD', label: t('currency.USD') }]} />
   )
 }
+
+/**
+ * The 2Tell brand (owner's brand pack v4): the full lockup when the configured name is 2Tell, otherwise the infinity
+ * mark beside the configured name (the name is a setting). Light and dark artwork follow the page theme in CSS.
+ */
+export function BrandLogo({ name, full }: { name: string; full?: boolean }) {
+  if (full && name.trim().toLowerCase() === '2tell') {
+    return (
+      <span className="brand-logo">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="on-light" src="/brand/header-logo-D2-on-light.svg" alt="2Tell" width={154} height={40} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="on-dark" src="/brand/header-logo-D2-on-dark.svg" alt="2Tell" width={154} height={40} />
+      </span>
+    )
+  }
+  return (
+    <span className="brand-logo">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="on-light brand-mark-img" src="/brand/D2-mark-on-light.svg" alt="" width={48} height={24} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="on-dark brand-mark-img" src="/brand/D2-mark-on-dark.svg" alt="" width={48} height={24} />
+      <span>{name}</span>
+    </span>
+  )
+}

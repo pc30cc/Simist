@@ -163,7 +163,7 @@ func Run(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog.L
 		}
 		body := map[string]any{"legal_name": sh.legal, "display_name": sh.name, "city": sh.city,
 			"contact_email": fmt.Sprintf("shop%d@example.test", i+1), "notes": "synthetic seed data",
-			"owner": map[string]string{"email": sh.owner, "display_name": "مالک " + sh.name}, "reason": "synthetic seed data"}
+			"owner": map[string]string{"email": sh.owner, "display_name": sh.name}, "reason": "synthetic seed data"}
 		if _, err := sa.do("POST", "/v1/admin/resellers", body, &r); err != nil {
 			return err
 		}

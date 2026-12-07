@@ -295,3 +295,21 @@ or the shared Traefik. Owner-facing Persian version: docs/kb-fa/13-2tell-shared-
    scoped to the 2Tell project/team if the Coolify version supports it (else a dedicated Coolify team for 2Tell), and
    root access withdrawn from this session.
 6. Off-server backups of everything on the host (all projects), encrypted, with periodic restore tests.
+
+## 18. Toman and dollars; brand pack; simpler reseller wording (owner requests, 2026-12-07)
+- Currencies: only IRT (toman, whole units; not an ISO code, the common code for the toman) and USD (cents); the rial
+  is gone from the API (`currencyRe ^(IRT|USD)$`) and the panel. Migration 0008 converts any IRR rows to IRT
+  (amount / 10, rounded; append-only guards off for that statement only) and adds `reseller_packages.price_usd_minor`.
+  Every plan can have a toman and a dollar price (catalog: one price per currency); packages have a toman price and an
+  optional dollar price. Customers and resellers see every wallet they have (toman, dollars or both) and, when more
+  than one can pay, choose which one ("از کدام کم شود"); `POST /v1/customer/wallet/buy` and
+  `POST /v1/portal/packages/{id}/buy` take `currency`. Admin forms use a toman/dollar selector. Test
+  `TestTomanAndDollars` (IRR refused, two customer wallets, buy in dollars, reseller package in dollars).
+- Brand pack v4 (owner's own artwork, `2Tell-Brand-v4.zip`): header lockup and infinity mark (light/dark SVG),
+  favicon.ico/svg, apple-touch-icon, PWA icons and manifest under `apps/admin/public`; brand colours in the theme
+  (accessible shades of the brand blue and mint). The lockup shows when the configured name is 2Tell, otherwise the
+  mark plus the configured name.
+- Reseller wording: one "نماینده" (no owner/staff), no role badge in the reseller panel, "ساخت لینک ورود" for the
+  single panel user; phones show figures two per row.
+Commands: go vet, gofmt, `go test -count=1 -race ./...` all ok; web tsc, lint, unit 10/10; `scripts/admin-e2e.sh`
+13 passed; screenshots reviewed (site light, admin dark, reseller phone).

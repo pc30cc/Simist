@@ -7,6 +7,7 @@ import { api, setCsrfToken } from '@/lib/api'
 import { useI18n } from './providers'
 import { useSession } from './session'
 import { loginPath, type Area } from '@/lib/area'
+import { BrandLogo } from './ui'
 
 interface Item {
   href: string
@@ -74,10 +75,7 @@ export function Shell({ children, area }: { children: React.ReactNode; area: Are
       </a>
       <aside className="sidebar" data-open={open} aria-label={t('common.menu')}>
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            {branding.app_name.slice(0, 1).toUpperCase()}
-          </span>
-          <span>{branding.app_name}</span>
+          <BrandLogo name={branding.app_name} full />
         </div>
         <nav>
           <ul className="nav">
@@ -111,7 +109,7 @@ export function Shell({ children, area }: { children: React.ReactNode; area: Are
             <button className="btn btn-sm menu-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
               {t('common.menu')}
             </button>
-            <span className="badge badge-accent">{t(`roles.${session.user.role}`)}</span>
+            {area === 'admin' && <span className="badge badge-accent">{t(`roles.${session.user.role}`)}</span>}
           </div>
           <div className="topbar-tools">
             <label className="sr-only" htmlFor="lang-select">

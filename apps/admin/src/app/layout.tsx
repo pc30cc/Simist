@@ -15,6 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: translate(dictionaries[l], 'common.appPanel', { app: b.app_name }), template: `%s · ${b.app_name}` },
     robots: { index: false, follow: false },
+    icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/favicon.svg', type: 'image/svg+xml' }], apple: '/apple-touch-icon.png' },
+    manifest: '/site.webmanifest',
     referrer: 'no-referrer',
   }
 }
@@ -24,7 +26,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#f5f7f8' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e1518' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a1126' },
   ],
 }
 

@@ -1,4 +1,5 @@
-/* Our own look: calm teal accent on neutral surfaces. Logical properties throughout so RTL and LTR both work. */
+/* 2Tell brand look (brand pack v4: navy #0B1533, blue #2F6BFF, mint #0DB47D; dark: #6C9BFF, #3EEAB4), with
+   accessible shades for text and buttons. Logical properties throughout so RTL and LTR both work. */
 @font-face {
   font-family: 'Vazirmatn';
   src: url('/fonts/Vazirmatn-wght.woff2') format('woff2-variations'), url('/fonts/Vazirmatn-wght.woff2') format('woff2');
@@ -11,18 +12,18 @@
   --surface: #ffffff;
   --surface-2: #eef2f3;
   --border: #d9e1e4;
-  --text: #15232b;
-  --muted: #55666f;
-  --accent: #0f766e;
-  --accent-strong: #0b5c56;
-  --accent-soft: #d8f0ed;
+  --text: #0b1533;
+  --muted: #4f5b78;
+  --accent: #2459e0;
+  --accent-strong: #1a44b8;
+  --accent-soft: #e6eeff;
   --on-accent: #ffffff;
   --danger: #b42318;
   --danger-soft: #fde8e6;
   --warn: #8a5a00;
   --warn-soft: #fff3d6;
-  --ok: #1d7a3a;
-  --ok-soft: #e2f5e7;
+  --ok: #087a55;
+  --ok-soft: #dcf7ec;
   --info-soft: #e7eefc;
   --focus: #2563eb;
   --radius: 10px;
@@ -33,21 +34,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0e1518;
-    --surface: #152025;
-    --surface-2: #1c2a30;
-    --border: #2b3c43;
-    --text: #e6eef0;
-    --muted: #9db0b7;
-    --accent: #2dd4bf;
-    --accent-strong: #5eead4;
-    --accent-soft: #123a37;
-    --on-accent: #05201d;
+    --bg: #0a1126;
+    --surface: #111b38;
+    --surface-2: #18244a;
+    --border: #26345f;
+    --text: #e8edfb;
+    --muted: #a3afcf;
+    --accent: #6c9bff;
+    --accent-strong: #9dbcff;
+    --accent-soft: #16244f;
+    --on-accent: #0b1533;
     --danger: #ff8a80;
     --danger-soft: #3a1714;
     --warn: #ffc857;
     --warn-soft: #3a2c0c;
-    --ok: #6ee7a0;
+    --ok: #3eeab4;
     --ok-soft: #12321f;
     --info-soft: #172640;
     --focus: #93c5fd;
@@ -56,21 +57,21 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #0e1518;
-  --surface: #152025;
-  --surface-2: #1c2a30;
-  --border: #2b3c43;
-  --text: #e6eef0;
-  --muted: #9db0b7;
-  --accent: #2dd4bf;
-  --accent-strong: #5eead4;
-  --accent-soft: #123a37;
-  --on-accent: #05201d;
+  --bg: #0a1126;
+  --surface: #111b38;
+  --surface-2: #18244a;
+  --border: #26345f;
+  --text: #e8edfb;
+  --muted: #a3afcf;
+  --accent: #6c9bff;
+  --accent-strong: #9dbcff;
+  --accent-soft: #16244f;
+  --on-accent: #0b1533;
   --danger: #ff8a80;
   --danger-soft: #3a1714;
   --warn: #ffc857;
   --warn-soft: #3a2c0c;
-  --ok: #6ee7a0;
+  --ok: #3eeab4;
   --ok-soft: #12321f;
   --info-soft: #172640;
   --focus: #93c5fd;
@@ -786,5 +787,60 @@ dialog::backdrop {
   .topbar,
   .no-print {
     display: none !important;
+  }
+}
+
+/* Brand artwork: light and dark versions follow the theme. */
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-logo img {
+  height: 32px;
+  width: auto;
+}
+.brand-logo .brand-mark-img {
+  height: 22px;
+}
+.brand-logo .on-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .brand-logo .on-light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .brand-logo .on-dark {
+    display: inline;
+  }
+}
+:root[data-theme='dark'] .brand-logo .on-light {
+  display: none;
+}
+:root[data-theme='dark'] .brand-logo .on-dark {
+  display: inline;
+}
+.hero-mark {
+  width: min(320px, 70%);
+  height: auto;
+}
+.hero .brand-logo img.hero-mark {
+  height: auto;
+  width: min(280px, 60vw);
+}
+/* Phones: figures two per row and smaller, so the reseller's dashboard fits on one screen. */
+@media (max-width: 520px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .stat {
+    padding: 10px 12px;
+  }
+  .stat-value {
+    font-size: 1.15rem;
+  }
+  .price-amount {
+    font-size: 1.25rem;
   }
 }

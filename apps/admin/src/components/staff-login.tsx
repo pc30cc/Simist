@@ -6,7 +6,7 @@ import QRCode from 'qrcode'
 import { api, setCsrfToken } from '@/lib/api'
 import { toLatinDigits } from '@/lib/format'
 import { useI18n } from '@/components/providers'
-import { TextField, errorText, Notice } from '@/components/ui'
+import { BrandLogo, TextField, errorText, Notice } from '@/components/ui'
 import Link from 'next/link'
 import { homeFor, safeNext, type Area } from '@/lib/area'
 
@@ -93,10 +93,8 @@ function LoginInner({ area }: { area: Area }) {
       <main className="card auth-card" id="main">
         <div className="row">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              {branding.app_name.slice(0, 1).toUpperCase()}
-            </span>
-            <span>{area === 'reseller' ? t('common.resellerPanel') : t('common.appPanel')}</span>
+            <BrandLogo name={branding.app_name} />
+            <span className="small muted">{area === 'reseller' ? t('common.resellerPanel') : t('common.appPanel')}</span>
           </div>
           <span className="spacer" />
           <button className="btn btn-sm" onClick={() => setLocale(locale === 'fa' ? 'en' : 'fa')}>

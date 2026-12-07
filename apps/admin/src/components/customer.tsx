@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useI18n } from './providers'
+import { BrandLogo } from './ui'
 
 /** Frame of the customer area and the public pages: brand, language switch, a narrow readable column. */
 export function CustomerShell({ children, actions, wide }: { children: React.ReactNode; actions?: React.ReactNode; wide?: boolean }) {
@@ -11,8 +12,7 @@ export function CustomerShell({ children, actions, wide }: { children: React.Rea
       <a href="#main" className="skip">{t('common.skipToContent')}</a>
       <header className="cust-head">
         <Link href="/" className="brand cust-brand">
-          <span className="brand-mark" aria-hidden="true">{branding.app_name.slice(0, 1).toUpperCase()}</span>
-          <span>{branding.app_name}</span>
+          <BrandLogo name={branding.app_name} full />
         </Link>
         <nav className="row" aria-label={t('common.menu')}>
           <Link href="/pricing" className="btn btn-sm">{t('pricing.title')}</Link>
