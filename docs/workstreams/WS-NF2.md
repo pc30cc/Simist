@@ -8,7 +8,8 @@
 - **Status words:**
   - **Pure part** (`apps/ios/Sources/SimCompanionPhone/NotificationRoutes.swift`, `NoticeKeyFile.swift`):
     **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only** (Linux; after review round 4, 37 tests in 4
-    suites; mutation entries NR1–NR23, each shown caught by hand, §4, §9, §10 and §11).
+    suites; mutation entries NR1–NR24, each shown caught by hand, §4, §9, §10, §11 and §12; owner decision D27's
+    setting also in `IntegrationSettings.swift`, §12).
   - **Review round 2** (§9) changed the reply's outcomes, bounds, expiry, dedupe key and destination, and the tap's
     presentation. Where §1–§5 (round 1, as delivered at 887c17e) differ from §9, §9 is the current state.
   - **Review round 3** (§10) changed where a tapped notice opens, how a tap treats open sheets, the queue of tapped
@@ -18,13 +19,15 @@
     only. Where §10 differs from §11, §11 is the current state.
   - **App glue** (`apps/ios/App/SimCompanion/**`): **IMPLEMENTED**, debug builds only, and **BUILD_VERIFIED by the
     branch CI's iOS simulator build** (run 47805302841 on 5615f25; after review round 2, run 47813503068 on 569780f;
-    after review round 3, run 47819401074 on e3a51a8; after review round 4, run 47824593346 on c266b1b; Xcode 26.6,
+    after review round 3, run 47819401074 on e3a51a8; after review round 4, run 47824593346 on c266b1b; with owner decision D27, run 47833159347 on baa20a1; Xcode 26.6,
     Debug, unsigned; §5 row 8, §9.3 row 6, §10.3 row 7, §11.3 row 6).
     Here on Linux
     each changed App file was only checked with `swiftc -parse`. Never run. A Release build is not compiled by CI (by
     design, `docs/CI.md`).
   - **Nothing is DEVICE_VERIFIED.** The device test plan is in §6.
-  - **Owner question Q1** (NATIVE-FEEL §9) is open; the Reply asks for an unlock until it is answered (§7).
+  - **Owner question Q1** (NATIVE-FEEL §9) was answered on 2026-12-07 (decision D27, §12): the setting "Reply from the
+    Lock Screen without unlocking", off by default, with a warning when it is turned on. Where §1–§11 say the unlock
+    is one constant, §12 is the current state.
 
 ## 1. What was built
 
@@ -201,7 +204,10 @@ the gateway's journal:
 7. The gateway journal shows exactly one submission per reply, also when a step was repeated.
 8. Unpair afterwards: every notice of the app, "Not sent" included, is gone.
 
-## 7. Open owner question Q1 (NATIVE-FEEL §9)
+## 7. Owner question Q1 (NATIVE-FEEL §9), answered: §12
+
+The text below is the question as it stood until 2026-12-07; the owner's answer (D27) and what was built are in §12.
+
 
 Reply from the Lock Screen without unlocking, as Messages allows [I], or only after an unlock? Without
 `authenticationRequired`, a person holding the locked iPhone could send an SMS on the Android phone's SIM. Until the
@@ -214,7 +220,7 @@ owner answers, the Reply asks for an unlock. The answer is a one-line change: `N
 - Edited shared docs:
   - `docs/product/NATIVE-FEEL.md`: E3, E4, E9 and F4 status cells, the note in 2.1, NF-2's status, and the Q1 note;
   - `docs/PRIVACY_DATA_MAP.md`: C8 and C14 additions, the new row **C25** (token key), and an RC2 sub-bullet.
-- Mutation ids **NR1–NR23** are appended after PH22 (NR11–NR16 in review round 2, NR17–NR21 in review round 3,
+- Mutation ids **NR1–NR24** are appended after PH22 (NR24 and the new target of NR1 for owner decision D27) (NR11–NR16 in review round 2, NR17–NR21 in review round 3,
   NR22–NR23 in review round 4).
 - Review round 4 adds the string key `messages.open_thread.unconfirmed` (en, fa draft; 200 keys each) and the user
   info key `sc_reply` on reply notices, and edits `docs/PRIVACY_DATA_MAP.md` C14 and the RC2 NF-2 sub-bullet and
@@ -230,7 +236,12 @@ owner answers, the Reply asks for an unlock. The answer is a one-line change: `N
     queued sheet: one such id per tapped target);
   - the category `sc.sms`.
 - Interaction with UI (`claude/ws-u-ui-ios`): `ThreadTargetPresenter` is the development screen's stand-in for the
-  product's thread target.
+  product's thread target; the D27 toggle in `PhoneView`'s menu is the development screens' stand-in for the product's
+  Settings row.
+- Owner decision D27 (§12): the coordinator records D27 in `docs/DECISIONS.md` (not edited here). It adds the
+  `UserDefaults` key `sc_nf2_lock_screen_reply_v1` (in `IntegrationSettings`), seven string keys
+  `messages.setting.lock_screen_reply*` (en, fa draft; 207 keys each), changes NR1 and adds NR24, and edits
+  `docs/product/NATIVE-FEEL.md` (E3, NF-2's status, §9 Q1) and `docs/PRIVACY_DATA_MAP.md` (C3, C14).
 
 ## 9. Review round 2 (2026-12-07)
 
@@ -493,3 +504,55 @@ remove its target) and this docs commit.
 - **Not covered:** a target whose sheet is shown holds its draft notice's identifier only in memory; if iOS ends the
   app, the posted notice is the one copy (by design).
 - **App code** is compiled by the CI's Debug simulator build only; Release is not compiled by CI.
+
+## 12. Owner decision D27 (2026-12-07): reply from the Lock Screen is a setting
+
+**The answer to Q1** (given in Persian, as relayed by the coordinator): put it in the app's settings, off by default,
+and warn the person when they turn it on. The coordinator records it as **D27** in `docs/DECISIONS.md`.
+
+Built in two code commits (f28870b pure part and tests, 8b24917 App glue), one mutation commit (baa20a1) and this docs
+commit:
+
+| Part | What | Where | Tests (host) |
+|---|---|---|---|
+| The default and the mapping | `NotificationRoutes.lockScreenReplyDefault = false` is the one place of the default. `replyActionOptions(lockScreenReply:)`: off → `[.authenticationRequired]`, on → `[]`. `replyNotificationOptions(lockScreenReply:)` gives the same as `UNNotificationActionOptions`. The constant `replyRequiresUnlock` is gone | `NotificationRoutes.swift` | `theReplyNeedsAnUnlockUnlessThePersonTurnedLockScreenReplyOn` (renamed from `theReplyNeedsAnUnlockUntilTheOwnerAnswers`): the default is off; the mapping both ways; the stored value; a value that is not a Bool reads off; the iOS options both ways where `UserNotifications` exists (the macOS CI job) |
+| The setting | `IntegrationSettings.lockScreenReply`, stored as a Bool under `sc_nf2_lock_screen_reply_v1`, next to the D22 switches in the same `UserDefaults` store that `PhoneCenter` uses as `integrations` | `IntegrationSettings.swift` | the same test; `theKeysAreNewAndDistinct` includes the new key |
+| The category | `NoticeSetup.register()` (launch) reads the stored value and calls `registerCategories(lockScreenReply:)`. Before the first unlock nothing can be read, so the setting reads off and an unlock is asked for (the safe side). `PhoneCenter.followLockScreenReply()` sets the category again whenever the value it reads changes. It runs at the same moments as the D22 switches: `PhoneCenter`'s start, protected data becoming available, each session change, and the toggle. Log: `NOTIFY lock_screen_reply=<bool>` | `NoticeActions.swift`, `PhoneCenter.swift` | compile-only |
+| The toggle | "Reply from the Lock Screen without unlocking", in `PhoneView`'s menu next to the D22 switches. Turning it on first shows the alert "Reply without unlocking?" with the message "Anyone holding your locked iPhone could then send texts from your Android phone's SIM by replying to a notification. Turn this on only if you accept that." and the buttons **Turn On** (destructive) and **Cancel**. Only Turn On switches it on; Cancel leaves it off. Turning it off needs no alert. The item's second line states the current behaviour: off, "iOS asks you to unlock this iPhone before a reply from a text notification is sent"; on, "a reply from a text notification is sent even while this iPhone is locked". Strings in en, with fa marked as a DRAFT for native review (DECISIONS D21 (4)) | `PhoneView.swift`, `Localizable.strings` | compile-only |
+
+**The Unpair rule followed:** switches 1 and 2's rule. They are a preference of this iPhone, kept until the person
+changes them or deletes the app (PRIVACY_DATA_MAP C3), and Unpair does not touch them. Switch 3 is turned off at
+Unpair, but only because it exports the Android phone's contacts into the iPhone's Contacts app (C23). This setting
+holds no data, so Unpair leaves it as it is.
+
+**Mutation entries:**
+- **NR1** now targets the default: `public static let lockScreenReplyDefault = false` → `= true`. Result: exit 1,
+  6 issues, `theReplyNeedsAnUnlockUnlessThePersonTurnedLockScreenReplyOn`.
+- **NR24** (new) targets the mapping: `lockScreenReply ? [] : [.authenticationRequired]` → `[]`. Result: exit 1,
+  3 issues, the same test.
+- Each `from` occurs once. Every entry on `NotificationRoutes.swift`, `IntegrationSettings.swift`,
+  `ThreadTargets.swift` and `NoticeKeyFile.swift` was checked the smoke's way: 1 each.
+- 927 entries, no duplicate id; `bash -n` is OK.
+- Both mutants were applied by hand after the commit, run with the filter
+  `NotificationRoutesTests|ReplyPlanTests|NoticeKeyFileTests|ThreadTargetsTests|IntegrationSettingsTests`, and undone
+  by hand. Afterwards `git status --short` was empty and the filter passed 47/47.
+
+**Commands and real results (2026-12-07, Linux cloud container):**
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `nice -n 15 swift test --filter 'NotificationRoutesTests\|ReplyPlanTests\|NoticeKeyFileTests\|ThreadTargetsTests'` (and with `\|IntegrationSettingsTests`) | 37 tests in 4 suites passed, exit 0 (47 in 5 with the settings suite) |
+| 2 | `nice -n 15 swift test` (whole package) | exit 0: 284 + 288 + 76 + 32 + 27 = **707** tests passed |
+| 3 | `nice -n 15 swiftc -parse` on `PhoneCenter`, `PhoneView`, `NoticeActions` | exit 0 each (syntax only) |
+| 4 | the `Localizable.strings` key sets, en vs fa | 207 keys each, the same set, no duplicate |
+| 5 | `git push -u origin claude/nf2-reply` (1722f9d..baa20a1); branch CI `gh run view 47833159347` | run **47833159347 (baa20a1): success, 3/3 jobs**. Host tests (protocol, Kotlin, Swift Linux 6.3.3, differential, secure session): **success**. Android debug build, unit tests, lint: **success**. iOS job: **success**. Swift package tests on macOS: **707 tests in 68 suites passed**, among them `theReplyNeedsAnUnlockUnlessThePersonTurnedLockScreenReplyOn` with its `UNNotificationActionOptions` checks, which only build where `UserNotifications` exists. `xcodebuild … -configuration Debug -destination "generic/platform=iOS Simulator"`: **BUILD SUCCEEDED** (compiles the D27 toggle, alert and category code). The opt-in Contact Provider simulator build: **BUILD SUCCEEDED**. Xcode 26.6 on the runner (the job warns that it differs from the pinned 27.2). No compiler warning or error in an NF-2 file. No earlier D27 run to cancel: the three commits went in one push |
+
+**Still open:**
+- **[I] iOS, device check:** whether a new Reply option (an unlock asked for or not) applies to notices that were
+  already delivered, or only to notices posted after `setNotificationCategories`. To check: post a notice, change the
+  setting, then reply from the Lock Screen to the earlier notice.
+- **[I] SwiftUI:** whether the menu shows the toggle's second line as a subtitle, as it does for a menu button. This is
+  a simulator or device check.
+- **Device:** with the setting off, a Lock Screen reply asks for the unlock. With it on, the reply runs while locked.
+  Turning it on shows the warning, and Cancel leaves it off.
+- **Not built here:** the product's Settings row (UI branch). The development toggle is in the phone screen's menu.

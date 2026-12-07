@@ -139,7 +139,7 @@ texts never enter Messages (section 7).
 |---|---|---|---|---|---|
 | E1 | Texts in Messages | Messages app | in the app only [R] | no public API puts SMS into Messages or sends through another phone's SIM [I, ADR-0010 C1]; spec §15: keep Android SMS in this app | NOT POSSIBLE |
 | E2 | Text notification (banner, Lock Screen, Notification Center) | yes | C14 [R]; DEVICE_VERIFIED in front (S2) [R]; locked delivery after a restart seen for synthetic events [R] | — | DONE (debug) |
-| E3 | Reply from the notification, also locked | inline reply | none [R] | `UNTextInputNotificationAction` [C N1]; the system "launches your app in the background" to handle an action [C N2]; `authenticationRequired` asks for an unlock first [C N3] | IMPLEMENTED (NF-2, debug; after an unlock until Q1 is answered; host-tested only, never on a phone) |
+| E3 | Reply from the notification, also locked | inline reply | none [R] | `UNTextInputNotificationAction` [C N1]; the system "launches your app in the background" to handle an action [C N2]; `authenticationRequired` asks for an unlock first [C N3] | IMPLEMENTED (NF-2, debug; after an unlock unless the person turned on "Reply from the Lock Screen without unlocking", D27; host-tested only, never on a phone) |
 | E4 | Reply on the Apple Watch | yes | the notification reaches the Watch [C N26]; no action to use [R] | the iPhone's notification is forwarded with its actions; a background action "runs it in the background on their iPhone" [C N28]; text input on the Watch for a forwarded notification without a watchOS app [I] | IMPLEMENTED on the iPhone side (NF-2, debug); the Watch path [I], never run |
 | E5 | Mark as read | reading clears it | the read flag comes only from the Android phone [R] | iPhone-side read state, badge and notification removal (`removeDeliveredNotifications` [C N8]); on the Android phone it needs the default SMS role and `SMS_MODIFY`, never served [R] | iPhone: POSSIBLE NOW (NF-3); Android: POSSIBLE NOW (NF-14) |
 | E6 | One-time code from a notification | AutoFill | "Copy code" inside the thread [R] | a "Copy code" action on the notification [C N2]; the code read from the store by message id, never put in the notification [I]; a pasteboard write from a background action: [U] (fallback `foreground` [C N4]) | POSSIBLE NOW (NF-4, owner decision first) |
@@ -277,9 +277,12 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
   posted again; the expiry hands its notices to Notification Center before the handler returns. Round 2:
   only a sent report (SENT_REPORTED or later) counts as sent, ACCEPTED/SUBMITTED at the bound and a failure after the
   submission are "Not confirmed"; the background time's expiry ends every pending reply with its notice and nothing is
-  sent after it; the reply goes only to exactly the sender (a second keyed digest of the full number). The Reply action uses
-  `authenticationRequired`: the safe default while owner question Q1 (section 9) is open
-  (`NotificationRoutes.replyRequiresUnlock`, one constant). Left out of the scope below: the "Mark as read" action (the
+  sent after it; the reply goes only to exactly the sender (a second keyed digest of the full number). Owner decision
+  D27 (Q1, section 9, answered 2026-12-07): the setting "Reply from the Lock Screen without unlocking", **off by
+  default**; while it is off the Reply action uses `authenticationRequired`; turning it on first shows a warning and
+  needs "Turn On" (development toggle in the phone screen's menu, next to the D22 switches; `IntegrationSettings`
+  `lockScreenReply`, the default in `NotificationRoutes.lockScreenReplyDefault`; the SMS category is set again at each
+  change and at launch from the stored value). Left out of the scope below: the "Mark as read" action (the
   iPhone has no read state until NF-3; no button that does nothing). The thread opens in the development Messages
   screen (a sheet over the session tab); the product's thread target stays with UI. Record:
   `docs/workstreams/WS-NF2.md`.
@@ -495,8 +498,10 @@ review (UI branch). "Depends" names the branches: **D22-calls** = `claude/d22-ca
   Speaker; Siri and CarPlay calls (B1, B5, C8, C9, A3).
 
 ## 9. Questions for the owner raised by this plan
-1. NF-2: reply from the Lock Screen without unlocking (like Messages) or only after an unlock? (Until answered, NF-2
-   asks for an unlock: `authenticationRequired`, `NotificationRoutes.replyRequiresUnlock`.)
+1. NF-2: reply from the Lock Screen without unlocking (like Messages) or only after an unlock? **Answered by the owner
+   on 2026-12-07 (D27):** a setting in the app, off by default, with a warning when it is turned on. NF-2 asks for an
+   unlock (`authenticationRequired`) while it is off (`NotificationRoutes.lockScreenReplyDefault`,
+   `replyActionOptions(lockScreenReply:)`).
 2. NF-4: show a "Copy code" action on text notifications (it needs the decision on private previews, D17 Q8)?
 3. NF-5: offer communication notifications as an opt-in (avatars, Focus breakthrough, Siri may read texts aloud)?
 4. NF-11: amend ADR-0010 to build Siri and CarPlay for texts now (calls stay after G2-MEDIA)?
