@@ -155,11 +155,13 @@ public enum ShellLanguage: String, Sendable, CaseIterable {
         return allCases.first { normalized == $0.rawValue || normalized.hasPrefix($0.rawValue + "-") }
     }
 
-    /// The language's own name (shown as written, never translated).
+    /// The language's own name (shown as written, never translated), as the Settings app the General row opens names the
+    /// app's lproj folder: plain "العربية" for `ar.lproj`, with no region the app does not ship (review L10N-7; the
+    /// gateway's per-app language is ar-EG and its system page says so itself).
     public var endonym: String {
         switch self {
         case .en: return "English"
-        case .ar: return "العربية (مصر)"
+        case .ar: return "العربية"
         case .zhHans: return "简体中文"
         case .id: return "Bahasa Indonesia"
         case .fa: return "فارسی"

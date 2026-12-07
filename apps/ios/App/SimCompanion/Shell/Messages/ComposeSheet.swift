@@ -1,8 +1,10 @@
 // A new message (D17-UI-PLAN.md section 8, "Messages: thread and compose"), also opened by "Forward", and the composer
 // it shares with a conversation.
 //
-// - "To" is left to right in every language (numbers are never mirrored); the contacts matching what is typed (name or
-//   number in any notation) are offered under it (`ThreadPresenter.suggestions`).
+// - "To" is left to right while it holds no letter (a number, never mirrored, in every language) and takes a typed
+//   name's own direction once it has a letter (`ThreadPresenter.typingRightToLeft`; review L10N-6), so a name typed in
+//   Arabic, Persian or Urdu is laid out right to left; the contacts matching what is typed (name or number in any
+//   notation) are offered under it (`ThreadPresenter.suggestions`).
 // - Send follows sending texts and needs text that can be sent to a number that can take a text
 //   (`ThreadPresenter.send`); its reason is shown when sending texts is not offered. The parts count and the
 //   characters left show how many SMS the text takes. A send that was not handed to the Android phone keeps the draft.
@@ -51,7 +53,8 @@ struct ShellComposeSheet: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .foregroundStyle(ShellTheme.textPrimary)
-                            .environment(\.layoutDirection, .leftToRight)
+                            .environment(\.layoutDirection,
+                                         ThreadPresenter.typingRightToLeft(to) == true ? .rightToLeft : .leftToRight)
                         }
                         .frame(minHeight: ShellMetrics.touchMin)
                         .padding(.horizontal, ShellMetrics.grid * 4)

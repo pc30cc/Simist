@@ -239,7 +239,7 @@ import Testing
             .filter { $0.hasSuffix(".lproj") }.map { String($0.dropLast(".lproj".count)) }
         #expect(Set(folders) == Set(shellLanguages))
         #expect(ShellLanguage.allCases.map(\.endonym)
-                == ["English", "العربية (مصر)", "简体中文", "Bahasa Indonesia", "فارسی", "Türkçe", "اردو"])
+                == ["English", "العربية", "简体中文", "Bahasa Indonesia", "فارسی", "Türkçe", "اردو"])
         #expect(ShellLanguage.allCases.filter(\.isRightToLeft) == [.ar, .fa, .ur])
     }
 
