@@ -94,7 +94,7 @@ for try in 1 2 3; do
   if exact_on; then act "check Alarms & reminders: allowed"; break; fi
   act "check Alarms & reminders: not allowed (appops: $($ADB shell appops get $PKG SCHEDULE_EXACT_ALARM 2>/dev/null | tr -d '\r' | head -n 1 | cut -c 1-60))"
   (( try == 3 )) && { act "exact alarms still not allowed: the series cannot arm (it never uses an inexact alarm)"; exit 4; }
-  owner "Gateway: Settings > Apps > SIM Companion (dev) > Alarms & reminders: turn it on."
+  owner "Gateway: Settings > Apps > 2Tell (SIM Companion (dev) on builds before D36) > Alarms & reminders: turn it on."
 done
 act "check battery saver low_power=$($ADB shell settings get global low_power 2>/dev/null | tr -d '\r')"
 act "check wifi_on=$($ADB shell settings get global wifi_on 2>/dev/null | tr -d '\r')"
@@ -112,7 +112,7 @@ done
 seen=0
 for try in 1 2 3; do
   n0=$(lines $IOS)
-  owner "iPhone: open SIM Companion from the home screen, go to the session tab, wait for READY, then tap 'New test history (debug)'."
+  owner "iPhone: open 2Tell from the home screen, go to the session tab, wait for READY, then tap 'New test history (debug)'."
   for i in {1..60}; do
     (( $(count $IOS $n0 'LK1 HIST new prev=[0-9]+') > 0 )) && { seen=1; break; }
     sleep 1

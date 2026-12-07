@@ -72,7 +72,7 @@ TITLE=(
   B13 "iPhone restart with the gateway out of range; gateway back after the first unlock"
 )
 SETUP=(
-  B0 "On the iPhone: open the SIM Companion app on the session tab and keep it on screen (READY shown)."
+  B0 "On the iPhone: open the 2Tell app on the session tab and keep it on screen (READY shown)."
   B1 "On the iPhone: open the app, wait for READY, then swipe up to the home screen (screen stays on)."
   B2 "On the iPhone: open the app, wait for READY, then press the side button to lock it. Leave it locked."
   B3 "Carry the gateway phone out of range (about 30 m or behind walls; unplug its USB cable if needed) and stay there. Leave the iPhone locked in place. Do not touch the gateway's Bluetooth."

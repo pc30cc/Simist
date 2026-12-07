@@ -13,6 +13,7 @@ only the files below are in this repository.
   the website logos and the large logos are not used in the apps.
 - Brand colours stated in the pack: Navy `#0B1533`, Blue `#2F6BFF`, Mint `#0DB47D` (dark mode: Blue `#6C9BFF`, Mint
   `#3EEAB4`). The apps' colour tokens are not changed by D35 (ADR-0014 step S6).
-- The identifiers stay the `com.example.simcompanion.*` placeholders (D01 open) and the display names stay
-  "SIM Companion (dev)" / `app_name`: only the icon changed.
+- The identifiers stay the `com.example.simcompanion.*` placeholders (D01 open). D35 changed only the icon; the
+  display names were "SIM Companion (dev)" then and are "2Tell" since owner decision D36 (iOS `CFBundleDisplayName`,
+  Android `app_name`, the lab activity "2Tell Lab").
 - Status: IMPLEMENTED; compiled by CI (Android lint and debug build, iOS simulator build); not yet seen on a phone.

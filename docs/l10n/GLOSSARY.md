@@ -13,8 +13,9 @@ their own wording and are not translated further.
   for word (`docs/product/COPY-RULES.md` section 9).
 - **Never translated:** "iPhone", "Android", "SIM" (in "SIM card"), "USSD", "Bluetooth" (may be written in the local
   script only where the platform's own UI in that language does so; reviewers decide), the app name.
-- **App name:** one key, `app.name`, placeholder "SIM Companion" (D01). It is not translated or transliterated in any
-  language until the brand decision.
+- **App name:** one key, `app.name`: "2Tell" (owner decision D36; it was the placeholder "SIM Companion" before).
+  It is not translated or transliterated in any language; Turkish adds suffixes after an apostrophe (2Tell'i,
+  2Tell'de, 2Tell'in, 2Tell'e). Identifiers stay placeholders (D01 open).
 - **"Gateway" and "companion" are internal words** and never appear in product copy. The iPhone screens say "your
   Android phone"; the Android screens say "this phone" and "your iPhone".
 - Arabic uses ي and ك (U+064A, U+0643). Persian and Urdu use ی and ک (U+06CC, U+06A9). Urdu uses ہ (U+06C1), ھ
@@ -90,7 +91,7 @@ their own wording and are not translated further.
 | Copying note | In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. |
 | Emergency | For emergencies use this iPhone's own Phone app. |
 | Device details not available | Not shared by this version yet |
-| Pair step 1 (iPhone setup; the gateway shortcut and button names) | On your Android phone, touch and hold the SIM Companion icon, choose New design (preview), then tap Pair an iPhone. |
+| Pair step 1 (iPhone setup; the gateway shortcut and button names) | On your Android phone, touch and hold the 2Tell icon, choose New design (preview), then tap Pair an iPhone. |
 
 The translations of the fixed sentences are written with the string tables (U4, U5) and follow these terms.
 
