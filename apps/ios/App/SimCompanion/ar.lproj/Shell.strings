@@ -112,7 +112,7 @@
 "sim.service.in_service" = "الخدمة متاحة";
 "sim.service.no_service" = "لا توجد خدمة";
 "sim.service.emergency_only" = "مكالمات الطوارئ فقط";
-"sim.service.radio_off" = "راديو الجوال متوقف";
+"sim.service.radio_off" = "شبكة الجوال متوقفة";
 "sim.service.unknown" = "الخدمة غير معروفة";
 "device.details_not_shared" = "لا يشاركه هذا الإصدار بعد";
 "device.last_reported" = "آخر ما أبلغ عنه هاتف Android";

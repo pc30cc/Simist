@@ -110,7 +110,7 @@
 "sim.service.in_service" = "有服务";
 "sim.service.no_service" = "无服务";
 "sim.service.emergency_only" = "仅限紧急呼叫";
-"sim.service.radio_off" = "蜂窝无线电已关闭";
+"sim.service.radio_off" = "移动网络已关闭";
 "sim.service.unknown" = "服务状态未知";
 "device.details_not_shared" = "此版本暂未共享";
 "device.last_reported" = "你的 Android 手机上次报告的情况";

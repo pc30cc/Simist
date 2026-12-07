@@ -110,7 +110,7 @@
 "sim.service.in_service" = "Şebeke var";
 "sim.service.no_service" = "Şebeke yok";
 "sim.service.emergency_only" = "Yalnızca acil aramalar";
-"sim.service.radio_off" = "Mobil radyo kapalı";
+"sim.service.radio_off" = "Mobil ağ kapalı";
 "sim.service.unknown" = "Hizmet durumu bilinmiyor";
 "device.details_not_shared" = "Bu sürüm bunu henüz paylaşmıyor";
 "device.last_reported" = "Android telefonunuzun en son bildirdiği";

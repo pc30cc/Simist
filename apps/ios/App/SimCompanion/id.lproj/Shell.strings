@@ -109,7 +109,7 @@
 "sim.service.in_service" = "Ada layanan";
 "sim.service.no_service" = "Tidak ada layanan";
 "sim.service.emergency_only" = "Hanya panggilan darurat";
-"sim.service.radio_off" = "Radio seluler mati";
+"sim.service.radio_off" = "Jaringan seluler nonaktif";
 "sim.service.unknown" = "Layanan tidak diketahui";
 "device.details_not_shared" = "Belum dibagikan oleh versi ini";
 "device.last_reported" = "Terakhir dilaporkan oleh ponsel Android Anda";

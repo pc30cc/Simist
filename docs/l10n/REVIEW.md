@@ -54,7 +54,7 @@ Reviewer: who reviews ar, zh-Hans, id, tr and ur is an open owner question; the 
 | both | id | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | |
 | both | fa | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted with پیوند, as the Persian development strings say for "link" (not متصل, the usual "connected"): confirm |
 | both | tr | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as the phrase "Bağlantı etkin" (not "Bağlı", the usual "connected"); Turkish uses bağlantı for both link and connection: reviewer decides |
-| both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as لنک شدہ (not منسلک, the usual "connected"): confirm the loan word reads naturally |
+| both | ur | GLOSSARY.md | DRAFT_NEEDS_NATIVE_REVIEW | — | 2026-12-06 (drafted) | "Linked" re-drafted as لنک شدہ (not منسلک, the usual "connected"): confirm the loan word reads naturally. "Saved pairing" re-drafted 2026-12-07 as محفوظ شدہ جوڑا, and "Your iPhone is saved on this phone" as محفوظ کر لیا گیا ہے (review HC2-2): the bare adjective محفوظ reads first as "safe / secure", a security claim the status copy must not make (COPY-RULES section 2, RA-001); confirm the participle reads as "saved" |
 
 ## How a review is recorded
 1. The reviewer reads the language's files in context (debug build or the optional U12 screenshot set) and the

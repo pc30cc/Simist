@@ -111,7 +111,7 @@
 "sim.service.in_service" = "In service";
 "sim.service.no_service" = "No service";
 "sim.service.emergency_only" = "Emergency calls only";
-"sim.service.radio_off" = "Mobile radio off";
+"sim.service.radio_off" = "Mobile network off";
 "sim.service.unknown" = "Service unknown";
 "device.details_not_shared" = "Not shared by this version yet";
 "device.last_reported" = "Last reported by your Android phone";

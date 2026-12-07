@@ -52,11 +52,11 @@
     <string name="shell_pair_verifying">آپ کے iPhone نے کوڈ پڑھ لیا۔ جوڑا مکمل ہو رہا ہے…</string>
     <string name="shell_pair_expired">آپ کے iPhone کے استعمال کرنے سے پہلے کوڈ کی میعاد ختم ہو گئی۔</string>
     <string name="shell_pair_new_code">نیا کوڈ دکھائیں</string>
-    <string name="shell_pair_again_body">یہ فون محفوظ جوڑا نہیں پڑھ سکا۔ اپنے iPhone کا دوبارہ جوڑا بنائیں۔</string>
+    <string name="shell_pair_again_body">یہ فون محفوظ شدہ جوڑا نہیں پڑھ سکا۔ اپنے iPhone کا دوبارہ جوڑا بنائیں۔</string>
     <string name="shell_pair_qr_description">آپ کے iPhone کے لیے جوڑا بنانے کا کوڈ</string>
     <string name="shell_pair_needs_nearby">پہلے قریبی آلات کی اجازت دیں۔</string>
     <string name="shell_paired_title">ایک iPhone کے ساتھ جوڑا بن گیا</string>
-    <string name="shell_paired_body">آپ کا iPhone اس فون پر محفوظ ہے۔</string>
+    <string name="shell_paired_body">آپ کا iPhone اس فون پر محفوظ کر لیا گیا ہے۔</string>
     <string name="shell_access_title">فون اور پیغامات تک رسائی</string>
     <string name="shell_access_body">اختیاری۔ منتخب کریں کہ آپ کا iPhone کیا استعمال کر سکتا ہے۔ آپ اسے بعد میں بدل سکتے ہیں۔</string>
     <string name="shell_access_messages_body">آپ کا iPhone اس SIM کے ٹیکسٹ پیغامات دکھا سکتا ہے۔</string>
@@ -83,7 +83,7 @@
     <string name="shell_status_pairing_detail">اس فون پر موجود کوڈ اپنے iPhone سے اسکین کریں۔</string>
     <string name="shell_status_show_code">کوڈ دکھائیں</string>
     <string name="shell_status_pair_again_title">دوبارہ جوڑا بنائیں</string>
-    <string name="shell_status_pair_again_detail">یہ فون محفوظ جوڑا نہیں پڑھ سکا۔</string>
+    <string name="shell_status_pair_again_detail">یہ فون محفوظ شدہ جوڑا نہیں پڑھ سکا۔</string>
     <string name="shell_status_not_paired_title">جوڑا نہیں بنا</string>
     <string name="shell_status_not_paired_detail">اس فون کو iPhone سے استعمال کرنے کے لیے ایک iPhone کا جوڑا بنائیں۔</string>
     <string name="shell_status_dev_test_title">ایک ڈیولپمنٹ ٹیسٹ چل رہا ہے</string>
@@ -97,7 +97,7 @@
     <string name="shell_status_waiting_title">آپ کے iPhone کا انتظار ہے</string>
     <string name="shell_status_waiting_detail">لنک آن ہے۔ فی الحال اپنے iPhone پر SIM Companion کی ڈیولپمنٹ اسکرینز سے لنک شروع کریں۔</string>
     <string name="shell_status_linked_title">آپ کے iPhone سے لنک شدہ</string>
-    <string name="shell_status_linked_detail">محفوظ جوڑا استعمال ہو رہا ہے</string>
+    <string name="shell_status_linked_detail">محفوظ شدہ جوڑا استعمال ہو رہا ہے</string>
     <string name="shell_card_iphone">&#x200F;iPhone</string>
     <string name="shell_iphone_paired">جوڑا بنا ہوا ہے</string>
     <string name="shell_forget_iphone">یہ iPhone بھول جائیں</string>

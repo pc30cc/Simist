@@ -115,7 +115,7 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case simServiceInService = "sim.service.in_service" // In service
     case simServiceNoService = "sim.service.no_service" // No service
     case simServiceEmergencyOnly = "sim.service.emergency_only" // Emergency calls only
-    case simServiceRadioOff = "sim.service.radio_off" // Mobile radio off
+    case simServiceRadioOff = "sim.service.radio_off" // Mobile network off
     case simServiceUnknown = "sim.service.unknown" // Service unknown
     case deviceDetailsNotShared = "device.details_not_shared" // Not shared by this version yet
     case deviceLastReported = "device.last_reported" // Last reported by your Android phone

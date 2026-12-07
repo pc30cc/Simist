@@ -31,7 +31,7 @@ their own wording and are not translated further.
 |---|---|---|---|---|---|---|---|
 | Linked (status) | Linked | مرتبط | 已关联 | Tertaut | پیوند برقرار است | Bağlantı etkin | لنک شدہ |
 | Not linked | Not linked | غير مرتبط | 未关联 | Tidak tertaut | پیوند برقرار نیست | Bağlantı yok | لنک نہیں |
-| Using your saved pairing (detail under Linked) | Using your saved pairing | يستخدم الإقران المحفوظ | 正在使用已保存的配对 | Memakai pemasangan yang tersimpan | با جفت‌سازی ذخیره‌شده | Kayıtlı eşleştirme kullanılıyor | محفوظ جوڑا استعمال ہو رہا ہے |
+| Using your saved pairing (detail under Linked) | Using your saved pairing | يستخدم الإقران المحفوظ | 正在使用已保存的配对 | Memakai pemasangan yang tersimpan | با جفت‌سازی ذخیره‌شده | Kayıtlı eşleştirme kullanılıyor | محفوظ شدہ جوڑا استعمال ہو رہا ہے |
 | Looking for your Android phone | Looking for your Android phone | جارٍ البحث عن هاتف Android | 正在查找你的 Android 手机 | Mencari ponsel Android Anda | در جست‌وجوی گوشی Android شما | Android telefonunuz aranıyor | آپ کا Android فون تلاش ہو رہا ہے |
 | Can't reach your Android phone | Can't reach your Android phone | تعذّر الوصول إلى هاتف Android | 无法连接你的 Android 手机 | Ponsel Android Anda tidak terjangkau | گوشی Android شما در دسترس نیست | Android telefonunuza ulaşılamıyor | آپ کے Android فون تک رسائی نہیں ہو رہی |
 | Reconnecting | Reconnecting | جارٍ إعادة الربط | 正在重新关联 | Menautkan ulang | در حال برقراری دوبارهٔ پیوند | Bağlantı yeniden kuruluyor | دوبارہ لنک ہو رہا ہے |

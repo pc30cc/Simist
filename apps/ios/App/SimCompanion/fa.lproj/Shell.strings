@@ -112,7 +112,7 @@
 "sim.service.in_service" = "دارای سرویس";
 "sim.service.no_service" = "بدون سرویس";
 "sim.service.emergency_only" = "فقط تماس اضطراری";
-"sim.service.radio_off" = "رادیوی تلفن همراه خاموش است";
+"sim.service.radio_off" = "شبکهٔ تلفن همراه خاموش است";
 "sim.service.unknown" = "وضعیت سرویس نامشخص";
 "device.details_not_shared" = "این نسخه هنوز این را به اشتراک نمی‌گذارد";
 "device.last_reported" = "آخرین گزارش گوشی Android شما";

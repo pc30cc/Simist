@@ -12,7 +12,7 @@
 /* Link status (LinkBadge, CompanionStatus). "Linked" only for an authenticated session of the saved pairing; never
    "connected" or "encrypted" (COPY-RULES section 4) */
 "status.linked" = "لنک شدہ";
-"status.linked.detail" = "محفوظ جوڑا استعمال ہو رہا ہے";
+"status.linked.detail" = "محفوظ شدہ جوڑا استعمال ہو رہا ہے";
 "status.not_linked" = "لنک نہیں";
 "status.not_paired" = "جوڑا نہیں بنا";
 "status.sample" = "نمونہ فون";
@@ -23,7 +23,7 @@
 "recovery.not_paired.detail" = "شروع کرنے کے لیے اس iPhone کا اپنے Android فون سے جوڑا بنائیں۔";
 "recovery.pairing" = "آپ کے Android فون سے جوڑا بن رہا ہے";
 "recovery.pair_again" = "دوبارہ جوڑا بنائیں";
-"recovery.pair_again.detail" = "محفوظ جوڑا اب استعمال نہیں ہو سکتا۔";
+"recovery.pair_again.detail" = "محفوظ شدہ جوڑا اب استعمال نہیں ہو سکتا۔";
 "recovery.unpaired_on_android" = "آپ کے Android فون پر جوڑا ختم کر دیا گیا";
 "recovery.unpaired_on_android.detail" = "آپ کے Android فون پر یہ جوڑا اب موجود نہیں۔ استعمال کے لیے دوبارہ جوڑا بنائیں۔";
 "recovery.link_not_usable" = "آپ کا Android فون یہاں سے درخواستیں نہیں لے سکتا";
@@ -111,7 +111,7 @@
 "sim.service.in_service" = "سروس دستیاب ہے";
 "sim.service.no_service" = "کوئی سروس نہیں";
 "sim.service.emergency_only" = "صرف ہنگامی کالز";
-"sim.service.radio_off" = "موبائل ریڈیو بند ہے";
+"sim.service.radio_off" = "موبائل نیٹ ورک بند ہے";
 "sim.service.unknown" = "سروس کی حالت نامعلوم";
 "device.details_not_shared" = "یہ ورژن ابھی یہ شیئر نہیں کرتا";
 "device.last_reported" = "آپ کے Android فون کی آخری رپورٹ";
@@ -123,7 +123,7 @@
 "pairing.problem.expired" = "کوڈ کی مدت ختم ہو گئی۔ اپنے Android فون پر نیا کوڈ دکھائیں، پھر اسے اسکین کریں۔";
 "pairing.problem.not_accepted" = "یہ کوڈ قبول نہیں ہوا۔ اپنے Android فون سے نیا کوڈ اسکین کریں۔";
 "pairing.problem.already_paired" = "یہ iPhone پہلے سے جوڑا بنا چکا ہے۔ پہلے وہ جوڑا بھول جائیں۔";
-"pairing.problem.pair_again" = "محفوظ جوڑا اب استعمال نہیں ہو سکتا۔ دوبارہ جوڑا بنائیں۔";
+"pairing.problem.pair_again" = "محفوظ شدہ جوڑا اب استعمال نہیں ہو سکتا۔ دوبارہ جوڑا بنائیں۔";
 
 /* Command issues (IssueKeys.key(CommandIssue)): "Nothing was sent" only where nothing was sent */
 "issue.not_connected" = "آپ کے Android فون سے لنک نہیں۔ کچھ نہیں بھیجا گیا۔";
