@@ -11,7 +11,9 @@
     and Swift, `EngineDecision`, `EngineRecovery`, `MediaCallCoordinator`, `CallMediaPipeline`, `CaptureSilenceCheck`,
     `FrameTiming`, the gateway's `CallMediaController` send path, the r2 prototype in `gen_media_vectors.py`) are
     **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the host only**;
-  - the iPhone app glue under `apps/ios/App` is **IMPLEMENTED only**. It was not compiled here (section 6).
+  - the iPhone app glue under `apps/ios/App` is **IMPLEMENTED**. It cannot be compiled on Linux. Since review round 1
+    it is **BUILD_VERIFIED for the simulator by CI only** (GitHub Actions, Xcode 26.6, not the pinned 27.2; section
+    10). No device build was made (section 6).
   - Nothing here is DEVICE_VERIFIED. **G2-MEDIA stays BLOCKED.** Nothing here is evidence for it: no real call, no real
     route, no real link. The traces in section 5 are synthetic.
 - **Not edited:** `docs/STATE.md`, `docs/BACKLOG.md`, `docs/TEST_RESULTS.md` and `CLAUDE.md`, even where the plan lists
@@ -28,7 +30,13 @@
 | U4 | dfa1c9e | strided capture ring, low water from the render size, local mute, silence check, arrival timing (host-tested) |
 | U4 | 25bc96b | sink-node capture with a 5 ms pump, a 5 ms playout feeder, CallKit mute, microphone checks (app glue) |
 | U6 | 35648b6 | r2 prototyped in the media reference, `--trace-check`, the decision gate (FAIL) |
-| — | (this file) | this record |
+| — | a23a3c9 | this record |
+| review 1 | 5545832 | merge of origin/main (0a71c76); `PRIVACY_DATA_MAP.md` conflict resolved |
+| review 1 | 52c60d7 | iPhone: mute before capture, low water that forgets, host-tested uplink sender, restarts in the budget |
+| review 1 | d1db1a0 | gateway test: the DISCONTINUITY carry through `CallMediaController` on real MF1 records |
+| review 1 | af5e9bc | U6: the r1/r2 trace output is pinned, so any drift of the reference or the gate fails the check |
+| review 1 | b7433cf | merge of origin/main again (a061d91, after D22 calls); the same conflict, resolved the same way |
+| review 1 | (this change) | this record, section 10 |
 
 ## 2. U1 — bounded MEDIA send queue (gaps of the send path)
 
@@ -54,7 +62,7 @@ generator, then the regenerated vectors, then Kotlin and Swift):
   - 489afb3's message says "uplink record" here. That is a slip: the gateway sends the downlink. The code and its
     comment are right.
 - iPhone: `QueuedRecordSender` in `MediaCallAudio.swift` does the same for the uplink, on the main queue, over
-  `L2CAPChannelTransport.pendingSends`.
+  `L2CAPChannelTransport.pendingSends`. Review round 1 moved it into SimCompanionMedia, with host tests (section 10).
 - `PRIVACY_DATA_MAP.md` C17/G22 now say "at most 5 queued records per direction".
 
 **Host checks (real results):**
@@ -86,6 +94,8 @@ tree.
   - counts rebuilds in a 3 s window;
   - allows 20 retries, 100 ms apart;
   - then reports exactly one `gaveUp` per call.
+  - Review round 1 changed the budget: restarts and rebuilds now take from the same 20 steps, and only 10 s of
+    running refills it (section 10).
 - `MediaCallCoordinator`:
   - `engineStartFailed()` clears `engineRunning` and answers `.retryStartLater`;
   - `retryStart()` tries at most 3 times, 500 ms apart;
@@ -125,7 +135,10 @@ says):
   allocation.
 - `readAvailable(into:max:)` and `largestRead` are new.
 - Low water = max(480 samples, the largest render request + 160), capped one frame below the ring's capacity.
-- `setUplinkMuted(_:)` encodes zeros, so sequence and timestamp stay continuous.
+  Review round 1 made "the largest render request" forget: it covers the current and the previous 2 s window and is
+  reset with the downlink and at a rebuild (section 10).
+- `setUplinkMuted(_:)` encodes zeros, so sequence and timestamp stay continuous. Since review round 1 a new pipeline
+  also takes the call's mute state when it is made, before any capture (section 10).
 - `CaptureSilenceCheck` reports:
   - "silent" after 6 s of exact zeros, and "sound" at the first non-zero sample;
   - "captured only silence" in the summary after at least 2 s.
@@ -265,6 +278,9 @@ That is a new plan item, not a change of the bounds.
 - `--trace-check` exits 1 when the detector self-check or the r2 invariant fails.
 - It prints the gate decision, with every failed bound, and exits 0; the decision is recorded, not a test failure.
   `--trace-check --require-pass` also exits 1 on a failed bound.
+- Changed in review round 1 (section 10): the whole output (table, verdict, failed bounds) is pinned in
+  `packages/test-vectors/media/trace-check-r1-r2.txt`, and `--trace-check` and `--check` also exit 1 when the output
+  differs from it.
 - `scripts/test-protocol.sh` runs `--trace-check`.
 - `mutation-smoke.sh` gains `media_vector_suite` (`--check` and `--trace-check`, also in the baseline loop) and PM1.
 
@@ -286,7 +302,11 @@ That is a new plan item, not a change of the bounds.
 ## 6. What the coordinator's Mac build must compile
 
 None of these files can be compiled on Linux (AVFoundation, CallKit, CoreBluetooth). They must build in the Mac
-`xcodebuild` (`scripts/build-ios.sh`) before any device run:
+`xcodebuild` (`scripts/build-ios.sh`) before any device run.
+
+Since review round 1, CI's iOS job builds the app for the simulator. Its logs show each of these files compiled, and
+the build succeeded with no Swift warning (section 10). That build used Xcode 26.6, not the pinned 27.2, and made no
+device build, so the Mac build below is still needed. The files:
 - `apps/ios/App/SimCompanion/Audio/CallAudioEngine.swift`. U1, U3 and U4 changed it:
   - the sink node, the pump and the feeder;
   - the observers and the watchdog;
@@ -294,10 +314,10 @@ None of these files can be compiled on Linux (AVFoundation, CallKit, CoreBluetoo
 - `apps/ios/App/SimCompanion/Audio/CallAudioSession.swift` (U3: `configureForCall` is `@discardableResult throws ->
   String?`).
 - `apps/ios/App/SimCompanion/Audio/CaptureConverter.swift` (U4: mono Float32 input, reused output buffer).
-- `apps/ios/App/SimCompanion/Audio/MediaCallAudio.swift`. U1, U3 and U4 changed it:
-  - `QueuedRecordSender`;
-  - start retries and the media-services-reset observer;
-  - mute and `micWarning`.
+- `apps/ios/App/SimCompanion/Audio/MediaCallAudio.swift`. U1, U3, U4 and review round 1 changed it:
+  - the uplink sender (since review round 1, `QueuedRecordSender` from SimCompanionMedia);
+  - start retries and the media-services-reset observer (its token is now held by `ObserverToken`);
+  - mute (since review round 1 given to each new pipeline before the engine starts) and `micWarning`.
 - `apps/ios/App/SimCompanion/L2CAPChannelTransport.swift` (U1: `pendingSends`).
 - `apps/ios/App/SimCompanion/Calls/CallController.swift` (U4: `setUplinkMuted` in `CallAudioHook` and the
   `CXSetMutedCallAction` change).
@@ -313,7 +333,8 @@ The real-time blocks (the sink node's block and the source node's render block) 
 
 ## 7. Final host checks at the branch head
 
-All of these ran at 35648b6, the U6 commit; this record changes no code.
+All of these ran at 35648b6, the U6 commit; this record changes no code. The checks after review round 1 are in
+section 10.
 
 | Command | Result |
 |---|---|
@@ -355,9 +376,17 @@ sections 2-5 show.
    - So `--trace-check` fails only on the self-check and the invariant, and prints the gate decision.
    - `--require-pass` gives the strict form for U7's start condition.
    - The bounds themselves are unchanged.
+   - Review round 1 added the pinned output: `--trace-check` also fails when the table, the verdict or the failed
+     bounds change (section 10).
 6. **U6, the docs.** The r1/r2 table and the failure are recorded here instead of in TEST_RESULTS and BACKLOG, which
    this session may not edit.
 7. **U7 not implemented**, because of the gate (section 5).
+8. **Review round 1, FRAMING.md 7.7 rule 3.** The review offered two fixes: drain on the transport's can-send
+   signal, or reword the rule. The rule was reworded to say what both phones do: the queue is drained when the
+   audio side offers a record, every 20 ms.
+   - Draining on can-send as well would need a new callback from both transports and a second drain path in both
+     languages.
+   - It would gain at most one frame time (20 ms) for a waiting record, inside the 60 ms age limit.
 
 ## 9. Still open (device only, from the plan)
 
@@ -379,3 +408,209 @@ sections 2-5 show.
   - whether render request sizes keep the shortfall at 0.
 - **U6:** whether real speech and comfort noise classify as the synthetic energies do, and real hold-up and stall
   patterns on our link.
+
+## 10. Review round 1
+
+An independent review of a23a3c9 found no blocker. It confirmed the protocol order, drop-before-seal and the
+DISCONTINUITY carry in both languages, and asked for the fixes below. No device work was done, and nothing was
+merged to main.
+
+### 10.1 Merges of origin/main
+
+| Commit | main at | Conflicts and how they were resolved |
+|---|---|---|
+| 5545832 | 0a71c76 | `PRIVACY_DATA_MAP.md` C16-C18: main's C16 and C18 kept; C17 keeps this branch's "at most 5 queued records per direction, FRAMING.md 7.7" |
+| b7433cf | a061d91 (D22 calls) | the same rows, resolved the same way. `CallController.swift` merged cleanly; this branch's change there is still only `CallAudioHook.setUplinkMuted` and the `CXSetMutedCallAction` line |
+| f5c9656 | e5e6cc6 (audio r2 lab: U2, U8) | see below |
+
+f5c9656 resolved two conflicts, keeping both sides:
+- `PRIVACY_DATA_MAP.md` G22: main's row, with this branch's send-queue bound added to its memory cell. Against main,
+  the file now differs only in G22's memory cell and in C17.
+- `scripts/mutation-smoke.sh`:
+  - the baseline loop runs both sides' suites (`core_media_suite`, `media_vector_suite`, `lab_suite`,
+    `lab_report_suite`);
+  - both sides' entries are kept.
+
+Other points in f5c9656:
+- **Renamed mutants.** audio r2 lab took PM3-PM12 first. This branch's review entries PM3 and PM4 (af5e9bc's message
+  uses those names) are now **PM13 and PM14**, with the same targets and suites.
+- `CallMediaController.kt` and its test merged cleanly. The send queue is still a field of each attempt, so U2's
+  port-failure retry starts with a fresh queue.
+- After the merge, the 631 ids in `mutation-smoke.sh` are unique, and every target is found exactly once
+  (`count_targets.py` in the scratchpad, bash escapes undone).
+
+### 10.2 Fixes (52c60d7, d1db1a0, af5e9bc)
+
+**MINOR: mute was applied too late.** `MediaCallAudio` set the mute after `makeEngine` had started the engine and
+its 5 ms capture pump. So the first frames after a start or a start retry could go out unmuted.
+- Fix: `CallMediaPipeline(uplinkMuted:clock:sendRecord:)` takes the call's mute state when it is made.
+  `MediaCallAudio.startEngine` makes each new pipeline with it before `makeEngine`, and no longer sets it afterwards.
+- Test: `aPipelineMadeMutedSendsSilenceFromItsFirstFrame` (`PipelineTimingTests`):
+  - all 10 frames are counted as muted;
+  - the decoded peak is below −50 dBFS;
+  - then the pipeline follows an unmute.
+- Mutant: **SM14** (a new pipeline starts unmuted whatever the call's state).
+
+**MINOR: low water never reset.** The playout low-water mark followed `SampleRing.largestRead`, which only grew. So
+one large render request could add up to about 180 ms of delay for the rest of the call.
+- Fix:
+  - `largestRead` is now the largest render request of the current and the previous window. A window is 32 000
+    samples read, 2 s at 16 kHz.
+  - `clear()` (`resetDownlink`) forgets it at once, and so does the new `CallMediaPipeline.resetRenderSize()`, which
+    `CallAudioEngine.rebuild` calls.
+  - `largestReadSeen` keeps the call's largest request for the summary line.
+- Tests: `lowWaterForgetsALargeRequestAfterTwoWindows` and `resetDownlinkAndRebuildForgetTheRequestSize`.
+- Mutants: **SM15** (the window never slides), **SM16** (`clear()` keeps the sizes), **SM17** (`resetRenderSize()`
+  does nothing).
+
+**MINOR: the gate check could not catch drift.** `--trace-check` exited 0 even when the gate failed, and
+`media_vector_suite` read only the exit status. Two real changes survived: the quiet drain without its depth
+condition, and the concealment tolerance changed from +20 to +2000.
+- Fix: the whole `--trace-check` output is pinned in `packages/test-vectors/media/trace-check-r1-r2.txt`, next to
+  `media-v1.json`. The pinned output holds the r1/r2 table, the recorded hold-up concealment, the r2 constants, every
+  failed bound and the verdict.
+- How the generator uses the pinned file:
+  - `gen_media_vectors.py` with no arguments (and so `scripts/generate-vectors.sh`) writes it. It refuses to write it
+    when the detector self-check or the r2 invariant fails.
+  - `--check` compares both files.
+  - `--trace-check` prints the output and compares it with the pinned file. It exits 1 with "STALE: …" when they
+    differ, and also on a self-check or invariant failure. Otherwise it prints "matches the pinned output" and exits
+    0, even with the gate failing.
+  - `--require-pass` also exits 1 on a failed bound, as before.
+- Changing the reference or a bound now needs the file regenerated, so the new numbers and the verdict show in the
+  diff. The numbers are unchanged: "GATE: FAIL (13 bounds): U7 is not started".
+- `scripts/test-protocol.sh`'s step label says what fails.
+- Mutants: **PM13** (the quiet drain without `and len(self.buf) > self.target + slack`) and **PM14** (the
+  concealment bound r1 + 2000), both in `media_vector_suite`.
+
+**Tests: `QueuedRecordSender`, carry and drain.** The sender moved from `MediaCallAudio.swift` into
+`apps/ios/Sources/SimCompanionMedia/QueuedRecordSender.swift`. The main-queue post, the channel's backlog and its
+send are passed in as closures, so it can be tested on the host. `MediaCallAudio` builds it over
+`DispatchQueue.main` and `L2CAPChannelTransport`.
+- Tests (`QueuedRecordSenderTests`):
+  - `oneDrainWaitsHoweverManyRecordsCome`;
+  - `aDroppedDiscontinuityPassesToTheNextRecordSent`: real MF1 records; only the flags byte changes;
+  - `theBacklogWaitsAndStaleRecordsAreDroppedAtTheNextDrain`;
+  - `refusedAndClosed`.
+- Mutant: **SM18** (a drain is posted for every record).
+
+**Tests: a controller-level carry check with records larger than 1 byte.** New test
+`aDroppedDiscontinuityReachesTheChannelOnTheNextRecord` (`CallMediaControllerTest`):
+- seven MF1 downlink records (12-byte header, 4-byte payload) are offered while the link thread is busy;
+- the overflow drops the flagged first record and the next one;
+- the first record the channel gets carries DISCONTINUITY, and every other byte is as the pump made it;
+- the pump's own arrays are unchanged;
+- the stop line counts `dropped_overflow=2` and `carried_disc=1`.
+
+There is no production change. Mutant: **KM12** (the carry flags the caller's array in place, not a copy).
+
+**NIT: the media-services-reset observer token.** It is now stored in an `ObserverToken`, which removes it when its
+holder goes. This is app glue, compiled by CI only.
+
+**NIT: engine restarts in the budget.** `EngineRecovery` has one budget of 20 steps for:
+- every "retry later";
+- every restart and every rebuild (the new `beginStep(nowMs:rebuild:)`, used by `CallAudioEngine.restart()` and
+  `rebuild()`).
+
+When the budget is used up, the step answers `.gaveUp` once for the call, and the engine stops for good. The budget
+refills only after the engine has run for 10 s (`stableMs`) with no step: `engineRunning(nowMs:)` at each successful
+start marks the run. So a start-then-stop loop, restarted by the 1 s watchdog, ends in `engineGaveUp` instead of
+restarting every second forever.
+- Tests (`EngineRecoveryTests`):
+  - `aStartThenStopLoopEndsInGaveUp`;
+  - `restartsRebuildsAndRetriesShareTheBudget`;
+  - `onlyAStableRunRefillsTheBudget`;
+  - `stableRunsBetweenStepsNeverGiveUp`;
+  - the earlier window, retry and reset tests.
+- Mutants: **SM19** (a restart or rebuild takes no budget) and **SM20** (any run refills it).
+
+**NIT: queued frames go out only at the next offer.** FRAMING.md 7.7 rule 3 was reworded to match the code, instead
+of adding a drain on the transport's can-send signal (section 8, deviation 8). The rule now says: "The queue is
+drained when the audio side offers a record (every 20 ms while the call's audio runs), not on the transport's
+can-send signal: a waiting record leaves at the first drain after the backlog has fallen, at most one frame time
+later, or is dropped there by rule 2." No constant, vector or code changed with it.
+
+**Mutation ids.** The new entries are SM14-SM20, KM12, PM13 and PM14. The plan's U7 names (SM10-SM13, KM8-KM11,
+PM2) stay reserved, and audio r2 lab owns PM3-PM12, KM5 and KM6.
+
+### 10.3 Checks after review round 1
+
+**Host checks.** These ran in a fresh clone of f5c9656, the code head
+(`/tmp/claude-0/s/911974856728/scratchpad/mut-rv3`), never in this working tree. Afterwards the clone was still clean
+(`git status --porcelain` empty).
+
+| Command | Result |
+|---|---|
+| `scripts/test-protocol.sh` | **exit 0** |
+| — vector freshness | every vector file up to date, including `media-v1.json` and `trace-check-r1-r2.txt` |
+| — media playout traces | "GATE: FAIL (13 bounds): U7 is not started", then "matches the pinned output: packages/test-vectors/media/trace-check-r1-r2.txt" |
+| — Kotlin `:protocol`, `:core` | passed |
+| — Swift | generated code up to date; 270 + 216 + 76 + 11 + 27 = 600 tests passed |
+| — differential | 4041 checks, 0 failures; byte-identical 334/334; the three selftests detected |
+| `swift test` (full; `swift_suite` with its own `--scratch-path`) | exit 0, the same 600 tests passed |
+| `(cd apps/android && ANDROID_HOME=/root/android-sdk ./gradlew --no-daemon :core:test --tests '*MediaSendQueue*' --tests '*MediaFrameVectorTest*' :protocol:test --tests '*L2capChannelsTest*' :app:testDevelopmentDebugUnitTest --tests '*CallMediaControllerTest*' --tests '*GatewayMediaPumpTest*' :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.media.*')` | BUILD SUCCESSFUL, exit 0. JUnit: 144 tests, 0 failures, 0 errors |
+| — by class | MediaFrameVectorTest 47, MediaSendQueueTest 9, L2capChannelsTest 38; development: CallMediaControllerTest 16, GatewayMediaPumpTest 7; lab (`gateway.media.*`): CallMediaControllerTest 16, GatewayMediaPumpTest 7, FlavorCallAudioPortsLabTest 4 |
+| `ANDROID_HOME=/root/android-sdk scripts/check-lab-isolation.sh` | exit 0. "LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols and no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)" |
+| `scripts/media-cross-test.sh` (TMPDIR in the scratchpad) | exit 0. libopus to Concentus correlation 0.9545; Concentus to libopus 0.9526 (threshold 0.90) |
+| `bash -n scripts/mutation-smoke.sh`; ids; targets | syntax ok; 631 ids, none repeated; every target found exactly once |
+
+**Mutants.** Each entry was applied once in the same clone with its `mutation-smoke.sh` suite, then reverted
+(`run_mutants.sh` in the scratchpad). After every revert the clone was clean.
+- The unmutated `swift_suite`, `core_media_suite`, `media_suite` and `media_vector_suite` pass.
+  - The first `swift_suite` baseline stopped while checking out swift-protobuf, because the disk was full ("No space
+    left on device", other sessions' builds). It was run again after the mutants, with the same scratch path: it
+    passed, with the 600 tests.
+  - Every Swift mutant below failed on named tests, not on a build error.
+- **All 31 entries are caught:**
+
+| Entries | Suite | Caught by |
+|---|---|---|
+| SM14 | `swift_suite` | `aPipelineMadeMutedSendsSilenceFromItsFirstFrame` |
+| SM15 | `swift_suite` | `lowWaterForgetsALargeRequestAfterTwoWindows` |
+| SM16, SM17 | `swift_suite` | `resetDownlinkAndRebuildForgetTheRequestSize` |
+| SM18 | `swift_suite` | `oneDrainWaitsHoweverManyRecordsCome`, `refusedAndClosed` |
+| SM19 | `swift_suite` | `aStartThenStopLoopEndsInGaveUp`, `onlyAStableRunRefillsTheBudget`, `restartsRebuildsAndRetriesShareTheBudget` |
+| SM20 | `swift_suite` | `aStartThenStopLoopEndsInGaveUp`, `onlyAStableRunRefillsTheBudget` |
+| KM12 | `media_suite` | `aDroppedDiscontinuityReachesTheChannelOnTheNextRecord` (1 of 16 failed) |
+| PM13, PM14 | `media_vector_suite` | "STALE: packages/test-vectors/media/trace-check-r1-r2.txt", exit 1 (both survived before the pinned output) |
+| PM1 | `media_vector_suite` | "INVARIANT FAILED: r2 drained a frame without the QUIET hint at 1560 ms" |
+| KM1, KM2, KM4 | `core_media_suite` | caught |
+| KM3, K49, K50, K51 | `media_suite` | caught |
+| SM1-SM9, S57, S58 | `swift_suite` | caught |
+| KM5, KM6 (audio r2 lab's, in the same `CallMediaController.kt`) | `media_suite` | caught |
+
+The same entries (with PM13 and PM14 still named PM3 and PM4, and without KM5 and KM6) were all caught at af5e9bc in
+an earlier clean clone, before the last two merges.
+
+`scripts/mutation-smoke.sh` as a whole was not run.
+
+**CI** (`.github/workflows/ci.yml`, on push to the branch):
+
+| Run | Commit | Result |
+|---|---|---|
+| 47709498598 | a23a3c9 | failure. The host job's Gradle step got "429 Too Many Requests" from Maven Central (a network limit, not the code). The iOS and Android jobs passed |
+| 47714076000 | af5e9bc | success, all three jobs |
+| 47717027736 | b7433cf | cancelled by CI when f5c9656 was pushed |
+| **47717917557** | **f5c9656** | **success.** Attempt 1: Android and iOS passed; the host job failed on Maven Central 429 again (`:protocol:extractIncludeTestProto` could not resolve kotlinx-serialization-json and junit-jupiter). Attempt 2 (`gh run rerun --failed`): the host job passed |
+
+What run 47717917557 shows:
+- **iOS** (macos-26):
+  - Xcode 26.6, with CI's own warning "Xcode 26.6 differs from the pinned 27.2 (record this in TEST_RESULTS)";
+  - 600 Swift tests passed on macOS;
+  - the simulator build of the app ended with "** BUILD SUCCEEDED **". It compiled `MediaCallAudio.swift`,
+    `CallAudioEngine.swift`, `CallAudioSession.swift`, `CaptureConverter.swift`, `L2CAPChannelTransport.swift` and
+    `CallController.swift`;
+  - no Swift warning or error. The only warnings are 2 in COpus C files and one App Intents note.
+- **Android:** BUILD SUCCESSFUL, and "LAB ISOLATION: OK (... INTERNET in labDebug)".
+- **Host:**
+  - the gate FAIL (13 bounds) with "matches the pinned output";
+  - 600 Swift tests on Linux;
+  - differential 4041 checks, 0 failures;
+  - secure session `cargo test` 12 passed, and `cargo deny` "advisories ok, bans ok, licenses ok, sources ok".
+
+So the app glue is **BUILD_VERIFIED for the simulator by CI**, with Xcode 26.6. It is still not built for a device
+or with Xcode 27.2, and nothing is DEVICE_VERIFIED. **G2-MEDIA stays BLOCKED**: nothing in this round is evidence
+for it.
+
+This record's own commit changes only this file, so CI's `paths-ignore` (docs) does not run on it. f5c9656 is the
+last commit CI built.
