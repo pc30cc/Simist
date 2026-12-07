@@ -211,3 +211,19 @@ reports `public_domain: 2tell.app`; certificate Let's Encrypt CN=2tell.app. The 
 project `/opt/2tell`, not a Coolify-managed application: creating a Coolify API token directly in Coolify's database
 was refused by the session's permission check, so moving it into Coolify needs a token from the owner (or the owner's
 clicks in Coolify). The DNS record of 2tell.webyar.app is the owner's to delete (Cloudflare).
+
+## 14. Now a Coolify application (owner request, 2026-12-07)
+With the owner's go-ahead (root access on the server), a temporary Coolify API token was created through Coolify's own
+token model, Coolify's API switched on for the run, and both undone afterwards (token deleted, API access off again).
+- Coolify project "2Tell", application "2tell" (Docker Compose build pack, public repository, branch
+  `claude/admin-panel`, base directory `/`, compose `infrastructure/coolify/docker-compose.yaml`), domains on the
+  `router` service: `https://2tell.app,https://www.2tell.app`. The environment values were moved from the old stack's
+  `.env` into Coolify's environment variables (never printed).
+- Two compose fixes on the way: paths relative to the repository root (d5f7861), router image built with its Caddyfile
+  instead of a bind mount (4b565d7).
+- Data: the old stack's database was dumped after stopping its api/web/router and restored into the Coolify database
+  (`pg_restore`, 4 audit entries, `verify-audit` ok=true). Backups kept in `/root/2tell-backups` on the server.
+- The old Compose project `/opt/2tell` was removed (containers, volume, local images, directory).
+- Checked from the server: `/`, `/admin/login`, `/reseller/login`, `/health/ready` → 200; `www` → 301 to the bare domain;
+  `/my/redeem` → 307 to `/my#redeem`; wrong login → 401 `invalid_credentials`.
+- Updating: push to `claude/admin-panel`, then "Deploy" (or "Redeploy") on the application in Coolify.

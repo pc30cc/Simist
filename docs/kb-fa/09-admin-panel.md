@@ -153,6 +153,12 @@ Authenticator، Aegis) بخوانید و کد شش‌رقمی را وارد کن
    `infrastructure/backup.sh /var/backups/panel age1...` — فایل‌ها رمزگذاری‌شده‌اند و ۳۰ نسخهٔ آخر می‌مانند.
 ۳. نسخه‌ها را به جای دیگری هم کپی کنید و گاهی بازیابی را روی یک سرور آزمایشی امتحان کنید. (آزمون بازیابی هنوز انجام نشده است.)
 
+## نصب فعلی (Coolify)
+برنامه در Coolify، پروژهٔ **2Tell**، برنامهٔ **2tell** است و دامنه‌های `2tell.app` و `www.2tell.app` روی سرویس
+`router` تنظیم شده‌اند. رمزها و تنظیمات در «Environment Variables» همان برنامه است (نه در مخزن). برای به‌روزرسانی، پس
+از هر تغییر روی شاخهٔ `claude/admin-panel` در Coolify دکمهٔ **Deploy** را بزنید. پشتیبان‌های دستی در
+`/root/2tell-backups` روی سرور است.
+
 ## ۱۳. به‌روزرسانی و نگهداری
 - به‌روزرسانی: در پوشهٔ مخزن `git pull` و سپس در `infrastructure` دستور `docker compose up -d --build`.
 - سلامت: `https://2tell.app/health/ready` باید `ready` برگرداند.
