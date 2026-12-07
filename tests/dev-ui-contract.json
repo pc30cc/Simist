@@ -1151,13 +1151,15 @@
     },
     {
       "file": "apps/ios/App/SimCompanion/SimCompanionApp.swift",
-      "why": "merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents (INStartCallIntent) that waits for its confirmation brings the development root back, so the confirmation in the development CallScreenPresenter (inside LinkSessionView) is mounted; the shell's root has none. Review R2-IOS-3: only then (phoneAppCall set by the request just handed on, in the same SwiftUI update); an ignored request or an emergency number handed to the iPhone's Phone app leaves the shell as it is",
+      "why": "merge of main's D22 (review R1-DEV-1): a call from the Phone app's Recents (INStartCallIntent) that waits for its confirmation brings the development root back, so the confirmation in the development CallScreenPresenter (inside LinkSessionView) is mounted; the shell's root has none. Review R2-IOS-3: only then (phoneAppCall set by the request just handed on, in the same SwiftUI update); an ignored request or an emergency number handed to the iPhone's Phone app leaves the shell as it is. Review R3-DEV-3: the development tab = 1 before the hand-on stays main's, unconditional, so the session tab with its log line still comes up for every request on the development screens",
       "texts": [
         ".onContinueUserActivity(CallIntentRoute.activityType) { activity in",
+        "#if DEBUG",
+        "tab = 1 // the session screens show the confirmation naming the Android SIM",
+        "#endif",
         "CallIntentRoute.continueActivity(activity)",
         "#if DEBUG",
         "if CompanionLinkService.shared.session.phone.phoneAppCall != nil {",
-        "tab = 1 // the session screens show the confirmation",
         "surface = .development // the shell's root mounts no such confirmation",
         "#endif",
         "@ViewBuilder private var content: some View {"

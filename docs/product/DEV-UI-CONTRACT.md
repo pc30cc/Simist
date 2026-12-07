@@ -85,6 +85,8 @@ shows tags 0/1/2 only and never reaches the shell; the LK1 session itself is the
 `CompanionLinkService.shared.session` and is not affected either way. A call from the Phone app's Recents
 (`onContinueUserActivity`) brings the development root back only when it now waits for its confirmation
 (`phone.phoneAppCall != nil` after `CallIntentRoute.continueActivity`; review R2-IOS-3; order group; mutation UC10).
+The development tab choice in that handler stays main's: `tab = 1` before the hand-on, for every request, so the
+session tab and its "ignored" or emergency log line come up on the development screens as before (review R3-DEV-3).
 
 **`apps/ios/project.yml`:** unchanged apart from the `SimCompanionShell` dependency (U7) and THIRD_PARTY_NOTICES as a
 resource (U10). Bundle id `com.example.simcompanion.companion.dev`, `CFBundleDisplayName` "SIM Companion (dev)",

@@ -40,16 +40,19 @@ struct SimCompanionApp: App {
                 }
                 // D22 switch 2: a call started from the Phone app's Recents or a contact card (INStartCallIntent).
                 .onContinueUserActivity(CallIntentRoute.activityType) { activity in
+                    #if DEBUG
+                    tab = 1 // the session screens show the confirmation naming the Android SIM
+                    #endif
                     CallIntentRoute.continueActivity(activity)
                     #if DEBUG
-                    // Only a call that now waits for its confirmation naming the Android SIM changes the root (review
+                    // The development tab above is main's, unchanged (review R3-DEV-3); only the shell is gated. Only a
+                    // call that now waits for its confirmation naming the Android SIM changes the root (review
                     // R2-IOS-3): an ignored one (switch 2 off, no number) or an emergency number handed to this
                     // iPhone's Phone app leaves the shell as it is. That confirmation belongs to the development call
                     // presenter, mounted only inside LinkSessionView: from the product shell the development root comes
                     // back, as its Leave does, so the dialog shows now and not later on leaving the shell (D17 preview,
                     // review R1-DEV-1). Both changes reach SwiftUI in the same update as the request.
                     if CompanionLinkService.shared.session.phone.phoneAppCall != nil {
-                        tab = 1 // the session screens show the confirmation
                         surface = .development // the shell's root mounts no such confirmation
                     }
                     #endif
