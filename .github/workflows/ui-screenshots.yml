@@ -1,0 +1,62 @@
+# D17 step U12 (owner decision D21; docs/CI.md "UI screenshots"): an optional design-review set for the owner and the
+# native reviewers. iOS simulator screenshots of the iPhone product shell's sample phone (made-up data, no command path,
+# the sample banner on every screen) in the seven languages, each at the default text size and at the largest
+# accessibility text size (AX5); scripts/ci/ios-ui-screenshots.sh. Manual start only, on a standard runner (free in the
+# public repository, D19 item 2), no secrets, read-only token. The pictures are review material only: never evidence of
+# function and never DEVICE_VERIFIED; their non-English text is a draft that needs native review. Not covered, by
+# design: the live mode, signing, archives, release builds, anything on a phone.
+name: ui-screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RUST_VERSION: '1.97.0'
+
+jobs:
+  screenshots:
+    name: iOS simulator screenshots of the product shell (sample phone, 7 languages, default and AX5 text)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain versions
+        run: |
+          xcodebuild -version
+          sw_vers -productVersion; uname -m
+      - name: Rust ${{ env.RUST_VERSION }} with the Apple targets (the app links the secure-session xcframework)
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          rustup target add --toolchain "$RUST_VERSION" aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
+      - name: XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Secure-session xcframework (build only)
+        run: scripts/mac/build-secure-xcframework.sh
+      - name: iOS simulator build (Debug, unsigned)
+        run: scripts/build-ios.sh simulator debug
+      - name: Screenshots of the sample phone (7 languages, default and AX5 text)
+        run: scripts/ci/ios-ui-screenshots.sh build/ui-screenshots
+      - name: Keep the screenshots (7 days)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screenshots-sample
+          path: build/ui-screenshots/
+          retention-days: 7
+          if-no-files-found: warn

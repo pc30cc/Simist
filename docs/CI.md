@@ -24,6 +24,27 @@ made the repository **public** ("ریپو پابلیک کردم").
 - Never in CI: signing identities, release or store builds, store uploads, release keys, anything on a phone. CI
   results are host and build evidence only; they are never device or G1/G2 device evidence.
 
+## UI screenshots (`.github/workflows/ui-screenshots.yml`, D17 step U12, optional)
+A design-review set for the owner and the native reviewers of the D17 debug preview (owner decision D21); it is not
+part of `ci.yml` and never runs on a push.
+- Trigger: **manual start only** (`workflow_dispatch`), e.g. `gh workflow run ui-screenshots --ref claude/ws-u-ui`.
+  Permissions `contents: read`, checkout without its token, no secrets; one `macos-26` standard job, 45 min limit
+  (free in the public repository, see below).
+- Steps: the secure-session xcframework (build only), `scripts/build-ios.sh simulator debug`, then
+  `scripts/ci/ios-ui-screenshots.sh`: it creates its own iPhone simulator (newest installed iOS runtime), installs the
+  Debug app and launches it with `-sc_ui product -sc_ui_demo YES` (the **sample phone only**: made-up data, no command
+  path, the sample banner on every screen) and `-AppleLanguages (xx) -AppleLocale xx_YY` for en, ar (ar_EG), zh-Hans,
+  id, fa, tr and ur, each at the default text size and at AX5 (`-UIPreferredContentSizeCategoryName
+  UICTContentSizeCategoryAccessibilityXXXL`, and the simulator's own text size setting where `simctl ui` accepts it);
+  `simctl io screenshot` after a short wait, once the app is checked to be still running. The simulator is deleted
+  at the end.
+- Artifact: `ui-screenshots-sample` (14 PNG files `<lang>-default.png` / `<lang>-ax5.png` and `MANIFEST.txt` with the
+  commit, toolchain, simulator and sha256 of each file), **kept 7 days**. No app, log or key is uploaded.
+- Status: review material only. Never evidence of function, never DEVICE_VERIFIED (the simulator has no Bluetooth
+  link, no Android phone and no SIM); the live mode is never opened; the non-English text is a draft that needs
+  native review (`docs/l10n/REVIEW.md`). Only the first screen of the sample phone is captured: the script does not
+  tap (no XCUITest target, U14).
+
 ## Quota and cost (GitHub docs, read 2026-12-04 from the `github/docs` sources)
 - Standard GitHub-hosted runners are **free in public repositories** (`content/billing/concepts/product-billing/
   github-actions.md`: "Public repositories: This usage remains free"). Since the repository is public, these jobs use
