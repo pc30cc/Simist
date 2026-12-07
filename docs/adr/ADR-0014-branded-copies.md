@@ -87,9 +87,9 @@ scopes the value to one installed app, so two brands cannot collide on it.
 
 | # | Item | Where today [R] | Value today | Per brand | Why |
 |---|---|---|---|---|---|
-| I13 | iOS display name | `project.yml:65`, `project-contacts.yml:56` | `SIM Companion (dev)`, not localized (COPY-RULES §1 on `claude/ws-u-ui`); no `InfoPlist.strings` carries it | **MUST** | The name under the icon. App Store names are 2 to 30 characters [C]. |
-| I14 | Android `app_name` and lab label | `src/main/res/values/strings.xml:4`, `values-fa/strings.xml:3`, `src/lab/res/values/strings.xml:3` | `SIM Companion (dev)`, `SIM Companion (توسعه)`, `SIM Companion Lab` | **MUST** (lab: default brand only) | Launcher label (`AndroidManifest.xml:38`). |
-| I15 | The app name inside feature texts | main: `strings.xml:32,36,38,63` and `values-fa/strings.xml:31,33,35,60` (notification titles, pairing hint); `en.lproj` and `fa.lproj/Localizable.strings:47` (`pairing.scan.denied.body`). `claude/ws-u-ui`: `Shell.strings` 14 entries in each language (7 on that branch; en, ar, fa, tr since D34), `Localizable.strings` 1 in each, `strings_shell.xml` 3 in English (with `shell_app_name`, `translatable="false"`) and 2 in each other language, `app.name` in every `Shell.strings` | `SIM Companion` | Name **MUST**; the copy around it **SAME** | Feature copy stays shared (D29). Turkish inflects the name (`iPhone'unuzda SIM Companion'ı açın`, `values-tr/strings_shell.xml:41` on the UI branch), so a plain substitution can be wrong (section 3.6). |
+| I13 | iOS display name | `project.yml:73`, `project-contacts.yml:56` (main 64308dca) | `2Tell` since D36 (`SIM Companion (dev)` at fe4bd23), not localized (COPY-RULES §1); no `InfoPlist.strings` carries it | **MUST** | The name under the icon. App Store names are 2 to 30 characters [C]. |
+| I14 | Android `app_name` and lab label | `src/main/res/values/strings.xml:4`, `values-fa/strings.xml:3`, `src/lab/res/values/strings.xml:3` | `2Tell` (English and Persian alike), `2Tell Lab` since D36 (`SIM Companion (dev)`, `SIM Companion (توسعه)`, `SIM Companion Lab` at fe4bd23) | **MUST** (lab: default brand only) | Launcher label (`AndroidManifest.xml:38`). |
+| I15 | The app name inside feature texts | main: `strings.xml:32,36,38,63` and `values-fa/strings.xml:31,33,35,60` (notification titles, pairing hint); `en.lproj` and `fa.lproj/Localizable.strings:47` (`pairing.scan.denied.body`). `claude/ws-u-ui`: `Shell.strings` 14 entries in each language (7 on that branch; en, ar, fa, tr since D34), `Localizable.strings` 1 in each, `strings_shell.xml` 3 in English (with `shell_app_name`, `translatable="false"`) and 2 in each other language, `app.name` in every `Shell.strings` | `2Tell` since D36 (`SIM Companion` at fe4bd23 and on the UI branch) | Name **MUST**; the copy around it **SAME** | Feature copy stays shared (D29). Turkish inflects the name (`iPhone'unuzda 2Tell'i açın`, `values-tr/strings_shell.xml:41` on main), so a plain substitution can be wrong (section 3.6). |
 | I16 | Permission usage texts | `project.yml:67-71`; `InfoPlist.strings` in each language (7 on `claude/ws-u-ui`; en, ar, fa, tr since D34) | no app name | **SAME** | Shared copy. |
 | I17 | Notification ids | Android channels `link_test`, `telephony_calls`, `telephony_missed` (`LinkTestService.kt:57`, `CallNotifications.kt:109-110`); iOS category `sc.sms`, action `sc.sms.reply` (`Sources/SimCompanionPhone/NotificationRoutes.swift:22,24`), threads `calls`, `missed-calls`, `synthetic-test` | no name | **SAME** | Per app. Channel names are shared strings; titles with the name are I15. |
 | I18 | CallKit mark | `apps/ios/App/SimCompanion/Calls/CallController.swift:93-122` (`iconTemplateImageData`, a SIM outline drawn in code, "A placeholder until the brand (owner decision D01)"); no `localizedName` | drawn glyph | **MAY** | A brand glyph is optional; the default keeps today's drawing. |
@@ -195,7 +195,7 @@ One folder per brand; the folder name is the brand id. Proposed layout (nothing 
 | `brand_id` | `^[a-z][a-z0-9]{2,15}$`, equals the folder name, never reused | `placeholder` |
 | `default` | true for exactly one brand, the placeholder | true |
 | `store_eligible` | false if any id is under `com.example.`; true only with every owner item present (else exit 4) | false |
-| `name` | 2–30 characters, no control characters, not "(dev)"; never contains, or is contained in, another brand's name (case-folded) | `SIM Companion` |
+| `name` | 2–30 characters, no control characters, not "(dev)"; never contains, or is contained in, another brand's name (case-folded); every build shows it as it is (D36: no "(dev)" suffix, not translated) | `2Tell` (D36; `SIM Companion` before) |
 | `android.application_id` | Android rules [C] (two or more segments, each starting with a letter, `[a-zA-Z0-9_]`); the derived `.dev` and `.lab` ids unique across all brands | `com.example.simcompanion.gateway` |
 | `android.lab` | true only for the default brand | true |
 | `ios.bundle_id` | reverse-DNS; derived ids `<bundle_id>.dev`, `<bundle_id>.dev.contacts`, App Group `group.<bundle_id>` | `com.example.simcompanion.companion` |
@@ -292,10 +292,11 @@ Swift codegen → Kotlin and Swift; parity tests stay green. Proposed additions 
 
 ### 3.6 Strings: only the name changes
 - One engine, `scripts/brand/strings.py` (`python3 -I`, `--self-test`), for both platforms: it reads the shared tables,
-  replaces the default name (`SIM Companion`, and the dev display names) with the brand's name in the entries that
-  contain it, and writes only those entries (Android overlay XML per `values-*` folder; iOS tables per `.lproj`).
+  replaces the default name (`2Tell` since D36, also the display name of every build; `SIM Companion` and the dev
+  display names before) with the brand's name in the entries that contain it, and writes only those entries (Android
+  overlay XML per `values-*` folder; iOS tables per `.lproj`).
 - A plain substitution is unsafe where a language inflects the name. The engine refuses a table where the default name
-  is followed by an apostrophe suffix (`SIM Companion'ı`, `SIM Companion'ın`) unless the brand file gives that entry
+  is followed by an apostrophe suffix (`2Tell'i`, `2Tell'in` on main since D36) unless the brand file gives that entry
   for that language. The lasting fix is a copy rule: the name never takes a suffix and stands next to the word for
   "app" (in Turkish the suffix goes on `uygulaması`). That is a copy change on the UI branch with native review (tr is
   a draft, D28), outside the hashed files.
