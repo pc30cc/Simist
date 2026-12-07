@@ -1562,9 +1562,9 @@ MUTATIONS=(
   # ... the pairing code's plate takes the theme's surface, so in the dark theme the code is no longer dark on light
   # (ShellQrCardTest) ...
   "UM9|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/QrCard.kt|val plate = ShellColors.QrPlate|val plate = androidx.compose.material3.MaterialTheme.colorScheme.surface|shell_suite"
-  # ... or a shell button is only Material's 40 dp high itself, or a clickable list row is not a button for TalkBack
-  # (ShellHomeSemanticsTest, ShellPagesSemanticsTest).
-  "UM10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/components/ShellButton.kt|val m = modifier.heightIn(min = ShellSpace.touchMin)|val m = modifier|shell_suite"
+  # ... or a numbered step no longer says "Setup n of 5" as its state, or a clickable list row is not a button for
+  # TalkBack (ShellPagesSemanticsTest).
+  "UM10|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/ShellPage.kt|modifier = Modifier.clearAndSetSemantics { stateDescription = label },|modifier = Modifier,|shell_suite"
   "UM11|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/components/ShellList.kt|modifier = modifier.semantics { role = Role.Button },|modifier = modifier,|shell_suite"
   # The pre-READY refusal contract (LINK.md 5.2 "Failure" and section 6; ADR-0005 amendment 2026-12-06, decision 1).
   # The gateway's drop of a central leaves its LK1 service in place, so a connected iPhone sees no service change ...

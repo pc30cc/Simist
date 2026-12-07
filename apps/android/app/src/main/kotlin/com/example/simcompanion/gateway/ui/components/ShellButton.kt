@@ -1,6 +1,5 @@
 package com.example.simcompanion.gateway.ui.components
 
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -11,7 +10,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import com.example.simcompanion.gateway.ui.theme.ShellSpace
 
 /**
  * Which Material 3 button a shell action is (D37), by its weight on the page, as Android's own apps choose: FILLED for
@@ -22,9 +20,9 @@ import com.example.simcompanion.gateway.ui.theme.ShellSpace
 enum class ShellButtonStyle { FILLED, TONAL, OUTLINED, TEXT, DESTRUCTIVE }
 
 /**
- * A shell button (ShellButton): the Material 3 button of [style] with its label, the standard shape, colours and ripple.
- * At least 48 dp high itself, not only its touch area, so that the button TalkBack and the tests see is the 48 dp target
- * (Material's own buttons are 40 dp inside a 48 dp touch area). The label wraps at large font sizes, never cut short.
+ * A shell button (ShellButton): the Material 3 button of [style] with its label, the standard shape, size, colours and
+ * ripple: 40 dp high as drawn, inside Material's 48 dp minimum touch target, which is also the button TalkBack and the
+ * tests see (ShellHomeSemanticsTest, ShellPagesSemanticsTest). The label wraps at large font sizes, never cut short.
  */
 @Composable
 fun ShellButton(
@@ -34,16 +32,15 @@ fun ShellButton(
     style: ShellButtonStyle = ShellButtonStyle.FILLED,
     enabled: Boolean = true,
 ) {
-    val m = modifier.heightIn(min = ShellSpace.touchMin)
     val label: @Composable () -> Unit = { Text(text, textAlign = TextAlign.Center) }
     when (style) {
-        ShellButtonStyle.FILLED -> Button(onClick = onClick, modifier = m, enabled = enabled) { label() }
-        ShellButtonStyle.TONAL -> FilledTonalButton(onClick = onClick, modifier = m, enabled = enabled) { label() }
-        ShellButtonStyle.OUTLINED -> OutlinedButton(onClick = onClick, modifier = m, enabled = enabled) { label() }
-        ShellButtonStyle.TEXT -> TextButton(onClick = onClick, modifier = m, enabled = enabled) { label() }
+        ShellButtonStyle.FILLED -> Button(onClick = onClick, modifier = modifier, enabled = enabled) { label() }
+        ShellButtonStyle.TONAL -> FilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled) { label() }
+        ShellButtonStyle.OUTLINED -> OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled) { label() }
+        ShellButtonStyle.TEXT -> TextButton(onClick = onClick, modifier = modifier, enabled = enabled) { label() }
         ShellButtonStyle.DESTRUCTIVE -> OutlinedButton(
             onClick = onClick,
-            modifier = m,
+            modifier = modifier,
             enabled = enabled,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) { label() }

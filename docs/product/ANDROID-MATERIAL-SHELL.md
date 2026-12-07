@@ -45,7 +45,7 @@ A tone is never the only signal: every state keeps its symbol and its words (spe
 | `IconTile` (white glyph on a coloured rounded square) | The leading icon of a list item, tinted by the list's own colours | Coloured tiles are an iOS Settings convention, not an Android one. |
 | `ShellRow` (tile, title, value, chevron) | `ShellRow` over `SegmentedListItem`: leading icon, title, supporting text, anything below; clickable rows are one button with the standard ripple | The title, supporting text and extras are all in the item's main content, so TalkBack and the tests read the title first. |
 | `PrimaryGradientButton` (gradient capsule with a coloured glow) | `Button` | The page's main action. |
-| `SecondaryButton` (tonal capsule) | `FilledTonalButton` in rows, `OutlinedButton` for lesser page actions, `TextButton` for Skip, an outlined button in the error colour for Forget this iPhone | Material's button emphasis order. All through `ShellButton`, at least 48 dp high itself. |
+| `SecondaryButton` (tonal capsule) | `FilledTonalButton` in rows, `OutlinedButton` for lesser page actions, `TextButton` for Skip, an outlined button in the error colour for Forget this iPhone | Material's button emphasis order. All through `ShellButton`, Material's own size: 40 dp drawn inside the 48 dp minimum touch target. |
 | `StatusPill` (coloured capsule) | `StatusLabel`: the tone's symbol and a word in the tone's colour | Material's chips are buttons; a status is not. |
 | `SetupStepChip` ("Setup 2 of 5" capsule) | A `LinearProgressIndicator` under the top app bar (n of 5 filled, `GatewaySetupFlow.progress`) and the same "Setup 2 of 5" words as a label above the title | Android's setup shows progress as a bar. TalkBack reads the label (a state description); the bar is not read a second time. |
 | Large title under a custom top row | A small `TopAppBar` (Back, mirrored in right-to-left languages; Settings as an action), pinned, and the page title as `headlineMedium` at the top of the content | `LargeTopAppBar` draws its title twice (one copy hidden from TalkBack) and has fixed heights that cut a title wrapped at 200% font scale; with the title in the content the page has one heading and the title wraps freely. |
@@ -87,8 +87,9 @@ logged.
 
 ## 5. Behaviour kept
 
-- Touch targets: every button is at least 48 dp itself (`ShellButton`, `TopBarIcon`); clickable rows get Material's
-  minimum interactive size and the Button role.
+- Touch targets: every button's touch target, which is also the node TalkBack reads, is at least 48 dp: Material's
+  buttons keep their 40 dp height inside Material's 48 dp minimum interactive size, the top bar's icon buttons are made
+  48 dp (`TopBarIcon`), clickable rows get the minimum interactive size and the Button role.
 - TalkBack: one heading per page (the title), polite live regions for the Home status, the Bluetooth row, the paired
   status and the verifying line; decorative icons carry no label; the step label is a state description.
 - Font scale: no fixed text heights, no line limits, no ellipsis; buttons and the bottom bar wrap.
@@ -122,4 +123,4 @@ logged.
   `ShellActivityExtrasTest`, `ShellLauncherTest`, `ShellStringsTest`, `ShellColorsTest`.
 - `scripts/check-shell-ui.sh` also covers the new components (ShellButton, SectionHeader, StatusLabel) with literal-text
   fixtures; `scripts/mutation-smoke.sh` has entries for the scheme choice, the tall lines, the bar style, the tones,
-  the progress bar and the QR plate.
+  the progress bar, the step label, the Button role of clickable rows and the QR plate.
