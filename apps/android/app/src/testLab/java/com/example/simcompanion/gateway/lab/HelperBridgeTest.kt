@@ -1,5 +1,6 @@
 package com.example.simcompanion.gateway.lab
 
+import android.os.Process
 import com.example.simcompanion.lab.helper.Frames
 import com.example.simcompanion.lab.helper.HelperAuth
 import com.example.simcompanion.lab.helper.StartReport
@@ -152,5 +153,20 @@ class HelperBridgeTest {
         waitFor("DISCONNECTED") { b.state == LabCallAudioPort.State.DISCONNECTED }
         Thread.sleep(50)
         assertFalse(failures.isNotEmpty())
+    }
+
+    /**
+     * Audio r2 U5: the reader thread, which carries every downlink frame into the media pump (and its Concentus
+     * encode), runs at THREAD_PRIORITY_URGENT_AUDIO; the thread that connected keeps its own priority.
+     */
+    @Test
+    fun theReaderThreadDeliversDownlinkAtUrgentAudioPriority() {
+        val (b, _) = connected()
+        val seen = LinkedBlockingQueue<Pair<String, Int>>()
+        b.onDownlink = { seen.put(Thread.currentThread().name to Process.getThreadPriority(0)) }
+        synchronized(this) { Frames.write(helperOut!!, Frames.DOWN, Frames.bytes(ShortArray(320))) }
+        assertEquals(HelperBridge.RX_THREAD to Process.THREAD_PRIORITY_URGENT_AUDIO, seen.poll(5, TimeUnit.SECONDS))
+        assertEquals(0, Process.getThreadPriority(0))
+        b.close()
     }
 }

@@ -140,19 +140,36 @@ object HelperMain {
             val cap = capRes.getOrNull()
             val inj = injRes.getOrNull()
             capture = cap; inject = inj; running = true
+            // Audio r2 U5: what the capture buffered while the inject side was still opening is stale; up to 1 s of it
+            // is drained (non-blocking reads) before the first frame goes out.
+            val guard = cap?.let { c -> CaptureBacklogGuard(rate).also { g -> g.noteOpenDrained(c.drain(g.openDrainMax)) } }
             // Honest answer (audio r2 U2): `started` only when capture opened; each direction's state and error class.
-            info(StartReport.build(rate, capMethod, capRes.exceptionOrNull(), injMethod, injRes.exceptionOrNull(),
-                inj?.let { CallAudio.routedToCall(it.routedType()) }))
-            cap?.let { c ->
-                Thread({
-                    val frame = ShortArray(rate / 50)
-                    while (running && current != null) {
-                        val n = c.read(frame)
-                        if (n <= 0) break
-                        runCatching { send(Frames.DOWN, Frames.bytes(frame, n)) }.onFailure { break }
-                    }
-                }, "lab-downlink").apply { isDaemon = true }.start()
+            val answer = StartReport.build(rate, capMethod, capRes.exceptionOrNull(), injMethod, injRes.exceptionOrNull(),
+                inj?.let { CallAudio.routedToCall(it.routedType()) })
+            guard?.let { answer.put("backlogGuard", it.toJson()) }
+            info(answer)
+            if (cap != null && guard != null) {
+                val session = current
+                Thread({ downlink(cap, guard, session) }, "lab-downlink").apply { isDaemon = true }.start()
             }
+        }
+
+        /**
+         * The downlink thread of one START: 20 ms reads sent as DOWN frames. Each read's backlog goes to [guard], and a
+         * standing delay over one frame is drained to half a frame (audio r2 U5). At the end the guard's counts go to
+         * the stop line and, while the same connection lasts, to an INFO.
+         */
+        private fun downlink(c: CallAudio.Capture, guard: CaptureBacklogGuard, session: Socket?) {
+            val frame = ShortArray(guard.frameSamples)
+            while (running && current != null) {
+                val n = c.read(frame)
+                if (n <= 0) break
+                val trim = guard.onRead(c.backlogFrames())
+                if (trim > 0) guard.noteTrimmed(c.drain(trim))
+                if (runCatching { send(Frames.DOWN, Frames.bytes(frame, n)) }.isFailure) break
+            }
+            ShellEnv.log("downlink stopped | ${guard.line()}")
+            if (current === session) info(JSONObject().put("downlinkStopped", guard.toJson()))
         }
 
         private fun stop() {

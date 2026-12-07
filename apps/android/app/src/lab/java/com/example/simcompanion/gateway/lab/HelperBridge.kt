@@ -1,6 +1,7 @@
 // Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old b5998b5): android/app/src/main/java/app/tether/audio/HelperBridge.kt
 package com.example.simcompanion.gateway.lab
 
+import android.os.Process
 import android.util.Log
 import com.example.simcompanion.lab.helper.Frames
 import com.example.simcompanion.lab.helper.HelperAuth
@@ -23,7 +24,13 @@ import java.security.SecureRandom
  * Honest failures (audio r2 U2): the state becomes BRIDGING only when the helper's START answer says `started: true`,
  * which since StartReport means capture really opened. A START answered with `started: false`, or the helper connection
  * ending while BRIDGING, calls [onFailed]. [connect] blocks (socket, then the HELLO wait): call it off the main thread.
- * Logs (tag `SC.lab`) carry states, method names, open flags and exception classes only.
+ * Logs (tag `SC.lab`) carry states, method names, open flags, counts and exception classes only.
+ *
+ * Timing (audio r2 U5): the reader thread `lab-helper-rx` runs at THREAD_PRIORITY_URGENT_AUDIO, because it carries
+ * every downlink frame through [onDownlink] into the media pump, which encodes it with Concentus on this thread (design
+ * after 2tell-old's HelperBridge, which measured 6.4 ms per Opus frame at default priority in a background call
+ * against about 2 ms). The helper's capture backlog guard counts (labhelper CaptureBacklogGuard) are logged from its
+ * START answer and its downlink-stopped INFO.
  */
 class HelperBridge(
     private val port: Int,
@@ -34,6 +41,10 @@ class HelperBridge(
         const val TAG = "SC.lab"
         const val REASON_NO_CAPTURE = "helper START opened no capture"
         const val REASON_CONNECTION_ENDED = "helper connection ended"
+        const val RX_THREAD = "lab-helper-rx"
+        private val GUARD_KEYS =
+            listOf("openDrainedMs", "reads", "unknown", "windows", "trims", "trimAskedMs", "trimmedMs", "maxBacklogMs")
+        private val UPPER = Regex("[A-Z]")
     }
 
     @Volatile private var sock: Socket? = null
@@ -74,11 +85,20 @@ class HelperBridge(
             }
             s.soTimeout = 0
             sock = s; out = o
-            Thread({ readLoop(input) }, "lab-helper-rx").apply { isDaemon = true }.start()
+            Thread({ urgentAudioPriority(); readLoop(input) }, RX_THREAD).apply { isDaemon = true }.start()
             repeat(40) { if (hello != null) return true; Thread.sleep(25) }
             Log.w(TAG, "connect failed: no HELLO from the helper"); close(); setState(LabCallAudioPort.State.ERROR); false
         } catch (e: Exception) {
             Log.w(TAG, "connect failed: ${e.javaClass.simpleName}"); setState(LabCallAudioPort.State.ERROR); false
+        }
+    }
+
+    /** On the reader thread, before it reads anything: it encodes the downlink (see the class comment). */
+    private fun urgentAudioPriority() {
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        } catch (e: Exception) {
+            Log.w(TAG, "rx thread priority not set: ${e.javaClass.simpleName}")
         }
     }
 
@@ -93,6 +113,7 @@ class HelperBridge(
                         val o = runCatching { JSONObject(String(payload)) }.getOrNull()
                         lastInfo = o
                         if (o != null && o.has("started")) onStartAnswer(o)
+                        o?.optJSONObject("downlinkStopped")?.let { Log.i(TAG, "helper downlink stopped ${guardCounts(it)}") }
                     }
                 }
             }
@@ -109,9 +130,17 @@ class HelperBridge(
         startPending = false
         val started = o.optBoolean("started")
         Log.i(TAG, "START answered started=$started capture=${o.optString("capture")} capture_open=${o.optBoolean("captureOpen")} " +
-            "inject=${o.optString("inject")} inject_open=${o.optBoolean("injectOpen")} errors=${o.optJSONArray("errors") ?: "[]"}")
+            "inject=${o.optString("inject")} inject_open=${o.optBoolean("injectOpen")} errors=${o.optJSONArray("errors") ?: "[]"}" +
+            (o.optJSONObject("backlogGuard")?.let { " ${guardCounts(it)}" } ?: ""))
         if (started) setState(LabCallAudioPort.State.BRIDGING) else if (pending) fail(REASON_NO_CAPTURE)
     }
+
+    /**
+     * The helper's capture backlog guard counts (audio r2 U5) as `snake_key=number` pairs, the keys of the helper's own
+     * stop line; anything not a number is left out.
+     */
+    private fun guardCounts(o: JSONObject): String = GUARD_KEYS.filter { o.opt(it) is Number }
+        .joinToString(" ", prefix = "backlog_guard ") { k -> k.replace(UPPER) { "_" + it.value.lowercase() } + "=" + o.optLong(k) }
 
     /** Never called while holding this bridge's lock (the consumer's callback takes its own locks). */
     private fun fail(reason: String) {
