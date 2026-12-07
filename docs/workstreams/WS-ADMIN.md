@@ -243,6 +243,11 @@ itself instead:
   `pg_dump -Fc` to `/root/2tell-backups/pre-auto-<UTC>-<commit>.dump` (mode 600), queues a Coolify deployment of this
   application only (and only while it builds from main) and waits up to 15 minutes. A failed deployment is not retried
   for the same commit; a change elsewhere in main is recorded and not deployed. Log: `/root/2tell-autodeploy/autodeploy.log`.
+  It keeps the newest 30 `pre-auto-*.dump` files (manual backups are never removed; tried on 33 dummy files in a
+  temporary folder: 30 kept, the 3 oldest removed, a manual one kept). Off-server encrypted copies still wait on A7.
+- A docs-only push (9b1cc847) was seen as `no panel change since 68044f2a, nothing deployed`: no backup, no deploy.
+- Migrations run inside the API at start: if a deploy fails after the new API migrated, the old containers keep
+  running on the newer schema (migrations so far only add); a rollback uses the pre-auto dump.
 - It touches only this application, its database container and `/root/2tell-*`; the other projects' timers on the
   host were not read or changed.
 - First run (forced) on main 68044f2a, 2026-12-07 21:30Z: backup 142 059 bytes, deployment vukwgaydzdtg6zhyeeg9p8qp
