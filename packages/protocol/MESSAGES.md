@@ -511,6 +511,17 @@ lock-screen device runs of ADR-0009. It is **not** an application message:
 - `seq` (>= 1) numbers the events of one debug action; `sent_session_ms` repeats the gateway's session clock at sending.
   It carries no user data, never stands for an SMS or a call, and its result is never reported as one: the capability
   rows for locked or suspended delivery move only for the synthetic event (ADR-0009 Consequences).
+- **Timed series (BAT-1 battery run, owner decision D26; debug gateway builds only):** a debug gateway can also be armed
+  once over adb with `--es sc_synthetic_series "settle=<s>;gaps=<s>,…"` (stopped with `--ez sc_synthetic_series_stop
+  true`; both act once per launch, like every launch extra). Each event is then fired by its own exact allow-while-idle
+  alarm and sent as one `synthetic_event` like any other, with `seq = 1000·id + k`: `id` (1…99, then 1 again) numbers
+  the series on that install, `k` (1…24) the event in it, so the third event of series 2 is `seq` 2003. Events of
+  `sc_synthetic_event N` stay 1…N. The wire format, the probe, the `SYNTH` send lines and the iPhone's handling are
+  the same; the series adds no field. A refused series event (no authenticated READY session, or no LK1 session in the
+  process the alarm started) is logged `SYNTH not sent seq=N: …` and never re-sent. Events are matched by
+  (`seq`, `sent_session_ms`), never by `seq` alone.
+- A debug iPhone build's notification id is `sc-synthetic-<seq>-<sent_session_ms>-<uptime ns>`
+  (`SyntheticNotificationId`), so delivered notifications match events by (`seq`, `sent_session_ms`) without a clock.
 - Admission and validation are the catalogue's (§2, §4): G→C, control, `protocol_minor >= 1`. The validators accept it
   in every build, so a release receiver drops it at the application, not as a protocol error.
 

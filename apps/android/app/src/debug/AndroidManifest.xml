@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only (both flavors; merged into the main manifest of developmentDebug and labDebug, never of a release
+  variant): the BAT-1 timed series (docs/lab/BAT-1-design.md 3.1, owner decision D26). One exact allow-while-idle
+  ELAPSED_REALTIME_WAKEUP alarm per planned synthetic event, set by DebugSyntheticRun and received by
+  SeriesAlarmReceiver. SCHEDULE_EXACT_ALARM ("Alarms & reminders") is the special access exact alarms need on API 33+;
+  it is never granted by the app or its scripts, and while it is off the series refuses to arm (never an inexact
+  alarm). USE_EXACT_ALARM is not requested. The receiver is not exported: only the app's own immutable PendingIntent
+  reaches it. scripts/mac/check-release-clean.sh fails if any of this reaches developmentRelease.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <application>
+        <receiver
+            android:name="com.example.simcompanion.gateway.synthrun.SeriesAlarmReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

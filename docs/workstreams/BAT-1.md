@@ -1,12 +1,14 @@
-# BAT-1: the battery run's debug histories, read-back and report (no timed series)
+# BAT-1: the battery run's debug histories, read-back, report and timed series
 
-- **Branch:** `claude/bat1-histories`, from `origin/main` 92a4451. **Rules:** `docs/workstreams/README.md`.
+- **Branches:** `claude/bat1-histories`, from `origin/main` 92a4451 (merged in 0d0122d): sections 1–6.
+  `claude/bat1-series`, from `origin/main` 733c958: the timed series after owner decision D26, section 7.
+  **Rules:** `docs/workstreams/README.md`.
 - **Task:** the parts of `docs/lab/BAT-1-design.md` that do not depend on the owner's question Q1: the two debug-only
   histories (§4), the read-back after replug (§5) with the clocks and brackets the report needs (§6), the report
   (§7), the privacy rows, a short ADR-0009 note and the mutation entries for the new code.
-- **Not in this branch: the timed series (§3.1–§3.3). Not implemented: waits for owner Q1** (design §13). No
-  `SeriesAlarmReceiver`, no `AlarmManager`, no `SCHEDULE_EXACT_ALARM` or any other new permission, no arm extra, no
-  `lk1-battery-start.sh`. The apps write no series record; the report reads series records from the fixture only.
+- **The timed series (§3.1–§3.3)** was not in `claude/bat1-histories`: it waited for owner Q1. The owner answered
+  (D26, 2026-12-07: yes, one exact allow-while-idle alarm per planned event, debug builds only), and
+  `claude/bat1-series` implements it (§7).
 - **Session:** cloud container (Linux x86_64), 2026-12-07. No Mac, no phones: nothing was installed, nothing ran on a
   device, no adb or devicectl was used. The iPhone app glue was compiled only by CI (Xcode, simulator, Debug).
 - **Status words:**
@@ -20,6 +22,10 @@
   - Read-back script: **IMPLEMENTED**; only its argument checks and its BLOCKED path ran (no gateway here).
   - Report: **IMPLEMENTED**, its `--self-test` passes on synthetic lines; never run on real copies.
   - Release-clean check: **IMPLEMENTED**, passes on this tree (developmentRelease APK); runs in CI.
+  - Timed series (`claude/bat1-series`; `:synthrun` `SeriesPlan`, `SeriesState`, `SyntheticSeries`; `src/debug`
+    `SeriesAlarmReceiver`, the alarm port, the extras, the debug manifest; main's `sendOne` hand-off):
+    **IMPLEMENTED**, **AUTOMATED_TEST_VERIFIED on the host** (JUnit 5 and Robolectric), debug builds only.
+    `lk1-battery-start.sh`: **IMPLEMENTED**; run only against a stub adb in the zsh self-test.
   - **Nothing is DEVICE_VERIFIED.** No result here is device evidence or evidence for any gate.
 
 ## 1. What was built
@@ -186,11 +192,8 @@ phone.
 
 ## 5. Not done, not run, gaps
 
-- **The timed series (§3.1–§3.3): not implemented, waits for owner Q1.** With it: `SeriesPlan`, `SyntheticSeries`,
-  `SeriesAlarmReceiver`, the debug manifest, the exact-alarm permission, the arm extra and state file, `sendOne` /
-  `sendOneSyntheticEvent` and their tests (`SeriesAlarmReceiverTest`, `MainActivitySeriesExtrasTest`, the
-  `SyntheticEventSenderTest` cases), `lk1-battery-start.sh`, the MESSAGES §10a note, mutation entries KH1–KH7, KH12,
-  KH14–KH16. Until then a battery run has no wake-timed events; the read-back notes the missing series state.
+- **The timed series (§3.1–§3.3)** was not done on this branch (it waited for owner Q1); since D26 it is on
+  `claude/bat1-series` (§7).
 - **Nothing ran on a phone or the Mac:** no install, no adb, no devicectl, no Mac build. The read-back script and the
   report have never seen real copies. The 50 lines/s dump through the live relay, the protected-data observers, the
   `P_TRACED` read, the file protection and backup exclusion on a device, the gateway's power reads on Android 17 and
@@ -245,3 +248,114 @@ Commands, on code commit 80aeae6 (the docs commit changes no code), in this cont
 
 Not run: anything on a phone or the Mac; the full mutation smoke; the read-back's later steps (R2 copy, dump wait,
 sha256, ring) with a stub adb.
+
+## 7. The timed series (branch `claude/bat1-series`, owner decision D26)
+
+- **Branch:** `claude/bat1-series`, from `origin/main` 733c958. **Task:** design §3.1–§3.3 and everything its status
+  had listed as waiting for Q1. **Session:** cloud container (Linux x86_64), 2026-12-07; no Mac, no phone, no adb or
+  devicectl. Nothing was installed or run on a device.
+- **Status:** IMPLEMENTED, AUTOMATED_TEST_VERIFIED on the host, debug builds only. Not DEVICE_VERIFIED: the alarm's
+  timing in Doze, the wake, the receiver in a process the alarm started, the power observers on Android 17 and
+  `lk1-battery-start.sh` against a real gateway have never run.
+
+### 7.1 What was built
+
+| Item | Where | Status |
+|---|---|---|
+| `SeriesPlan` (settle 60–3600 s, gaps 60–14 400 s, 1–24 events, ≤ 86 400 s, digits and two keys; refused with a word, never repaired); `SeriesState` (`sc-synth-series-v1.json`: numbers and the plan, fixed key order, a foreign or cut file reads as no series); `SyntheticSeries` (arm, fire, next, end, stale, guard, stop, power, the reboot check) over ports for clock, alarm, send, link facts, state store, timer and observers; `GatewayRunRecorder.record(rec, procWhy)`, `rotate()` and the once-per-process hook | `apps/android/synthrun/` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (`SeriesPlanTest` 11, `SyntheticSeriesTest` 24) |
+| Main seams: `SyntheticEventSender.sendOne(seq)`, `GatewayLinkSession.sendOneSyntheticEvent`, `LinkTestController`'s hand-off (posted to the link thread, `done` once it returned; false without a link thread and in a release build), `SyntheticRunHost.sendOneSyntheticEvent` (default: refuse), `LinkSnapshot.sessionRunning` | `AA/src/main/.../gateway/link/` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (`SyntheticEventSenderTest` +4) |
+| Debug wiring: `DebugSyntheticRun` builds the series (main-thread guard timer, `BuildConfig.DEBUG`), the extras `sc_synthetic_series` and `sc_synthetic_series_stop` (once per launch), `PowerObservers` (screen, plug, deep and light Doze, saver; `RECEIVER_NOT_EXPORTED`, only while a series is active); `SeriesAlarmReceiver` (`goAsync()`, never starts the service or a session) and `AndroidAlarmPort` (`setExactAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, …)`, `FLAG_IMMUTABLE \| FLAG_UPDATE_CURRENT`, request code 0x5EA1, `canScheduleExactAlarms()`); `src/debug/AndroidManifest.xml` (`SCHEDULE_EXACT_ALARM`, the receiver `exported=false`) | `AA/src/debug/` | IMPLEMENTED, AUTOMATED_TEST_VERIFIED (Robolectric: `DebugSyntheticRunTest` 13, `SeriesAlarmReceiverTest` 5, `MainActivitySeriesExtrasTest` 2, `MainActivityLaunchCommandsTest` with both extras) |
+| Release-clean rows: the release APK has neither exact-alarm permission, no `SeriesAlarmReceiver` in its manifest, and none of the series strings or classes in its dex; the debug APK (positive control) has them, declares `SCHEDULE_EXACT_ALARM` only and its receiver is not exported | `scripts/mac/check-release-clean.sh` | IMPLEMENTED; OK on this tree |
+| `lk1-battery-start.sh TAG [default\|d0\|PLAN]`: read-only checks, the iPhone's new history, the 5-event start bracket, the arm and its answer, the planned times | `scripts/mac/lk1-battery-start.sh` (zsh) | IMPLEMENTED; zsh self-test with a stub adb only |
+| Read-back: the stop extra before R2 | `scripts/mac/lk1-battery-readback.sh` | IMPLEMENTED; not run past its first copy |
+| Report: `exact_not_allowed` as an end reason; self-test case "exact alarms lost"; `records.tsv` rows `end{exact_not_allowed}` and a refused `arm` for an invalid plan | `scripts/mac/lk1-battery-report.py`, `tests/fixtures/battery-history/records.tsv` | IMPLEMENTED; self-test OK (68 checks) |
+| Mutation entries KH1–KH7, KH12, KH14–KH16 and new KH22–KH26; `battery_app_suite` also runs the series tests | `scripts/mutation-smoke.sh` | IMPLEMENTED; each caught from a fresh clone (§7.3) |
+| Docs: design status lines (every difference listed there), MESSAGES §10a note, PRIVACY_DATA_MAP G20, G21, G32, T5 and the gateway storage inventory, ADR-0009 note, one `CLAUDE.md` Commands line | `docs/lab/BAT-1-design.md`, `packages/protocol/MESSAGES.md`, `docs/PRIVACY_DATA_MAP.md`, `docs/adr/ADR-0009-companion-background-link.md`, `CLAUDE.md` | DOCUMENTED |
+
+**Not changed:** either `LinkDriver`, the transports, `constants.json`, the proto, LINK.md, `LinkTestService`,
+`BootReceiver`, any link timer or rule, the iPhone app. `docs/TEST_RESULTS.md`, `STATE.md`, `BACKLOG.md` and
+`docs/kb-fa/*` were not edited.
+
+### 7.2 Differences from the design
+
+All are listed in the design's status lines ("Where the code differs from this text (timed series)"). In short: no
+`pw` at `arm` or `fire` (it stays per tapped `send`); the state file adds `next_t`; a series whose next alarm cannot
+be exact ends with the new `why` `exact_not_allowed`; new line `SYNTH series stop: no series active`; `finish()` runs
+on the releasing thread, after the hand-off and the fire's own steps; one lock (the recorder's) for every step; the
+reboot check at each process's first record and at arm, stop and fire; a plan may omit `gaps`; a plan refusal is
+recorded with `settle_s` 0 and `gaps_s` []; `SyntheticRunHost` stays a `fun interface`; the design's exact-alarm test
+lives in Robolectric (`DebugSyntheticRunTest`), so KH5 is in `battery_app_suite`; KH3 and KH7 take forms that fit this
+code; new KH22–KH26; the start script's retries (3, then exit 4) and "do not touch before" (last event + 15 min).
+
+### 7.3 Mutation entries, from a fresh clone
+
+Fresh clone of the branch at ac4c285 in the scratchpad (`git clone --branch claude/bat1-series`), a copy of
+`scripts/mutation-smoke.sh` in it (untracked, `scripts/mutation-smoke-bat1.sh`) keeping every KH, SH and PH entry (57)
+and the baselines of their five suites (swift, zsh, synthrun, battery_app, battery_report); `TMPDIR` in the
+scratchpad; `ANDROID_HOME=/root/android-sdk`, `GRADLE_OPTS=-Dorg.gradle.workers.max=2`. A first run was cut off by a
+container restart after KH20 (all caught until then); the run below is the whole second run.
+
+Command (in the clone): `TMPDIR=<scratchpad>/bat1s-tmp2 ANDROID_HOME=/root/android-sdk
+GRADLE_OPTS=-Dorg.gradle.workers.max=2 scripts/mutation-smoke-bat1.sh --json <scratchpad>/bat1s-mut2-result.json`:
+exit 0 (1476 s). Baseline at ac4c285541ee: swift, zsh, synthrun, battery_app and battery_report pass. Each of the 57
+entries `caught=true reverted=true`: KH1–KH7, KH12, KH14–KH16, KH22–KH26 (new here), KH8–KH11, KH13, KH17–KH21,
+SH1–SH9, PH1–PH22. `main working tree unchanged: true`.
+
+| Id | Planted bug | Suite (the test that catches it) |
+|---|---|---|
+| KH1 | `GAP_MIN_S` 60 → 1 | synthrun (`aGapBelowOneMinuteIsRefused`) |
+| KH2 | next alarm at the planned time + gap, not the fire's | synthrun (`aLateFireStillLeavesTheWholeGapBeforeTheNext`) |
+| KH3 | next alarm only once the hand-off returned | synthrun (`theNextAlarmIsSetAtTheFireNotAtTheOutcome`) |
+| KH4 | no record and no next alarm after a refused event | synthrun (`aRefusedEventDoesNotEndTheSeries`) |
+| KH5 | `setAndAllowWhileIdle` (inexact) | battery_app (`DebugSyntheticRunTest.everyEventIsAnExactAllowWhileIdleElapsedWakeupAlarm`) |
+| KH6 | wake released before the send | synthrun (`theWakeIsReleasedOnceAfterTheSendOnly`) |
+| KH7 | stored state not matched to the alarm | synthrun (`aStaleAlarmSendsNothing`) |
+| KH12 | `debugBuild` not checked at the arm | synthrun (`aReleaseBuildArmsNothing`) |
+| KH14 | the receiver starts `LinkTestService` | battery_app (`anAlarmWithoutASessionStartsNothing`) |
+| KH15 | the extras act again on recreation | battery_app (`theArmExtraActsOncePerLaunch`) |
+| KH16 | `sendOne` reuses `start(1)` | battery_app (`sendOneNeverSupersedesAnAdbSeries`) |
+| KH22 (new) | the arm ignores `canScheduleExactAlarms()` | synthrun (`armWithoutExactAlarmsIsRefusedNeverInexact`) |
+| KH23 (new) | the next alarm ignores `canScheduleExactAlarms()` | synthrun (`aSeriesWhoseNextAlarmCannotBeExactEnds`) |
+| KH24 (new) | no 5 s guard | synthrun (`theGuardReleasesAWakeTheSendNeverReleased`) |
+| KH25 (new) | receiver exported | battery_app (`theReceiverIsNotExported`) |
+| KH26 (new) | `FLAG_MUTABLE` | battery_app (`everyEventIsAnExactAllowWhileIdleElapsedWakeupAlarm`) |
+
+A caught entry shows that the suite fails for that bug; it does not prove the code correct. Every MUTATIONS entry
+parsed by bash (as the script does) and checked with `grep -cF`: `entries: 890`, `repeated ids: none`, `bad: 0`.
+
+### 7.4 Commands and results
+
+On the branch's code (ad3e61e … b6936f3; the later commits change docs only), in this container, 2026-12-07. Gradle
+counts come from the result XML.
+
+| # | Command | Result |
+|---|---|---|
+| S1 | `ANDROID_HOME=/root/android-sdk GRADLE_OPTS=-Dorg.gradle.workers.max=2 scripts/test-protocol.sh` | exit 0 (381 s). Vectors up to date; the media gate unchanged from main (`GATE: FAIL (13 bounds): U7 is not started`, `matches the pinned output`); Kotlin from the XML: `:protocol` 774, `:core` 109, `:synthrun` 61 (26 before: + `SeriesPlanTest` 11, `SyntheticSeriesTest` 24), 0 failures; Swift 284/26, 251/24, 76/11, 32/2, 27/1, all passed; `differential: 4101 checks, 0 failures`; selftests `detected` |
+| S2 | `cd apps/android && ANDROID_HOME=… GRADLE_OPTS=… ./gradlew :app:cleanTestDevelopmentDebugUnitTest :app:cleanTestLabDebugUnitTest :synthrun:cleanTest :app:testDevelopmentDebugUnitTest :app:testLabDebugUnitTest :synthrun:test` | exit 0 (78 s; the test results removed first, the build cache is off). From the XML: developmentDebug 487, labDebug 505 (456 and 474 before: + `DebugSyntheticRunTest` 6, `SeriesAlarmReceiverTest` 5, `MainActivitySeriesExtrasTest` 2, `SyntheticEventSenderTest` 4, `MainActivityLaunchCommandsTest` 14), `:synthrun` 61; 0 failures, 0 errors, 0 skipped |
+| S3 | `ANDROID_HOME=… GRADLE_OPTS=… scripts/check-lab-isolation.sh` | exit 0 (250 s): `LAB ISOLATION: OK (no lab/helper/app_process/hidden-API symbols and no INTERNET in: developmentDebug developmentRelease; INTERNET in labDebug)` |
+| S4 | `ANDROID_HOME=… GRADLE_OPTS=… scripts/mac/check-release-clean.sh` | exit 0 (24 s, after S2): `debug: SeriesAlarmReceiver declared, android:exported=false`, `RELEASE CLEAN: OK (no BAT-1 tooling in the release build: developmentRelease APK; debug APK holds it)`; the iPhone Release binary not checked (Mac only). The same result before the container restart (first run) |
+| S5 | `ANDROID_HOME=… ./gradlew --max-workers=2 :app:lintDevelopmentDebug` (as CI) | exit 0; nothing reported in the new files (the findings listed are main's: the main manifest, `LinkTestController`'s `StaticFieldLeak`) |
+| S6 | `python3 -I scripts/mac/lk1-battery-report.py --self-test` | exit 0: `self-test: OK (68 checks: …, no arm, exact alarms lost, …; synthetic lines only)` |
+| S7 | `zsh -n` on `lk1-battery-start.sh`, `lk1-battery-readback.sh`, `zsh-self-test.zsh`; `bash -n` on `check-release-clean.sh`, `mutation-smoke.sh` | exit 0 each, no output |
+| S8 | `zsh scripts/mac/zsh-self-test.zsh` | exit 0 (16 s): `zsh self-test: OK (…; lk1-battery-start.sh: usage (exit 2) before any adb call, BLOCKED without a gateway or a capture, exact alarms off and the owner's q exit 4 with nothing sent, a whole start armed with the plan quoted, its steps logged and the plan printed; synthetic lines only)` |
+| S9 | The 57 KH/SH/PH entries from a fresh clone | exit 0, all caught and reverted, main tree unchanged (§7.3) |
+| S10 | `check-release-clean.sh`'s `receiver_exported` on a synthetic aapt2 tree with `exported=false`, `=true` and no receiver | `false`, `true`, empty (the check fails on the last two) |
+| S11 | CI on the branch: `gh run view 47789438367` (push of b23fa6f … ac4c285) | **failure**, in one step only: the host job's "Secure session" `cargo deny check` fails on two advisories published that morning, RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (`serde_json` 1.0.154 in `packages/secure-session/Cargo.lock`; fix: ≥ 1.0.157). This branch does not touch `packages/secure-session`; main's last run (47784301878, 08:51) passed before the advisories. Everything else passed: the Android job (unit tests, lint, `LAB ISOLATION: OK`, `RELEASE CLEAN: OK`), the iOS job (Swift `Test run with 670 tests in 64 suites passed` on Linux and macOS, `** BUILD SUCCEEDED **` for both simulator builds), the host job's report `self-test: OK (68 checks` and `zsh self-test: OK`, `test-protocol.sh` |
+
+Not run: anything on a phone or the Mac; the full mutation smoke (main at 16a7a30 has one entry, PC5, whose target
+its own `capture-lt1.sh` change removed: found 0 times there, so a full run fails on it, independent of this branch);
+the iPhone (no change there).
+
+### 7.5 Not done, gaps
+
+- **Nothing ran on a phone.** Open on a device: the alarm's lateness in deep Doze, the wake's length, an alarm that
+  starts a new process (the `proc{why:"alarm"}` path), the power observers on Android 17, the "Alarms & reminders"
+  appops reading, and `lk1-battery-start.sh` against a real gateway and capture (D0 dry run first, design §8).
+- **Limitation (D26), reported with any run:** the allow-while-idle alarm's short Doze allowlist and the exact-alarm
+  permission may relax background limits for the debug app, so a battery run may look better than a release build.
+- **Merge with main 16a7a30:** `git merge-tree` of this branch and `origin/main` gives no conflict. Files both sides
+  changed: `scripts/mutation-smoke.sh` (main: PA8–PA17, SH10–SH12; here: the battery suite and KH entries),
+  `scripts/mac/lk1-battery-report.py` (main: `LINK["ios"]`; here: `END_WHY`, the no-arm note, a self-test case) and
+  `docs/lab/BAT-1-design.md`. On the merged tree the report's self-test passes (68 checks) and the mutation ids stay
+  unique (903 entries); the one bad target there is main's PC5.
+- STATE, BACKLOG, TEST_RESULTS and `docs/kb-fa/*` are left to the coordinator.

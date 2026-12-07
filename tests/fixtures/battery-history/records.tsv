@@ -6,9 +6,13 @@
 #
 # Rows: <side><TAB><written|series><TAB><record JSON in the fixture form {"k":KIND,<fields>}>
 #   written: an app writes this record today.
-#   series:  the timed series' records (section 3, ADR-0009 decision 8a): NOT IMPLEMENTED, they wait for the owner's
-#            answer to Q1; listed so that the report already reads them. arm's link facts are flat fields (phase, state,
-#            ready_n, auth): the record encoder has no nested objects. refused is null for an armed series.
+#   series:  the timed series' records (section 3, ADR-0009 decision 8a; owner decision D26: debug gateway builds,
+#            SyntheticSeries in :synthrun), written by the series itself, not tapped; the Kotlin :synthrun test
+#            (SyntheticSeriesTest) checks that every record the series writes has a row's keys in order and that it
+#            writes every row's form. arm's link facts are flat fields (phase, state, ready_n, auth): the record encoder
+#            has no nested objects. refused is null for an armed series; an arm refused for an invalid plan has
+#            settle_s 0 and gaps_s []. The send row is the series' own refusal when the alarm's process has no link
+#            thread; every other send of a series event is tapped (lines.tsv).
 gw	written	{"k":"proc","why":"first","vc":1,"boot_w":1795733460088}
 gw	written	{"k":"begin","why":"adb","phase":"SUBSCRIBED","state":"READY","ready_n":2,"auth":"NOISE_PAIRED_KEYS"}
 gw	written	{"k":"begin","why":"adb","phase":"IDLE","state":"none","ready_n":0,"auth":"NONE"}
@@ -23,6 +27,8 @@ gw	series	{"k":"fire","series":2,"seq":2001,"planned_t":813240020,"late_ms":411}
 gw	series	{"k":"next","seq":2002,"in_ms":60000}
 gw	series	{"k":"end","series":2,"why":"done"}
 gw	series	{"k":"end","series":2,"why":"gateway_restarted"}
+gw	series	{"k":"end","series":2,"why":"exact_not_allowed"}
+gw	series	{"k":"arm","series":4,"settle_s":0,"gaps_s":[],"exact":true,"refused":"plan_invalid","phase":"SUBSCRIBED","state":"READY","ready_n":1,"auth":"NOISE_PAIRED_KEYS"}
 gw	series	{"k":"stale","series":1,"index":4}
 gw	series	{"k":"guard","seq":2003}
 gw	series	{"k":"power","ev":"screen_off"}

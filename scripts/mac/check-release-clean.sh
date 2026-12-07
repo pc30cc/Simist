@@ -6,14 +6,18 @@
 # positive control, developmentDebug (old APKs removed first, so a stale APK is never read), then:
 #   - the release APK's permissions have neither SCHEDULE_EXACT_ALARM nor USE_EXACT_ALARM (aapt2 dump permissions);
 #   - its manifest names no SeriesAlarmReceiver (aapt2 dump xmltree);
-#   - its dex holds none of: the series extra `sc_synthetic_series`, the history file name `sc-synth-history`, the
-#     lines `SYNTH series` and `SYNTH history`, the history extra `sc_synthetic_history_new`, the :synthrun package
-#     (Lcom/example/simcompanion/synthrun/) or DebugSyntheticRun;
-#   - the debug APK holds the history file name, the history extra and the :synthrun package (else the scan reads
-#     nothing and proves nothing).
+#   - its dex holds none of: the series extras `sc_synthetic_series` and `sc_synthetic_series_stop`, the series state
+#     file name `sc-synth-series`, the alarm's action `SERIES_ALARM`, SeriesAlarmReceiver, the history file name
+#     `sc-synth-history`, the lines `SYNTH series` and `SYNTH history`, the history extra `sc_synthetic_history_new`,
+#     the :synthrun package (Lcom/example/simcompanion/synthrun/: SeriesPlan, SyntheticSeries, the history) or
+#     DebugSyntheticRun;
+#   - the debug APK (positive control, else the scan reads nothing and proves nothing) holds the history and series
+#     file names, both extras, the receiver and the :synthrun package; it declares SCHEDULE_EXACT_ALARM (never
+#     USE_EXACT_ALARM) and names SeriesAlarmReceiver with android:exported=false.
 #   Compiling developmentRelease at all shows that main does not reference :synthrun (it is debugImplementation only).
-#   The timed series (SeriesAlarmReceiver, the exact-alarm permission, `sendOne`) is not implemented: it waits for the
-#   owner's answer to Q1, so its absence is expected today; the check stays for when it lands.
+#   The timed series (owner decision D26) lives in src/debug and :synthrun; main's one hand-off
+#   (LinkTestController.sendOneSyntheticEvent, GatewayLinkSession.sendOneSyntheticEvent, SyntheticEventSender.sendOne)
+#   returns at once in a release build (BuildConfig.DEBUG), so R8 drops it.
 # iPhone (Mac only): with --ios-binary PATH (the Release build's executable), neither `sc-synth-history` nor `LK1 HIST`
 #   may be in it (this also shows the package's `#if DEBUG` is off in Release). Without it: not checked, and said so.
 #
@@ -37,6 +41,9 @@ fail=0
 checked=0
 FORBIDDEN_DEX=(
   'sc_synthetic_series'
+  'sc-synth-series'
+  'SERIES_ALARM'
+  'SeriesAlarmReceiver'
   'sc-synth-history'
   'SYNTH series'
   'SYNTH history'
@@ -48,7 +55,24 @@ CONTROL_DEX=(
   'sc-synth-history'
   'sc_synthetic_history_new'
   'Lcom/example/simcompanion/synthrun/'
+  'sc_synthetic_series'
+  'sc_synthetic_series_stop'
+  'sc-synth-series'
+  'SeriesAlarmReceiver'
 )
+
+# receiver_exported XMLTREE NAME: prints the android:exported value of the <receiver> whose android:name ends in NAME
+# (empty when the receiver is absent or has no android:exported attribute).
+receiver_exported() {
+  awk -v want="$2" '
+    /E: / { if (inrecv && found) { print exported; done = 1; exit } inrecv = ($0 ~ /E: receiver /); found = 0; exported = "" }
+    inrecv && /:name\(0x01010003\)=/ && index($0, want "\"") > 0 { found = 1 }
+    inrecv && /:exported\(0x01010010\)=/ { v = $0; sub(/.*:exported\(0x01010010\)=/, "", v); sub(/[ (].*/, "", v); exported = v }
+    END { if (!done && inrecv && found) print exported }
+  ' <<EOF
+$1
+EOF
+}
 
 dex_has() { # dex_has APK STRING: the string is in one of the APK's classes*.dex (raw bytes: dex strings are MUTF-8)
   local tmp rc=1
@@ -103,7 +127,20 @@ if [ "$GATEWAY" -eq 1 ]; then
     dex_has "$DBG" "$s"; rc=$?
     if [ $rc -ne 0 ]; then echo "  FAIL [debug]: positive control: dex lacks '$s'; the scan reads nothing"; fail=1; fi
   done
-  echo "info: sendOne and SeriesAlarmReceiver are not implemented (the timed series waits for the owner's answer to Q1)"
+  dperms="$("$AAPT2" dump permissions "$DBG" 2>/dev/null)" || { echo "  FAIL: aapt2 could not read $DBG"; fail=1; }
+  if ! printf '%s\n' "$dperms" | grep -Fq "android.permission.SCHEDULE_EXACT_ALARM"; then
+    echo "  FAIL [debug]: positive control: no android.permission.SCHEDULE_EXACT_ALARM (the permission check reads nothing)"; fail=1
+  fi
+  if printf '%s\n' "$dperms" | grep -Fq "android.permission.USE_EXACT_ALARM"; then
+    echo "  FAIL [debug]: declares android.permission.USE_EXACT_ALARM (only SCHEDULE_EXACT_ALARM is wanted)"; fail=1
+  fi
+  dtree="$("$AAPT2" dump xmltree --file AndroidManifest.xml "$DBG" 2>/dev/null)"
+  exported="$(receiver_exported "$dtree" "SeriesAlarmReceiver")"
+  case "$exported" in
+    false|0x0) echo "debug: SeriesAlarmReceiver declared, android:exported=false" ;;
+    "") echo "  FAIL [debug]: positive control: no SeriesAlarmReceiver with android:exported in the manifest"; fail=1 ;;
+    *) echo "  FAIL [debug]: SeriesAlarmReceiver is exported ($exported)"; fail=1 ;;
+  esac
 fi
 
 if [ -n "$IOS_BIN" ]; then

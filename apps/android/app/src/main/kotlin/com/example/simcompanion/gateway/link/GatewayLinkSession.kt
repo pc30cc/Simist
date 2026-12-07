@@ -181,7 +181,17 @@ class GatewayLinkSession(
      * thread only.
      */
     fun sendSyntheticEvents(count: Int, debugBuild: Boolean) {
-        val s = synthetic ?: SyntheticEventSender(
+        syntheticSender(debugBuild).start(count)
+    }
+
+    /**
+     * Debug builds only: one event of the BAT-1 timed series with the series' [seq] (SyntheticEventSender.sendOne: the
+     * same checks, record, probe and lines as one event of [sendSyntheticEvents], never chained). Link thread only.
+     */
+    fun sendOneSyntheticEvent(seq: Int, debugBuild: Boolean): Boolean = syntheticSender(debugBuild).sendOne(seq)
+
+    private fun syntheticSender(debugBuild: Boolean): SyntheticEventSender =
+        synthetic ?: SyntheticEventSender(
             debugBuild = debugBuild,
             nowMs = { SystemClock.elapsedRealtime() },
             schedule = { delay, task -> handler.postDelayed(task, delay) },
@@ -189,8 +199,6 @@ class GatewayLinkSession(
             sendAcknowledged = { fill, onOutcome -> driver.sendAcknowledged(LinkFraming.Channel.CONTROL, fill, onOutcome) },
             log = events::onLine,
         ).also { synthetic = it }
-        s.start(count)
-    }
 
     private var synthetic: SyntheticEventSender? = null
 

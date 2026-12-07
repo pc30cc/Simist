@@ -1,7 +1,8 @@
 // BAT-1 battery-run tooling (docs/lab/BAT-1-design.md section 3.5): pure Kotlin/JVM, like :core. The gateway's debug
 // history of typed records (RunHistory, GatewayLineTap, the power record) with its file store; tested without an Android
-// SDK. The app takes it through `debugImplementation` only, so no release variant has it on its classpath. The timed
-// series (SeriesPlan, SyntheticSeries) is NOT here: it waits for the owner's answer to Q1 (design section 13).
+// SDK, and the timed series (SeriesPlan, SeriesState, SyntheticSeries; design sections 3.1-3.3, owner decision D26)
+// behind ports for its clock, alarm, link, state file and timer. The app takes it through `debugImplementation` only, so
+// no release variant has it on its classpath.
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
