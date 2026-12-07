@@ -1,7 +1,8 @@
 // Customer account client (ADR-0013, PROPOSED; owner decision D24 item 9). Pure Kotlin/JVM: the account API's HTTP
 // transport (java.net.HttpURLConnection; HTTPS only, outside an explicit development override), token handling
 // (refresh rotation, single-flight refresh, 401 handling), bounded timeouts and retries, and the sealed-storage and log
-// interfaces the app implements. The ONLY module allowed to reference network APIs (scripts/check-network-isolation.sh).
+// interfaces the app implements. The ONLY module of the development builds allowed to reference network APIs
+// (scripts/check-network-isolation.sh N1; the lab flavor's loopback helper socket is the other, lab-only, exception).
 // It depends on nothing telephony-, SMS-, contacts-, link-, pairing- or secure-session-related, and nothing depends on it
 // except the development debug build's account screens (apps/android/app/src/developmentDebug).
 import java.time.Duration

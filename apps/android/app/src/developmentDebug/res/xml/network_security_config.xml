@@ -5,6 +5,7 @@
   override may use (ServiceEndpoint.DEVELOPMENT_CLEARTEXT_HOSTS): the phone itself (with `adb reverse tcp:8080 tcp:8080`
   to the developer's computer over USB) and the Android emulator's alias for its host. No subdomains, no other address.
   The app reaches these only after the person at the phone turned the development server on in the account screen.
+  scripts/check-network-isolation.sh (N8) fails if the built APK's copy allows any other cleartext host.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

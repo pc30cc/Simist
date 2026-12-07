@@ -133,11 +133,11 @@ jobs:
         run: |
           scripts/check-lab-isolation.sh --self-test
           scripts/check-lab-isolation.sh
-      - name: Network isolation check (ADR-0013; only :account may use the network, no INTERNET in release builds)
-        # After the LAB-001 check, which builds the development release APK: both development APKs are checked.
+      - name: Network isolation check (ADR-0013; only :account may use the network, its glue reaches no device data, no INTERNET in release builds)
+        # After the LAB-001 check, which builds all three APKs: each is checked with its variant's rules.
         run: |
           scripts/check-network-isolation.sh --self-test
-          scripts/check-network-isolation.sh apps/android/app/build/outputs/apk/development/debug/*.apk apps/android/app/build/outputs/apk/development/release/*.apk
+          scripts/check-network-isolation.sh apps/android/app/build/outputs/apk/development/debug/app-development-debug.apk apps/android/app/build/outputs/apk/development/release/app-development-release-unsigned.apk apps/android/app/build/outputs/apk/lab/debug/app-lab-debug.apk
       - name: Keep test and lint reports (7 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

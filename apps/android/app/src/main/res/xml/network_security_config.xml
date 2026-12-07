@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Every build (ADR-0013 "Transport"): no cleartext HTTP, and only the system's certificate authorities are trusted (no
-  user-added CAs). Today only the development debug build declares INTERNET (src/developmentDebug); its own copy of this
-  file adds cleartext to the loopback and emulator-host names of a local development server and nothing else. A build
-  that ever gets INTERNET without that copy gets this file.
+  user-added CAs). The development debug build (account client, src/developmentDebug) has its own copy of this file,
+  which adds cleartext to the loopback and emulator-host names of a local development server and nothing else. The lab
+  debug build declares INTERNET for a raw loopback socket to its helper, which this file does not govern, and uses this
+  file; so does the development release build (no INTERNET). scripts/check-network-isolation.sh (N8) reads the file
+  each built APK names and fails on any other content.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

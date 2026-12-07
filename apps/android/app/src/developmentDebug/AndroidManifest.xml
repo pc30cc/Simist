@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Development debug builds only (ADR-0013, PROPOSED; owner decisions D21 and D24 item 9): customer sign-in.
-  - INTERNET: the first network permission of the gateway app, and only in this variant. Only the :account module
+  - INTERNET: for the account client alone (the lab flavor declares it separately, for its loopback socket to the
+    helper; the development release build declares none: scripts/check-lab-isolation.sh P1). Only the :account module
     (package com.example.simcompanion.account) may reference network APIs; scripts/check-network-isolation.sh checks the
-    built dex. It carries account data only: never SMS, calls, contacts, the call log, pairing keys or anything about the
+    built dex (N1-N7) and the network security config (N8). It carries account data only: never SMS, calls, contacts, the call log, pairing keys or anything about the
     link. The network security config (src/main and src/developmentDebug res/xml) keeps cleartext off except to the
     loopback/emulator hosts of a development server chosen on the account screen.
   - AccountActivity: not exported and without an intent filter, so no other app can start it and it adds no launcher

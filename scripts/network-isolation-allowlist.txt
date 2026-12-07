@@ -1,14 +1,43 @@
-# Third-party classes in the gateway's development debug APK that reference a network API, as
-# scripts/check-network-isolation.sh (rule N3) finds them in the dex (ADR-0013, PROPOSED). One per line:
-#   <class descriptor, or a prefix ending in *>|<why it is not a way to the network for this app>
+# Classes outside the first-party packages, in the gateway's development debug and lab debug APKs, that reference a
+# network API or are defined in a network package, as scripts/check-network-isolation.sh (rule N3) finds them in the dex
+# (ADR-0013, PROPOSED). One exact class descriptor per line, no prefixes:
+#   <class descriptor>|<why it is not a way to the network for this app>
 # A class missing here fails the check: a new dependency (or a new version) that can reach the network must be looked at
 # and listed with a reason. First-party code may not reference any of these network types at all (rule N1), so it can
-# reach a socket only through the :account module. Reviewed 2026-12-06 on the development debug APK.
-Landroid/net/http/*|D8 API stubs: PUBLIC SYNTHETIC classes whose static initializer only throws NoClassDefFoundError, made for platform classes newer than minSdk 33; no code, the platform's classes are used at run time
-Landroid/net/ssl/*|D8 API stubs, as android.net.http above (EchConfigList and its exceptions); no code
+# reach a socket only through the :account module (and, in the lab APK, the lab packages). Reviewed 2026-12-07 on the
+# development debug and lab debug APKs of the merged tree (the same 37 classes in both).
+Landroid/net/http/BidirectionalStream$Builder;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/BidirectionalStream$Callback;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/BidirectionalStream;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/CallbackException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/ConnectionMigrationOptions;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/DnsOptions$StaleDnsOptions;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/HeaderBlock;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/HttpEngine$Builder;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/HttpEngine;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/HttpException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/InlineExecutionProhibitedException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/NetworkException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/Proxy$HttpConnectCallback;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/QuicException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/QuicOptions;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UploadDataProvider;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UploadDataSink;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UrlRequest$Builder;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UrlRequest$Callback;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UrlRequest$Status;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UrlRequest$StatusListener;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UrlRequest;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/http/UrlResponseInfo;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/nsd/NsdManager$ServiceInfoCallback;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/ssl/EchConfigList;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/ssl/EchConfigMismatchException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
+Landroid/net/ssl/InvalidEchDataException;|D8 API stub: a PUBLIC SYNTHETIC class whose only method is a static initializer that throws NoClassDefFoundError, made for a platform class newer than minSdk 33; no code, the platform's own class is used at run time
 Landroidx/core/content/FileProvider;|androidx.core: android.webkit.MimeTypeMap for a file's MIME type; no network
-Landroidx/core/net/DatagramSocketWrapper*|androidx.core TrafficStatsCompat helper: wraps a socket the caller made, to tag it; opens nothing
-Landroidx/core/net/TrafficStatsCompat*|androidx.core: tags or untags a socket the caller made; opens nothing
+Landroidx/core/net/DatagramSocketWrapper$DatagramSocketImplWrapper;|androidx.core TrafficStatsCompat helper: wraps a socket the caller made, to tag it; opens nothing
+Landroidx/core/net/DatagramSocketWrapper;|androidx.core TrafficStatsCompat helper: wraps a socket the caller made, to tag it; opens nothing
+Landroidx/core/net/TrafficStatsCompat$Api24Impl;|androidx.core: tags or untags a socket the caller made; opens nothing
+Landroidx/core/net/TrafficStatsCompat;|androidx.core: tags or untags a socket the caller made; opens nothing
 Landroidx/core/text/util/LinkifyCompat;|androidx.core: WebView.findAddress and URLEncoder to linkify text; loads nothing
 Lcom/google/zxing/client/result/ResultParser;|zxing-core (pairing QR): URLDecoder to parse a decoded QR payload; no network
 Lcom/sun/jna/Native;|JNA (secure-session binding): URL and URLClassLoader to locate its native library among class-loader resources
