@@ -10,6 +10,11 @@ import androidx.compose.ui.graphics.Color
  * iPhone (`SimCompanionShell/ShellTokens.swift`): ShellColorsTest requires every colour and number here to equal the
  * JSON and checks the contrast floors there (text 4.5:1 on every background and card, tile glyphs 3:1, button labels
  * 4.5:1). Used only by the shell; the development screens keep their system look. Dark only in this round.
+ *
+ * Since owner decision D37 the Android shell draws with the phone's own Material 3 colours (ShellTheme,
+ * docs/product/ANDROID-MATERIAL-SHELL.md): of these colours it still draws only the pairing code's [QrPlate] (and the
+ * code's black modules), in light and dark alike; [ShellDimens] still gives it the touch target and the code's sizes.
+ * The rest stays here as the tested mirror of tokens.json, which the iPhone shell uses.
  */
 object ShellColors {
     val BackgroundTop = Color(0xFF0B1026)
@@ -111,7 +116,10 @@ object ShellColors {
         "on_error" to Color(0xFF2A0007),
     )
 
-    /** Always dark, no dynamic colour (the owner's reference is dark; a light theme is an owner question). */
+    /**
+     * The D21 preview's scheme: always dark, no dynamic colour. Since D37 ShellTheme draws with the phone's own dynamic
+     * scheme, light or dark, instead; this one stays as the tested mirror of tokens.json's Material dark roles.
+     */
     val scheme: ColorScheme = darkColorScheme(
         primary = materialDark.getValue("primary"),
         onPrimary = materialDark.getValue("on_primary"),

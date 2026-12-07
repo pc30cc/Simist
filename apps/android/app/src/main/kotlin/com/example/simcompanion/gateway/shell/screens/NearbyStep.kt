@@ -1,34 +1,27 @@
 package com.example.simcompanion.gateway.shell.screens
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.shell.ShellActions
 import com.example.simcompanion.gateway.shell.ShellFacts
 import com.example.simcompanion.gateway.shell.model.GatewaySetupFlow
 import com.example.simcompanion.gateway.shell.model.PermissionChecklist
-import com.example.simcompanion.gateway.ui.components.IconTile
-import com.example.simcompanion.gateway.ui.components.PillTone
-import com.example.simcompanion.gateway.ui.components.PrimaryGradientButton
-import com.example.simcompanion.gateway.ui.components.SecondaryButton
-import com.example.simcompanion.gateway.ui.components.ShellCard
-import com.example.simcompanion.gateway.ui.components.StatusPill
-import com.example.simcompanion.gateway.ui.theme.ShellColors
-import com.example.simcompanion.gateway.ui.theme.ShellSpace
+import com.example.simcompanion.gateway.shell.model.StatusTone
+import com.example.simcompanion.gateway.ui.components.ShellButton
+import com.example.simcompanion.gateway.ui.components.ShellButtonStyle
+import com.example.simcompanion.gateway.ui.components.ShellGroup
+import com.example.simcompanion.gateway.ui.components.ShellRow
+import com.example.simcompanion.gateway.ui.components.StatusLabel
+import com.example.simcompanion.gateway.ui.components.colors
 
 /**
- * Setup 1: Nearby devices and notifications. Why the link needs them, one row each (Nearby devices is required,
- * notifications optional), and one request for every permission of the step that may still be asked
+ * Setup 1: Nearby devices and notifications. Why the link needs them, one list row each (Nearby devices is required,
+ * notifications optional), and one Allow at the bottom for every permission of the step that may still be asked
  * ([PermissionChecklist.request]). After a permanent denial a row offers "Open app settings" and is never requested
  * again. Next once Nearby devices is allowed.
  */
@@ -40,53 +33,67 @@ fun NearbyStep(facts: ShellFacts, actions: ShellActions, onBack: (() -> Unit)?, 
         title = stringResource(step.title),
         onBack = onBack,
         step = step.number,
-        bottom = {
-            if (ask.isNotEmpty()) {
-                SecondaryButton(stringResource(R.string.shell_allow), { actions.requestPermissions(ask) }, Modifier.fillMaxWidth())
-            }
-            PrimaryGradientButton(stringResource(R.string.shell_next), onNext, enabled = GatewaySetupFlow.canContinue(step, facts.setup))
+        secondary = if (ask.isNotEmpty()) {
+            { ShellButton(stringResource(R.string.shell_allow), { actions.requestPermissions(ask) }, style = ShellButtonStyle.TONAL) }
+        } else {
+            null
+        },
+        primary = {
+            ShellButton(stringResource(R.string.shell_next), onNext, enabled = GatewaySetupFlow.canContinue(step, facts.setup))
         },
     ) {
         BodyText(stringResource(R.string.shell_nearby_body))
-        ShellCard {
-            for (item in PermissionChecklist.items(PermissionChecklist.Step.NEARBY)) {
-                PermissionRow(item, facts, actions, offerAllow = false)
-            }
-        }
+        val items = PermissionChecklist.items(PermissionChecklist.Step.NEARBY)
+        ShellGroup(items.size) { i, shapes -> PermissionRow(items[i], facts, actions, offerAllow = false, shapes = shapes) }
     }
 }
 
 /**
- * One permission row: its glyph, title and what it allows, and its state: "Allowed" (a symbol and the word), an Allow
- * button for this row alone ([offerAllow]; the Access step), or after a permanent denial the hint and "Open app
- * settings".
+ * One permission row: its glyph, title and what it allows, and below them its state: "Allowed" (a symbol and the
+ * word), an Allow button for this row alone ([offerAllow]; the Access step), or after a permanent denial the hint and
+ * "Open app settings".
  */
 @Composable
-internal fun PermissionRow(item: PermissionChecklist.Item, facts: ShellFacts, actions: ShellActions, offerAllow: Boolean) {
+internal fun PermissionRow(
+    item: PermissionChecklist.Item,
+    facts: ShellFacts,
+    actions: ShellActions,
+    offerAllow: Boolean,
+    shapes: ListItemShapes,
+) {
     val state = PermissionChecklist.state(item, facts.permissions)
-    Row(horizontalArrangement = Arrangement.spacedBy(ShellSpace.cardGap), verticalAlignment = Alignment.Top) {
-        IconTile(glyphOf(item), tileOf(item))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ShellSpace.grid)) {
-            Text(stringResource(item.title), style = MaterialTheme.typography.titleMedium, color = ShellColors.TextPrimary)
-            Text(stringResource(item.body), style = MaterialTheme.typography.bodyMedium, color = ShellColors.TextSecondary)
-            when (state) {
-                PermissionChecklist.RowState.GRANTED -> StatusPill(stringResource(R.string.shell_allowed), PillTone.SUCCESS)
-                PermissionChecklist.RowState.ASK -> if (offerAllow) {
-                    SecondaryButton(stringResource(R.string.shell_allow), {
-                        actions.requestPermissions(PermissionChecklist.request(item, facts.permissions))
-                    })
+    ShellRow(
+        title = stringResource(item.title),
+        shapes = shapes,
+        icon = glyphOf(item),
+        supporting = stringResource(item.body),
+        below = when (state) {
+            PermissionChecklist.RowState.GRANTED -> {
+                { StatusLabel(stringResource(R.string.shell_allowed), StatusTone.of(state)) }
+            }
+            PermissionChecklist.RowState.ASK -> if (offerAllow) {
+                {
+                    ShellButton(
+                        stringResource(R.string.shell_allow),
+                        { actions.requestPermissions(PermissionChecklist.request(item, facts.permissions)) },
+                        style = ShellButtonStyle.TONAL,
+                    )
                 }
-                PermissionChecklist.RowState.OPEN_SETTINGS -> {
+            } else {
+                null
+            }
+            PermissionChecklist.RowState.OPEN_SETTINGS -> {
+                {
                     Text(
                         stringResource(R.string.shell_permission_settings_hint),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = ShellColors.StatusWarning,
+                        color = StatusTone.of(state).colors(MaterialTheme.colorScheme).accent,
                     )
-                    SecondaryButton(stringResource(R.string.shell_open_app_settings), actions.openAppSettings)
+                    ShellButton(stringResource(R.string.shell_open_app_settings), actions.openAppSettings, style = ShellButtonStyle.TONAL)
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @DrawableRes
@@ -98,12 +105,3 @@ private fun glyphOf(item: PermissionChecklist.Item): Int = when (item) {
     PermissionChecklist.Item.CONTACTS -> R.drawable.ic_shell_contacts
     PermissionChecklist.Item.PLACE_CALLS -> R.drawable.ic_shell_call
 }
-
-private fun tileOf(item: PermissionChecklist.Item): Color = when (item) {
-    PermissionChecklist.Item.NEARBY -> ShellColors.TilePrivacy
-    PermissionChecklist.Item.NOTIFICATIONS -> ShellColors.TileAlerts
-    PermissionChecklist.Item.MESSAGES, PermissionChecklist.Item.SEND_TEXTS -> ShellColors.TileMessages
-    PermissionChecklist.Item.CALL_HISTORY, PermissionChecklist.Item.PLACE_CALLS -> ShellColors.TileCalls
-    PermissionChecklist.Item.CONTACTS -> ShellColors.TileContacts
-}
-
