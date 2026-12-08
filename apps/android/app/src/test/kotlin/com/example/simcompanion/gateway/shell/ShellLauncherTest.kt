@@ -194,7 +194,8 @@ class ShellLauncherTest {
         assumeTrue(!development)
         assertNull("ShellActivity in ${BuildConfig.FLAVOR}", activity(shell))
         assertNull("the shell's launcher alias in ${BuildConfig.FLAVOR}", activity(alias))
-        assertEquals(listOf(MainActivity::class.java.name), launchers())
+        // MainActivity keeps its LAUNCHER filter (the lab flavor adds its own LabActivity entry next to it).
+        assertTrue("MainActivity among ${launchers()}", MainActivity::class.java.name in launchers())
         assertTrue(activity(MainActivity::class.java.name)!!.children("meta-data").none { it.android("name") == "android.app.shortcuts" })
         assertNull(manifest.children("application").single().android("localeConfig"))
     }
