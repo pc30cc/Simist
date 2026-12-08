@@ -155,6 +155,11 @@ jobs:
         run: |
           cd apps/android
           ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' --tests 'com.example.simcompanion.gateway.shell.ShellLauncherTest' :app:assembleLabDebug
+      - name: WS-SELFADB S2 pairing + connect client (unit tests, then interop with the real platform-tools adb)
+        run: |
+          cd apps/android
+          ./gradlew --max-workers=2 :selfadb:test :selfadb:interopTest
+          python3 -I ../../scripts/selfadb/spake2_reference.py --check
       - name: LAB-001 isolation check (no lab/helper/hidden-API symbols in the development variants)
         run: scripts/check-lab-isolation.sh
       - name: BAT-1 release-clean check (no battery-run history, series or exact-alarm permission in developmentRelease)
@@ -167,6 +172,7 @@ jobs:
           path: |
             apps/android/app/build/test-results/
             apps/android/app/build/reports/
+            apps/android/selfadb/build/test-results/
           retention-days: 7
           if-no-files-found: ignore
 

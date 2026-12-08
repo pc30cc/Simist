@@ -24,6 +24,8 @@ include(":synthrun")
 // Kotlin binding of the Rust secure-session spike (ADR-0005 candidate A, PROPOSED). Its tests build
 // the host library with cargo first; nothing else depends on it yet.
 include(":securesession")
+// WS-SELFADB S2: the gateway's on-device ADB pairing + connect client (protocol only; host-tested with the real adb).
+include(":selfadb")
 
 // The Android application needs an Android SDK. It is included only when one is
 // configured, and scripts/build-android.sh FAILS (exit 3) instead of silently skipping

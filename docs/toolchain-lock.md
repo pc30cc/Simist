@@ -67,6 +67,12 @@ Foundation. A Linux pass is never reported as an iOS build.
 - JNA **5.19.1** (`apps/android/gradle/libs.versions.toml`) — the `:securesession` JVM module (Kotlin binding).
 - ZXing core **3.5.4** (`apps/android/gradle/libs.versions.toml`, Maven Central, Apache-2.0) — the gateway draws the
   PB1 pairing QR (ADR-0007, PROPOSED; encoder only, error correction M). Verified 2026-12-04: resolves, compiles.
+- EdDSA-Java **0.3.0** (`net.i2p.crypto:eddsa`, `libs.versions.toml`, Maven Central, CC0) — edwards25519 group
+  arithmetic for the `:selfadb` SPAKE2 port (WS-SELFADB S2). Verified 2026-12-08: resolves, compiles, the port pairs
+  with the real platform-tools adb 1.0.41 (37.0.3) and matches `scripts/selfadb/spake2_reference.py`.
+- Bouncy Castle **1.87** (`bctls-jdk18on`, `bcpkix-jdk18on`; `:selfadb` **tests only**) — TLS 1.3 with RFC 8446
+  exporters on the JVM (BC JSSE exposes exporters only on JDK 25, so the tests use BC's low-level TLS API).
+  Verified 2026-12-08.
 - Mac (owner's, x86_64): rustup-installed Rust **1.97.0** (minimal profile) isolated in `~/simist-work/rust`
   (`RUSTUP_HOME`, `CARGO_HOME` there; `--no-modify-path`, no admin rights; rustup-init sha256 compared with the
   `.sha256` file served next to it on static.rust-lang.org, an integrity check only), targets x86_64-apple-darwin,

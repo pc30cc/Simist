@@ -185,6 +185,11 @@ brand_suite() {
   ( cd "$WT" && python3 -I scripts/brand/validate.py --self-test && python3 -I scripts/brand/validate.py --all ) \
     >/dev/null 2>&1
 }
+# WS-SELFADB S2: the gateway's own ADB pairing + connect client (`:selfadb`, pure JVM). The interop with the real adb is
+# a separate task (`:selfadb:interopTest`) and is not part of this smoke.
+selfadb_suite() {
+  ( cd "$WT/apps/android" && env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --no-daemon -q :selfadb:test >/dev/null 2>&1 )
+}
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
@@ -2283,6 +2288,24 @@ MUTATIONS=(
   "NS33|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|changes?.read()||swift_suite"
   "NS34|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|for ref in missedCallRefs { read.noteMissedCall(ref) }||swift_suite"
   "NS35|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|read.callLogSynced()||swift_suite"
+  # WS-SELFADB S2 (CALL-AUDIO-2): the adb pairing protocol drifts from AOSP/BoringSSL — the SPAKE2 transcript without
+  # the password hash, no cofactor clearing of our scalar, the password-scalar hack dropped (the pinned vector,
+  # reproduced by scripts/selfadb/spake2_reference.py, catches all three) ...
+  "SA1|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/crypto/Spake2.kt|        sha.updateWithLengthPrefix(passwordHash)||selfadb_suite"
+  "SA2|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/crypto/Spake2.kt|        leftShift3(reduced)||selfadb_suite"
+  "SA3|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/crypto/Spake2.kt|        applyPasswordScalarHack(w)||selfadb_suite"
+  # ... the exporter label without adb's trailing NUL, the client named as the server ...
+  "SA4|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/pair/PairingSession.kt|\"adb-label\\u0000\"|\"adb-label\"|selfadb_suite"
+  "SA5|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/pair/PairingSession.kt|Role.CLIENT -> Spake2(Spake2Role.ALICE, CLIENT_NAME, SERVER_NAME, random)|Role.CLIENT -> Spake2(Spake2Role.ALICE, SERVER_NAME, CLIENT_NAME, random)|selfadb_suite"
+  # ... the GCM nonce counter big-endian, an empty pairing payload accepted ...
+  "SA6|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/pair/PairingCipher.kt|n[i] = (s and 0xff).toByte()|n[11 - i] = (s and 0xff).toByte()|selfadb_suite"
+  "SA7|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/pair/PairingPacket.kt|len == 0L|len < 0L|selfadb_suite"
+  # ... the adb public key's n0inv not negated, an adb message with a bad magic read, adbd's legacy AUTH not refused as
+  # "not paired", a pinned adbd certificate not compared.
+  "SA8|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/key/AdbPublicKey.kt|val n0inv = TWO_32.subtract(n.mod(TWO_32).modInverse(TWO_32))|val n0inv = n.mod(TWO_32).modInverse(TWO_32)|selfadb_suite"
+  "SA9|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbMessage.kt|if (getU32(h, 20) != command xor -1) throw AdbProtocolException(\"bad magic for \${commandName(command)}\")||selfadb_suite"
+  "SA10|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnection.kt|AdbMessage.A_AUTH -> throw AdbNotAuthorizedException(\"adbd asked for legacy RSA AUTH, not TLS\")|AdbMessage.A_AUTH -> throw AdbProtocolException(\"auth\")|selfadb_suite"
+  "SA11|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/tls/AdbTls.kt|is ServerTrust.Pinned -> if (!MessageDigest.isEqual(spkiSha256(leaf), trust.spkiSha256)) {|is ServerTrust.Pinned -> if (false) {|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
@@ -2292,7 +2315,7 @@ if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr 
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite brand_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite brand_suite selfadb_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

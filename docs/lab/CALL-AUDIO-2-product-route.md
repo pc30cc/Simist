@@ -83,6 +83,11 @@ SIM-phone app, our own code):
 | 7 | Honest status model | `gateway/selfadb/model` | the state machine → the home card (see §7) | — |
 | 8 | Flavour packaging + release-clean | `app/build.gradle.kts`, `scripts/check-release-clean.sh` | the whole thing (build + the check) | — |
 
+**S2 placement (2026-12-08):** components 2–4's protocol code is the pure-JVM module `apps/android/selfadb`
+(`com.example.simcompanion.selfadb.{crypto,pair,key,tls,client}`), tested on any host and against the real adb;
+only the thin Android adapters (NsdManager discovery, the Conscrypt exporter lambda for `SslSocketPairingChannel`,
+key storage) live in `:app` under `gateway/selfadb/…`, added with the product flavour in S5.
+
 The product helper is a **rename and hardening** of the existing `apps/android/labhelper` (`HelperMain`, `CallAudio`,
 `ToneDetector`, `Frames`, `HelperAuth`, `PeerUid`, `CaptureBacklogGuard`). The lab keeps its copy and its USB-only
 entry point; the product gets its own entry point, its own nice-name, and a framed PCM/control protocol to the app (the
@@ -100,9 +105,9 @@ ADR-0011's R9 "forbidden" list was written when R9 was lab-only. D39 moves R9 in
   phones only, over the authenticated Noise link.
 - **Disclosure.** The onboarding, the Settings screen and the help/licences page state in plain language what turning on
   Wireless debugging means on the user's phone, and that it is a security-posture change on **their own** device.
-- **Reboot re-enable** (`WRITE_SECURE_SETTINGS`, `settings put global adb_wifi_enabled`): **opt-in, disclosed,
-  default-off**, reversible from inside the app. iTell re-enables automatically; we offer that as a choice the user can
-  see and switch off, and the default is **prompt the user** until the owner decides otherwise (open decision, §9).
+- **Reboot re-enable** (`WRITE_SECURE_SETTINGS`, `settings put global adb_wifi_enabled`): **automatic, like iTell**
+  (owner decision 2026-12-08, §9 item 1), **disclosed** in onboarding and help, and **reversible** from inside the app
+  with a switch. The first enablement stays the user's.
 - **Supported-phone honesty.** The supported set is enumerated (spec §30); an unsupported phone gets a clear state.
 
 ### Still forbidden (unchanged from ADR-0011 and CLAUDE.md)
@@ -167,7 +172,7 @@ No state ever claims audio is flowing unless the helper confirms it is.
 ## 10. Workstream steps (WS-SELFADB, maps to BACKLOG)
 
 - **S1 — design.** This document + ADR-0011 Revision 1. *(this change)*
-- **S2 — on-device pairing + ADB client**, host-tested (components 2–4 of §4).
+- **S2 — on-device pairing + ADB client**, host-tested (components 2–4 of §4). *Done on the host — §11.*
 - **S3 — product helper + lifecycle service + reconnect across reboot** (components 5–6).
 - **S4 — audio path**: wire the helper's PCM frames into the existing Opus / `MediaSendQueue` / `CallAudioEngine` /
   LK1 MEDIA plumbing.
@@ -176,6 +181,41 @@ No state ever claims audio is flowing unless the helper confirms it is.
 - **S6 — the product UI becomes the default** (D21 lift): the shell is the app, the debug/developer scaffolding is out
   of the shipping variants.
 - **S7 — device runs with the owner** (D19); then store-prep up to the owner-only boundary (§9 items 2–5).
+
+## 11. S2 result (2026-12-08) — what is proven and what only the device can prove
+
+**Built** (`apps/android/selfadb`, pure JVM, AUTOMATED_TEST_VERIFIED on the host):
+
+- `crypto/Spake2` — BoringSSL's SPAKE2 (edwards25519, password-scalar hack on) ported to Kotlin over EdDSA-Java's
+  ref10 arithmetic; `crypto/HkdfSha256`.
+- `pair/` — `PairingSession` (client = Alice, server = Bob; exporter `"adb-label\0"`, 64 bytes, appended to the
+  code), `PairingPacket` (6-byte header, 1..16384 payload), `PeerInfo` (8192 bytes), `PairingCipher` (HKDF →
+  AES-128-GCM, little-endian counter nonces), `PairingQr` (`WIFI:T:ADB;S:…;P:…;;`, the format AOSP Settings
+  `AdbQrCode` parses), `AdbMdns` service types.
+- `key/` — `AdbPublicKey` (the 524-byte `android_pubkey` struct + `base64 label` line), `SelfSignedCertificate` (the
+  AOSP `x509_generator` certificate, built with a small DER writer: Android has no public certificate builder).
+- `tls/` — `AdbTls` (TLS 1.3 only, always present our one key, accept any adbd certificate or one pinned at pairing),
+  `SslSocketPairingChannel` (JSSE socket + injected exporter; on Android `SSLSockets.exportKeyingMaterial`).
+- `client/` — `AdbMessage` (24-byte header codec), `AdbConnection`/`AdbStream` (CNXN → A_STLS → TLS → device CNXN;
+  `exec:` streams with OKAY flow control; legacy AUTH refused as "not paired").
+
+**Proven on the host:**
+
+1. The real platform-tools `adb pair` (BoringSSL SPAKE2 as Alice) **paired with our pairing session** acting as adbd
+   ("Successfully paired to 127.0.0.1:… [guid=adb-SCINTEROP-gw01]"); the key line it sent equals its `adbkey.pub`,
+   and our encoder rebuilds that line from its private key file byte for byte; a wrong code fails on both sides.
+2. The SPAKE2 vector pinned in `Spake2VectorTest` is reproduced by an **independent** Python implementation
+   (`scripts/selfadb/spake2_reference.py --check`, plain integers, no shared code).
+3. The real `adb connect` + `exec-out`/`shell` work against our test adbd (`FakeAdbd`: STLS, TLS 1.3 with client
+   certificate, banner, streams) and an unknown key gets no device — and our `AdbConnection` passes the same flows
+   against that fake (plus pinning, AUTH refusal, 300 KB through a `cat` stream).
+
+**Only the device can prove (S7, with the owner):** that Conscrypt's `SSLSockets.exportKeyingMaterial` passes adb's
+label with its trailing NUL unchanged; that the gateway reaches its own adbd pairing and connect ports on
+`127.0.0.1` (or its own Wi-Fi address) and finds them with `NsdManager`; that Settings' "Pair device with QR code"
+accepts our QR; whether adbd presents the **same** certificate on the pairing and connect ports (if yes, pinning it
+is the "adb proof"; if not, the proof falls back to the paired-key check plus the local-only address); our client
+against the real adbd (the fake is checked against the real adb host, not against adbd).
 
 ## Appendix A — iTell's iOS app, read from the device (2026-12-08)
 
