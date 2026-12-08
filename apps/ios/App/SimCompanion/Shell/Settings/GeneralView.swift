@@ -128,11 +128,11 @@ private struct ContactNamesCard: View {
             .tint(ShellTheme.accent)
             .disabled(names.busy)
             Text(shell: setting.note)
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
             if let issue = setting.issue {
                 Text(shell: issue)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textPrimary)
             }
         }
