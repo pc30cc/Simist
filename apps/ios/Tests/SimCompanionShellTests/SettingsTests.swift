@@ -8,6 +8,7 @@
 
 import Foundation
 import SimCompanionCommands
+import SimCompanionPhone
 import SimCompanionProtocol
 import SimCompanionShell
 import Testing
@@ -257,6 +258,22 @@ import Testing
         // "en" does not catch "eo", nor "fa" "ff".
         #expect(ShellLanguage.of(localization: "eo") == nil)
         #expect(ShellLanguage.of(localization: "ff") == nil)
+    }
+
+    @Test func namesFromContactsSayWhyTheyCannotBeReadOnlyWhileOn() {
+        for access in LocalContactsAccess.allCases {
+            #expect(ContactNamesSetting(on: false, access: access).issue == nil, "off: nothing to explain")
+            #expect(!ContactNamesSetting(on: false, access: access).isOn)
+        }
+        #expect(ContactNamesSetting(on: true, access: .allowed).issue == nil)
+        #expect(ContactNamesSetting(on: true, access: .notAsked).issue == nil, "iOS is asking")
+        #expect(ContactNamesSetting(on: true, access: .denied).issue == .generalContactNamesDenied)
+        #expect(ContactNamesSetting(on: true, access: .restricted).issue == .generalContactNamesRestricted)
+        #expect(ContactNamesSetting(on: true, access: .limited).issue == .generalContactNamesLimited)
+        let setting = ContactNamesSetting(on: true, access: .allowed)
+        let keys: [ShellKey] = [setting.title, setting.toggle, setting.note, .generalContactNamesDenied,
+                                .generalContactNamesRestricted, .generalContactNamesLimited]
+        #expect(Set(keys).count == keys.count && keys.allSatisfy { $0.placeholders.isEmpty })
     }
 }
 

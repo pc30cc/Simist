@@ -17,6 +17,8 @@
 // - NF-2, owner decision D27 (NATIVE-FEEL §9 Q1): "Reply from the Lock Screen without unlocking". Off until the person
 //   turns it on after a warning (`NotificationRoutes.lockScreenReplyDefault`); off, iOS asks for an unlock before a
 //   Reply from a text notification runs. Kept like switches 1 and 2: a preference of this iPhone, not reset at Unpair.
+// - Names from this iPhone's own Contacts (spec §18, `ContactNamesPolicy`): off until the person turns it on on the
+//   shell's General page, where iOS then asks for Contacts access. A preference of this iPhone, not reset at Unpair.
 // Only Bools are stored, under the keys below; nothing about a call, a contact, a number or a name.
 
 import Foundation
@@ -60,6 +62,8 @@ public struct IntegrationSettings {
     public static let contactsProviderDisablePendingKey = "sc_d22_contacts_provider_disable_pending_v1"
     /// NF-2 (D27): "Reply from the Lock Screen without unlocking".
     public static let lockScreenReplyKey = "sc_nf2_lock_screen_reply_v1"
+    /// Names from this iPhone's own Contacts for the Android phone's numbers (spec §18).
+    public static let contactNamesKey = "sc_contact_names_v1"
 
     public let store: KeyValueStore
 
@@ -134,6 +138,12 @@ public struct IntegrationSettings {
     public var lockScreenReply: Bool {
         get { store.object(forKey: Self.lockScreenReplyKey) as? Bool ?? NotificationRoutes.lockScreenReplyDefault }
         nonmutating set { store.set(newValue, forKey: Self.lockScreenReplyKey) }
+    }
+
+    /// Names from this iPhone's own Contacts (`ContactNamesPolicy`): off unless the person turned it on.
+    public var contactNames: Bool {
+        get { flag(Self.contactNamesKey) }
+        nonmutating set { store.set(newValue, forKey: Self.contactNamesKey) }
     }
 
     /// The call plan's policy. [mediaRoute]: whether a call's audio can run on this iPhone (ADR-0010 Amendment 1; the

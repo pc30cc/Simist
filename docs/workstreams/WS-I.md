@@ -86,6 +86,16 @@ stays on the Android phone. WS-A sets the hook and starts/stops its engine there
 ### 2.5 Messages
 - Conversations are keyed by `PhoneFormat.matchKey(address)` (last ten digits of a number; an alphanumeric sender
   lower-cased) so `+1 000 000 0001` and `0000000001` are one thread. Memory only.
+- **Names** (since `claude/ios-contact-name`, 2026-12-08) are not found by that key: `ConversationStore.name(for:)`
+  asks `ContactNameIndex` (`ContactNumberMatch`), first over the Android phone's contacts, then over this iPhone's own
+  Contacts while "Use names from this iPhone's Contacts" is on (shell Settings > General; spec §18, off by default,
+  iOS asks for access only then; PRIVACY_DATA_MAP C27). Digits of any script are folded to ASCII and separators
+  dropped; a strong match is the same international number (`+`, `00` or the region's own international prefix, a
+  national number expanded with the region's country code, the NANP 10-digit form) or the same digits as written; a
+  weak match (the national significant number of a trunk-0 region, at least 9 digits) names a number only when one
+  name has it and no strong match exists. Never a shared suffix alone: two country codes with the same national
+  digits never match, and a short code (6 digits or fewer) matches only exactly. The region is this iPhone's (the
+  protocol carries no SIM country yet).
 - **Send:** one `sendSms` per tap (new operation id; the client never resends); the field is cleared on success, so a
   second tap cannot send the same text by accident; the button is disabled while the text is not sendable, the link is
   not connected, or the gateway does not list `SMS_SEND`. The SIM: chosen, else the gateway's SMS default, else its

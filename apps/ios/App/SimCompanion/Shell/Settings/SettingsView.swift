@@ -105,7 +105,8 @@ private struct SettingsDestination: View {
         case .androidPhone: AndroidPhoneView(model: model)
         case .simCards: SimCardsView(model: model)
         case .copiedData: CopiedDataView(model: model)
-        case .general: GeneralView(context: model.source.featureContext)
+        case .general:
+            GeneralView(context: model.source.featureContext, names: model.mode == .live ? model.phone?.contactNames : nil)
         case .help: HelpView(model: model, leave: leave)
         case .about: AboutView(model: model)
         case .licences: LicencesView()

@@ -195,12 +195,14 @@ public struct ContactsPresenter: Equatable, Sendable {
         return out
     }
 
-    /// The contact a number belongs to (same last ten digits, `PhoneFormat.matchKey`), for a row's info button.
-    public static func contact(matching number: String, in contacts: [SCv1_Contact]) -> SCv1_Contact? {
+    /// The contact a number belongs to, for a row's info button: the first with the same number, as the row's name was
+    /// found (`ContactNumberMatch`; national numbers under [region], the iPhone's; never a shared suffix alone).
+    public static func contact(matching number: String, in contacts: [SCv1_Contact],
+                               region: String? = nil) -> SCv1_Contact? {
         guard !number.isEmpty else { return nil }
-        let key = PhoneFormat.matchKey(number)
-        guard key.hasPrefix("n:"), key.count > 2 else { return nil }
-        return contacts.first { $0.phones.contains { PhoneFormat.matchKey(ConversationStore.dialPart($0.number)) == key } }
+        return ContactNumberMatch.first(matching: number, region: region, in: contacts,
+                                        numbers: { $0.phones.map { ConversationStore.dialPart($0.number) } },
+                                        name: ConversationStore.title)
     }
 
     func row(_ c: SCv1_Contact, context: ListContext) -> ContactRow {

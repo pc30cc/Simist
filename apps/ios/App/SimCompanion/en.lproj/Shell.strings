@@ -414,6 +414,12 @@
 "general.notifications.off" = "Off";
 "general.notifications.not_asked" = "Not asked yet";
 "general.notifications.note" = "Message notifications come from this app. Change them in the Settings app.";
+"general.contact_names" = "Names from Contacts";
+"general.contact_names.toggle" = "Use names from this iPhone's Contacts";
+"general.contact_names.note" = "A number from your Android phone that has no name there gets the name it has in this iPhone's Contacts app. The names stay on this iPhone: nothing is copied or sent.";
+"general.contact_names.denied" = "This app can't read your contacts. Allow Contacts on this app's page in the Settings app.";
+"general.contact_names.restricted" = "Contacts can't be read: access is restricted on this iPhone.";
+"general.contact_names.limited" = "Only the contacts you chose for this app give names. You can choose more in the Settings app.";
 "help.check.title" = "Connection check";
 "help.check.round_trip" = "Last round trip";
 "help.check.next" = "Next step";

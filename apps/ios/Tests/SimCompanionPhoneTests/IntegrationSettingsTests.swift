@@ -33,9 +33,28 @@ import Testing
     @Test func theKeysAreNewAndDistinct() {
         let keys = [IntegrationSettings.systemCallScreenKey, IntegrationSettings.phoneRecentsKey,
                     IntegrationSettings.setupAnsweredKey, IntegrationSettings.legacyPhoneRecentsKey,
-                    IntegrationSettings.lockScreenReplyKey]
+                    IntegrationSettings.lockScreenReplyKey, IntegrationSettings.contactsProviderKey,
+                    IntegrationSettings.contactsProviderDisablePendingKey, IntegrationSettings.contactNamesKey]
         #expect(Set(keys).count == keys.count)
         #expect(IntegrationSettings.legacyPhoneRecentsKey == "callsInPhoneRecents")
+    }
+
+    @Test func namesFromThisIPhonesContactsAreOffUntilThePersonTurnsThemOn() {
+        let store = MemoryKeyValueStore()
+        let s = IntegrationSettings(store: store)
+        #expect(!s.contactNames)
+        s.contactNames = true
+        #expect(s.contactNames)
+        #expect(store.values.count == 1, "one Bool, under its own key")
+        #expect(store.object(forKey: IntegrationSettings.contactNamesKey) as? Bool == true)
+        s.contactNames = false
+        #expect(!s.contactNames)
+        // Anything but a stored Bool reads as off.
+        #expect(!IntegrationSettings(store: MemoryKeyValueStore([IntegrationSettings.contactNamesKey: "yes"])).contactNames)
+        #expect(!IntegrationSettings(store: MemoryKeyValueStore([IntegrationSettings.contactNamesKey: 1])).contactNames)
+        // The other switches are untouched.
+        s.contactNames = true
+        #expect(!s.systemCallScreen && !s.contactsProvider && !s.lockScreenReply)
     }
 
     @Test func switchTwoWorksOnlyWhileSwitchOneIsOn() {
@@ -153,5 +172,34 @@ import Testing
         s.systemCallScreen = false
         #expect(f.refresh(s, protectedDataAvailable: true, mediaRoute: true)
                 == SwitchFollower.Applied(policy: CallKitPolicy(systemCallScreen: false, mediaRoute: true), recents: false))
+    }
+}
+
+/// Names from this iPhone's own Contacts (spec §18): iOS is asked only when the person turns the switch on.
+@Suite struct ContactNamesPolicyTests {
+    @Test func offHoldsNoNamesWhateverIOSAllows() {
+        for access in LocalContactsAccess.allCases {
+            #expect(ContactNamesPolicy.step(on: false, access: access) == .clear)
+            #expect(ContactNamesPolicy.step(on: false, access: access, turnedOn: true) == .clear)
+        }
+    }
+
+    @Test func iOSIsAskedOnlyRightAfterThePersonTurnsItOn() {
+        #expect(ContactNamesPolicy.step(on: true, access: .notAsked, turnedOn: true) == .askAccess)
+        // At launch, on return to the app, after a Contacts change: never a question.
+        #expect(ContactNamesPolicy.step(on: true, access: .notAsked) == .clear)
+        // Once answered, turning it on again never asks again (iOS would not show it either).
+        #expect(ContactNamesPolicy.step(on: true, access: .denied, turnedOn: true) == .clear)
+        #expect(ContactNamesPolicy.step(on: true, access: .restricted, turnedOn: true) == .clear)
+    }
+
+    @Test func namesAreReadWhileOnAndAllowed() {
+        for turnedOn in [false, true] {
+            #expect(ContactNamesPolicy.step(on: true, access: .allowed, turnedOn: turnedOn) == .read)
+            #expect(ContactNamesPolicy.step(on: true, access: .limited, turnedOn: turnedOn) == .read)
+            #expect(ContactNamesPolicy.step(on: true, access: .denied, turnedOn: turnedOn) == .clear)
+            #expect(ContactNamesPolicy.step(on: true, access: .restricted, turnedOn: turnedOn) == .clear)
+        }
+        #expect(LocalContactsAccess.allCases.filter(\.canRead) == [.allowed, .limited])
     }
 }

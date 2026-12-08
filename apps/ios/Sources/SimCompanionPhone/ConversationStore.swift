@@ -145,8 +145,18 @@ public final class ConversationStore {
     private var noticedCalls: [Data] = []
     /// The Android phone's contacts (`contacts_page`), by gateway id. Memory only, never logged.
     public private(set) var contacts: [UInt64: SCv1_Contact] = [:]
-    /// `PhoneFormat.matchKey` of each stored number → the contact's name.
-    private var names: [String: String] = [:]
+    /// The Android phone's contacts by number (`ContactNumberMatch`, under `numberRegion`).
+    private var names = ContactNameIndex()
+    /// This iPhone's own Contacts by number (`setLocalNames`): read only when the person turned that on (the App's
+    /// `ContactNamesSwitch`), consulted after the Android phone's contacts. Not a copy of the Android phone's data, so
+    /// `clear()` keeps it; the sample phone's store never has any. Memory only, never logged.
+    public private(set) var localNames = ContactNameIndex()
+    /// The country whose national numbering applies to numbers written without a country code, for the name lookups
+    /// (`ContactNumberMatch`): this iPhone's region (the App sets it; the Android phone's SIM country is not in the
+    /// protocol). Nil: national numbers have no country. Setting another value indexes the contacts again.
+    public var numberRegion: String? {
+        didSet { if numberRegion != oldValue { reindexNames() } }
+    }
 
     /// At most this many recovered messages get a notice each in one session: the newest of each recovery, by gateway id,
     /// while the session has room. The others are counted in the session's one summary notice. A recovery is posted once,
@@ -1157,10 +1167,18 @@ public final class ConversationStore {
 
     // MARK: Contacts
 
-    /// The name the Android phone's contacts give [number], if one matches (same last ten digits).
+    /// The name for [number]: the Android phone's contacts first, then this iPhone's own (`localNames`, when the person
+    /// turned them on); nil when no contact has the number (`ContactNumberMatch`: the same number in any notation,
+    /// national numbers under `numberRegion`; never a shared suffix alone).
     public func name(for number: String) -> String? {
         guard !number.isEmpty else { return nil }
-        return names[PhoneFormat.matchKey(number)]
+        return names.name(for: number) ?? localNames.name(for: number)
+    }
+
+    /// This iPhone's own contact names (`localNames`), read by the App while the person has that turned on; an empty
+    /// index when it is off or Contacts access is not given.
+    public func setLocalNames(_ index: ContactNameIndex) {
+        localNames = index
     }
 
     /// Contacts for the list: starred first, then by name.
@@ -1184,22 +1202,22 @@ public final class ConversationStore {
         String(stored.split(whereSeparator: { $0 == "," || $0 == ";" }).first ?? "")
     }
 
+    /// The name index of the Android phone's contacts, lowest gateway id first. A contact with neither a name nor an
+    /// organization names no number (its title would be one of its numbers, maybe not the one shown).
     private func reindexNames() {
-        names.removeAll()
-        for c in contacts.values.sorted(by: { $0.id < $1.id }) {
-            let t = Self.title(c)
-            for ph in c.phones {
-                let key = PhoneFormat.matchKey(Self.dialPart(ph.number))
-                if key.hasPrefix("n:"), key.count > 2, names[key] == nil { names[key] = t }
-            }
+        let entries = contacts.values.sorted(by: { $0.id < $1.id }).compactMap { c -> ContactNameIndex.Entry? in
+            let name = c.displayName.isEmpty ? c.organization : c.displayName
+            return name.isEmpty ? nil : ContactNameIndex.Entry(name: name, numbers: c.phones.map { Self.dialPart($0.number) })
         }
+        names = ContactNameIndex(entries, region: numberRegion)
     }
 
-    /// Unpair, a new pairing, or "delete local data": everything goes, the stored SMS notice mark and NF-3's read marks
-    /// too (the app sets the badge to 0).
+    /// Unpair, a new pairing, or "delete local data": everything the Android phone gave goes, the stored SMS notice mark
+    /// and NF-3's read marks too (the app sets the badge to 0). This iPhone's own contact names (`localNames`) stay: they
+    /// are no copy of the Android phone's data.
     public func clear() {
         contacts.removeAll()
-        names.removeAll()
+        names = ContactNameIndex(region: numberRegion)
         messages.removeAll()
         backlog.removeAll()
         outgoing.removeAll()
