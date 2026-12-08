@@ -77,11 +77,11 @@
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/DialerActivity.kt",
-      "sha256": "dcb00cd02f4b2edfac2b04def2f2c2ee0ce2ddbc0da5e0ac02bd45d05197c1ec"
+      "sha256": "86a935243f9de0ee85fab5f1c41ef86c145471f4702ea9528ff1ea7453c6ebc6"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/InCallActivity.kt",
-      "sha256": "d5567a93e7a2963bdb516ba16c3eb8d477c418cd840ae9fd7b8ac1faea369520"
+      "sha256": "db044cbda6360470b879c45760f21f6fdf121caaf5e4baed47d6be96c1b75718"
     },
     {
       "path": "apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/LabActivity.kt",
@@ -1851,6 +1851,20 @@
       "from": "03f019c08489f00054b5c6cda43c2a71ab2cf4bc665d42fb3e9bc3279eaac298",
       "to": "358b6ae11a60c6a28f34c4ad1064d9ea4942b3b1f8f481d8db1d84839bf09116",
       "reason": "owner handover 2026-12-08: BootReceiver also listens for MY_PACKAGE_REPLACED (an app update ended the running session and nothing started it again until a reboot); the LinkTestService and BootReceiver declarations, their attributes and permissions are otherwise unchanged; the receiver's lines say 'after app update', so lk1-background-report.py's 'start: after boot' lines still count reboots only",
+      "date": "2026-12-08"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/DialerActivity.kt",
+      "from": "dcb00cd02f4b2edfac2b04def2f2c2ee0ce2ddbc0da5e0ac02bd45d05197c1ec",
+      "to": "86a935243f9de0ee85fab5f1c41ef86c145471f4702ea9528ff1ea7453c6ebc6",
+      "reason": "Owner 2026-12-08: the dial pad takes the shell's type scale (Vazirmatn and taller lines in Persian); no run text quotes the changed lines",
+      "date": "2026-12-08"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/telephony/ui/InCallActivity.kt",
+      "from": "d5567a93e7a2963bdb516ba16c3eb8d477c418cd840ae9fd7b8ac1faea369520",
+      "to": "db044cbda6360470b879c45760f21f6fdf121caaf5e4baed47d6be96c1b75718",
+      "reason": "Owner 2026-12-08: the in-call screen takes the shell's type scale (Vazirmatn and taller lines in Persian); no run text quotes the changed lines",
       "date": "2026-12-08"
     }
   ]

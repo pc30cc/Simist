@@ -19,8 +19,9 @@ import androidx.compose.ui.unit.dp
  * Android itself; docs/product/ANDROID-MATERIAL-SHELL.md). Standard Material 3 as Android's own apps use it: the phone's
  * dynamic colours ([ShellScheme]; Android 12 and later, always there at minSdk 33), light or dark as the phone's own
  * setting says ([isSystemInDarkTheme]; a change recreates the activity), and the Material type scale with taller lines
- * for Arabic and Persian ([ShellType]). Only ShellActivity uses it; MainActivity, DiagnosticsScreen,
- * DialerActivity and InCallActivity keep their own system light/dark themes.
+ * for Arabic and Persian, and Vazirmatn for Persian ([ShellType]). Only ShellActivity uses this theme; MainActivity,
+ * DiagnosticsScreen, DialerActivity and InCallActivity keep their own system light/dark colours, and DialerActivity and
+ * InCallActivity take the same type scale ([ShellType.forLanguage]).
  */
 @Composable
 fun ShellTheme(content: @Composable () -> Unit) {
@@ -28,7 +29,7 @@ fun ShellTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = remember(context, dark) { ShellScheme.colorScheme(context, dark) }
     val language = LocalConfiguration.current.locales[0].language
-    val typography = remember(language) { ShellType.typography(ShellType.needsTallLines(language)) }
+    val typography = remember(language) { ShellType.forLanguage(language) }
     MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }
 

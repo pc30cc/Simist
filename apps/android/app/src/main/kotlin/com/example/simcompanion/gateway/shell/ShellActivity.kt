@@ -116,6 +116,7 @@ class ShellActivity : ComponentActivity() {
         val device: DeviceStatus? = null,
         val batteryUnrestricted: Boolean? = null,
         val language: String? = null,
+        val languageChoice: ShellLanguage? = null,
     )
 
     /** The permissions Android offered a rationale for just before the pending request (PermissionChecklist.afterAnswer). */
@@ -163,6 +164,7 @@ class ShellActivity : ComponentActivity() {
                 device = e.device,
                 batteryUnrestricted = e.batteryUnrestricted,
                 language = e.language,
+                languageChoice = e.languageChoice,
                 versionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE,
             )
@@ -244,8 +246,10 @@ class ShellActivity : ComponentActivity() {
         openDevelopmentScreens = { developmentScreensIntent(this)?.let(::open) },
         openDialPad = { open(Intent(this, DialerActivity::class.java)) },
         openBatterySettings = { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
-        openLanguageSettings = {
-            open(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
+        chooseLanguage = { choice ->
+            // The app's own list (ShellLanguage), not Android's per-app page: that page offers Persian as Iran and
+            // Afghanistan (owner, 2026-12-08). Android recreates this activity in the new language by itself.
+            runCatching { getSystemService(LocaleManager::class.java)?.applicationLocales = ShellLanguage.localesFor(choice) }
         },
         refresh = { refresh() },
         leave = { finish() },
@@ -283,6 +287,9 @@ class ShellActivity : ComponentActivity() {
         val rationale = all.filter { shouldShowRequestPermissionRationale(it) }.toSet()
         val forGood = refusals().forGood
         val graph = runCatching { telephonyGraph() }.getOrNull()
+        val appLocale = runCatching {
+            getSystemService(LocaleManager::class.java)?.applicationLocales?.takeUnless { it.isEmpty }?.get(0)
+        }.getOrNull()
         env = Env(
             bluetoothOn = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }
                 .getOrDefault(false),
@@ -293,12 +300,11 @@ class ShellActivity : ComponentActivity() {
             batteryUnrestricted = runCatching {
                 getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName)
             }.getOrNull(),
-            // The language's own name as the system gives it, with no case change in code (docs/l10n/STYLE.md
-            // section 1; review L10N-R2-2): the four shipped names (D34) are already written in their own case.
-            language = runCatching {
-                getSystemService(LocaleManager::class.java)?.applicationLocales?.takeUnless { it.isEmpty }?.get(0)
-                    ?.let { it.getDisplayName(it) }
-            }.getOrNull(),
+            // The language's own name with no region (owner, 2026-12-08: «فارسی», not "فارسی (ایران)"): the four
+            // shipped names (D34) as ShellLanguage writes them, otherwise the system's name of the language alone, with
+            // no case change in code (docs/l10n/STYLE.md section 1; review L10N-R2-2).
+            language = appLocale?.let { ShellLanguage.of(it.toLanguageTag())?.endonym ?: it.getDisplayLanguage(it) },
+            languageChoice = appLocale?.let { ShellLanguage.of(it.toLanguageTag()) },
         )
     }
 }

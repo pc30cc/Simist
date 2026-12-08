@@ -166,7 +166,7 @@
     <string name="shell_settings_language">اللغة</string>
     <string name="shell_settings_language_system">مثل لغة الهاتف</string>
     <string name="shell_settings_diagnostics">التشخيص</string>
-    <string name="shell_settings_licences">تراخيص المصادر المفتوحة</string>
+    <string name="shell_settings_licences">إشعارات قانونية</string>
     <string name="shell_settings_about">حول التطبيق</string>
     <string name="shell_settings_version">الإصدار &#x2066;%1$s&#x2069; (%2$d)</string>
     <string name="shell_settings_developer">المطوّر</string>

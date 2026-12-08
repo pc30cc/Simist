@@ -1579,8 +1579,12 @@ MUTATIONS=(
   # Material's height (ShellMaterialThemeTest) ...
   "UM1|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellTheme.kt|fun choose(dark: Boolean): Choice = if (dark) Choice.DYNAMIC_DARK else Choice.DYNAMIC_LIGHT|fun choose(dark: Boolean): Choice = Choice.DYNAMIC_DARK|shell_suite"
   "UM2|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|private val TALL_SCRIPTS = setOf(\"ar\", \"fa\")|private val TALL_SCRIPTS = setOf(\"ar\")|shell_suite"
-  "UM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|fun TextStyle.taller() = copy(lineHeight = lineHeight * TALL_LINE_FACTOR)|fun TextStyle.taller() = copy(lineHeight = lineHeight)|shell_suite"
+  "UM3|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|fun TextStyle.tall() = copy(lineHeight = lineHeight * TALL_LINE_FACTOR)|fun TextStyle.tall() = copy(lineHeight = lineHeight)|shell_suite"
   "UM4|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|labelSmallEmphasized = t.labelSmallEmphasized.taller(),||shell_suite"
+  # ... Persian is drawn in the system font again instead of the bundled Vazirmatn (owner 2026-12-08;
+  # ShellMaterialThemeTest), or the app's language list names Persian with a region (ShellLanguageTest) ...
+  "UM12|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/theme/ShellType.kt|fun fontFor(language: String): FontFamily? = if (language == \"fa\") vazirmatn else null|fun fontFor(language: String): FontFamily? = null|shell_suite"
+  "UM13|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellLanguage.kt|    PERSIAN(\"fa\", \"فارسی\"),|    PERSIAN(\"fa\", \"فارسی (ایران)\"),|shell_suite"
   # ... the system bar icons stay light over the light page, as the D21 call forced them (ShellSystemBarsTest) ...
   "UM5|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|        enableEdgeToEdge()|        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))|shell_suite"
   # ... a failed link is shown in the attention colour, or linked not in the colour of what works (StatusToneTest) ...

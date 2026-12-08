@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +41,7 @@ import com.example.simcompanion.gateway.telephony.calls.CallScreenRules
 import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
 import com.example.simcompanion.gateway.telephony.calls.CallState
 import com.example.simcompanion.gateway.telephony.telephonyGraph
+import com.example.simcompanion.gateway.ui.theme.ShellType
 
 /**
  * The in-call screen the default-phone-app role requires (InCallService with IN_CALL_SERVICE_UI). Development UI:
@@ -55,7 +57,11 @@ class InCallActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handle(intent)
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            MaterialTheme(
+                colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
+                // The shell's type scale: Vazirmatn and taller lines in Persian, taller lines in Arabic (ShellType).
+                typography = ShellType.forLanguage(LocalConfiguration.current.locales[0].language),
+            ) {
                 Surface(modifier = Modifier.fillMaxSize()) { Screen() }
             }
         }
