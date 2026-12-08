@@ -26,7 +26,7 @@ public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
     case tour
     case help
     case about
-    /// The open-source licences (from Help and About).
+    /// The legal notices: the third-party parts' notices and licence terms (from Help and About).
     case licences
     /// Back to the development screens (debug builds only).
     case developer

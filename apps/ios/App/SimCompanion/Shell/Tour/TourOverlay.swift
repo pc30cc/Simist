@@ -147,7 +147,7 @@ private struct TourCard: View {
                         model.skipTour()
                     } label: {
                         Text(shell: TourScript.skip)
-                            .font(.headline)
+                            .font(.shell(.headline))
                             .frame(minWidth: ShellMetrics.touchMin, minHeight: ShellMetrics.touchMin)
                     }
                     .buttonStyle(.plain)
@@ -180,7 +180,7 @@ private struct TourStepText: View {
         VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
             if let position = progress.position {
                 Text(verbatim: TourScript.progress.localizedFormat(position.number, position.of))
-                    .font(.footnote.weight(.semibold))
+                    .font(.shell(.footnote, weight: .semibold))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
             Text(shell: step.title)
@@ -188,7 +188,7 @@ private struct TourStepText: View {
                 .foregroundStyle(ShellTheme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(shell: TourScript.body(step, outside: outside))
-                .font(.body)
+                .font(.shell(.body))
                 .foregroundStyle(ShellTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

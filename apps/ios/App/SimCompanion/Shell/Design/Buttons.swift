@@ -10,7 +10,7 @@ struct PrimaryGradientButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.shell(.headline))
             .multilineTextAlignment(.center)
             .foregroundStyle(isEnabled ? ShellTheme.buttonLabel : ShellTheme.buttonDisabledLabel)
             .padding(.horizontal, ShellMetrics.grid * 6)
@@ -54,7 +54,7 @@ struct SecondaryButton: View {
     var body: some View {
         let button = Button(role: role, action: action) {
             Text(shell: title)
-                .font(.headline)
+                .font(.shell(.headline))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
         }

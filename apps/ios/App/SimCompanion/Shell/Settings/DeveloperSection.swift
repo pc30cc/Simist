@@ -13,7 +13,7 @@ struct DeveloperSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
             Text(shell: .developerTitle)
-                .font(.footnote.weight(.semibold))
+                .font(.shell(.footnote, weight: .semibold))
                 .foregroundStyle(ShellTheme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             ShellCard {
@@ -24,7 +24,7 @@ struct DeveloperSection: View {
                 } icon: {
                     Image(systemName: "hammer")
                 }
-                .font(.footnote)
+                .font(.shell(.footnote))
                 .foregroundStyle(ShellTheme.textSecondary)
             }
         }

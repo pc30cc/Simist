@@ -42,7 +42,7 @@ struct ShellInTestingHeader: View {
 
     private func titleText(_ title: ShellKey) -> some View {
         Text(shell: title)
-            .font(.subheadline)
+            .font(.shell(.subheadline))
             .foregroundStyle(ShellTheme.textSecondary)
     }
 }

@@ -20,10 +20,10 @@ struct PreviewEntryView: View {
                         } icon: {
                             Image(systemName: "sparkles")
                         }
-                        .font(.body)
+                        .font(.shell(.body))
                         .foregroundStyle(ShellTheme.textPrimary)
                         Text(shell: .previewBack)
-                            .font(.subheadline)
+                            .font(.shell(.subheadline))
                             .foregroundStyle(ShellTheme.textSecondary)
                     }
                     PrimaryGradientButton(title: .previewOpenShell) { open(.live) }

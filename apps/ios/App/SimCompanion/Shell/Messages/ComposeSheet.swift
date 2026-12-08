@@ -43,7 +43,7 @@ struct ShellComposeSheet: View {
                     VStack(alignment: .leading, spacing: ShellMetrics.grid * 3) {
                         HStack(spacing: ShellMetrics.grid * 2) {
                             Text(shell: .composeTo)
-                                .font(.headline)
+                                .font(.shell(.headline))
                                 .foregroundStyle(ShellTheme.textSecondary)
                             TextField(text: $to, prompt: nil) {
                                 Text(shell: .composeTo)
@@ -62,7 +62,7 @@ struct ShellComposeSheet: View {
                                                                                style: .continuous))
                         if let name = context.name(to), !name.isEmpty {
                             Text(verbatim: name)
-                                .font(.subheadline)
+                                .font(.shell(.subheadline))
                                 .foregroundStyle(ShellTheme.textSecondary)
                         }
                         ForEach(suggestions) { suggestion in
@@ -78,7 +78,7 @@ struct ShellComposeSheet: View {
                         } icon: {
                             Image(systemName: "paperplane")
                         }
-                        .font(.footnote)
+                        .font(.shell(.footnote))
                         .foregroundStyle(ShellTheme.textSecondary)
                     }
                     .padding(.horizontal, ShellMetrics.screenMargin)
@@ -128,7 +128,7 @@ private struct ShellSuggestionRow: View {
                 Text(verbatim: ShellFormat.phoneType(suggestion.type))
                 Text(verbatim: PhoneFormat.display(suggestion.number, region: region))
             }
-            .font(.subheadline)
+            .font(.shell(.subheadline))
             .foregroundStyle(ShellTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin, alignment: .leading)
@@ -162,7 +162,7 @@ struct ShellComposer: View {
                 } icon: {
                     Image(systemName: "paperplane")
                 }
-                .font(.footnote)
+                .font(.shell(.footnote))
                 .foregroundStyle(ShellTheme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -200,7 +200,7 @@ struct ShellComposer: View {
                     Text(verbatim: ShellKey.composeParts.localizedFormat(parts.count))
                     Text(verbatim: ShellKey.composeCharactersLeft.localizedFormat(parts.remaining))
                 }
-                .font(.caption)
+                .font(.shell(.caption))
                 .foregroundStyle(ShellTheme.textSecondary)
             }
         }

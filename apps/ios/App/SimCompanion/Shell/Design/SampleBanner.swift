@@ -23,11 +23,11 @@ struct SampleBannerView: View {
             } icon: {
                 Image(systemName: "theatermasks.fill")
             }
-            .font(.footnote.weight(.semibold))
+            .font(.shell(.footnote, weight: .semibold))
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: exit) {
                 Text(shell: banner.exit)
-                    .font(.footnote.weight(.bold))
+                    .font(.shell(.footnote, weight: .bold))
                     .padding(.horizontal, ShellMetrics.grid * 3)
                     .frame(minHeight: ShellMetrics.touchMin)
                     .contentShape(Rectangle())

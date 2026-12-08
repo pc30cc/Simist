@@ -14,11 +14,11 @@ struct ShellEmptyStateView: View {
                 .foregroundStyle(ShellTheme.textTertiary)
                 .accessibilityHidden(true)
             Text(shell: state.title)
-                .font(.headline)
+                .font(.shell(.headline))
                 .foregroundStyle(ShellTheme.textPrimary)
             if let detail = state.detail {
                 Text(shell: detail)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
         }
@@ -38,11 +38,11 @@ struct ShellListNote: View {
         Label {
             VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
                 Text(shell: note.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.shell(.subheadline, weight: .semibold))
                     .foregroundStyle(ShellTheme.textPrimary)
                 if let detail = note.detail {
                     Text(shell: detail)
-                        .font(.footnote)
+                        .font(.shell(.footnote))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
             }
@@ -65,7 +65,7 @@ struct ShellReasonLine: View {
         } icon: {
             Image(systemName: "info.circle")
         }
-        .font(.footnote)
+        .font(.shell(.footnote))
         .foregroundStyle(ShellTheme.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

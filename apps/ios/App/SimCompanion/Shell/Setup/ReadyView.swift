@@ -76,7 +76,7 @@ struct AndroidPhoneCard: View {
             }
             if let detail = badge.detail {
                 Text(shell: detail)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
             switch source.card {
@@ -86,17 +86,17 @@ struct AndroidPhoneCard: View {
                 // Not linked: the values are the last report, not now (review H2).
                 if let note = source.card.lastReportedNote(badge: badge) {
                     Text(shell: note)
-                        .font(.footnote)
+                        .font(.shell(.footnote))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
                 BatteryLine(report: report)
                 Text(shell: .readySims)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.shell(.subheadline, weight: .semibold))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 if let none = report.noSimText {
                     Text(shell: none)
-                        .font(.body)
+                        .font(.shell(.body))
                         .foregroundStyle(ShellTheme.textPrimary)
                 } else {
                     ForEach(Array(report.sims.enumerated()), id: \.offset) { _, sim in
@@ -106,10 +106,10 @@ struct AndroidPhoneCard: View {
             }
             VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
                 Text(shell: .deviceDetails)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.shell(.subheadline, weight: .semibold))
                     .foregroundStyle(ShellTheme.textSecondary)
                 Text(shell: source.card.deviceDetails.word)
-                    .font(.body)
+                    .font(.shell(.body))
                     .foregroundStyle(ShellTheme.textPrimary)
             }
             .accessibilityElement(children: .combine)
@@ -135,7 +135,7 @@ struct BatteryLine: View {
                     .foregroundStyle(ShellTheme.textPrimary)
                 if let charging = report.charging.word {
                     Text(shell: charging)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
             }
@@ -143,7 +143,7 @@ struct BatteryLine: View {
             Image(systemName: report.battery.symbol)
                 .foregroundStyle(ShellTheme.tone(report.battery.tone))
         }
-        .font(.body)
+        .font(.shell(.body))
         .accessibilityElement(children: .combine)
     }
 }
@@ -159,7 +159,7 @@ struct SimLine: View {
                 .foregroundStyle(ShellTheme.textPrimary)
             if let carrier = sim.carrier {
                 Text(verbatim: carrier)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
             Label {
@@ -171,24 +171,24 @@ struct SimLine: View {
                     Image(systemName: "questionmark.circle")
                 }
             }
-            .font(.subheadline)
+            .font(.shell(.subheadline))
             .foregroundStyle(ShellTheme.textSecondary)
             Text(shell: sim.service.word)
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
             if sim.roaming {
                 Text(shell: .simRoaming)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
             if sim.defaultForCalls {
                 Text(shell: .simDefaultForCalls)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
             if sim.defaultForTexts {
                 Text(shell: .simDefaultForTexts)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
         }

@@ -67,7 +67,7 @@ struct ShellKeypadSheet: View {
                             Image(systemName: "phone.badge.waveform")
                                 .foregroundStyle(ShellTheme.tone(.warning))
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.shell(.subheadline, weight: .semibold))
                         .multilineTextAlignment(.center)
                     } else if case .unavailable(let reason?) = state.callButton {
                         ShellReasonLine(reason: reason)
@@ -83,7 +83,7 @@ struct ShellKeypadSheet: View {
                     } icon: {
                         Image(systemName: "phone.connection")
                     }
-                    .font(.footnote)
+                    .font(.shell(.footnote))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -142,7 +142,7 @@ struct ShellKeypadSheet: View {
                 .accessibilityAddTraits(.updatesFrequently)
             if let name = state.name {
                 Text(verbatim: name)
-                    .font(.headline)
+                    .font(.shell(.headline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
         }

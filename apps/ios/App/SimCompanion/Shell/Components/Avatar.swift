@@ -21,7 +21,8 @@ struct ShellAvatar: View {
                     .font(.system(size: size * 0.5, weight: .medium))
             } else {
                 Text(verbatim: initials)
-                    .font(.system(size: size * 0.42, weight: .medium, design: .rounded))
+                    .font(.shell(fixedSize: size * 0.42, weight: .medium,
+                                 otherwise: .system(size: size * 0.42, weight: .medium, design: .rounded)))
                     .minimumScaleFactor(0.5)
             }
         }

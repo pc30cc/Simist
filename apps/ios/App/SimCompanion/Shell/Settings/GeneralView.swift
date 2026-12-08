@@ -31,7 +31,7 @@ struct GeneralView: View {
                             .foregroundStyle(ShellTheme.textPrimary)
                     }
                     Text(shell: .generalLanguageNote)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
                 ShellCard {
@@ -47,7 +47,7 @@ struct GeneralView: View {
                         }
                     }
                     Text(shell: .generalNotificationsNote)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                     if let previews = UnavailableRow(feature: .privateMessagePreviews, context: context) {
                         previews

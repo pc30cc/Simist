@@ -109,11 +109,11 @@ struct ShellThreadRowView: View {
                         .foregroundStyle(ShellTheme.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: ShellFormat.listTime(row.lastTimestampMs))
-                        .font(.footnote)
+                        .font(.shell(.footnote))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
                 Text(verbatim: row.preview)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .lineLimit(2)
                     .modifier(ShellSpokenLabel(spoken: row.spokenPreview(codeWord: ShellKey.spokenCode.localized)))
@@ -132,7 +132,7 @@ struct ShellThreadRowView: View {
                             .foregroundStyle(ShellTheme.textSecondary)
                         }
                     }
-                    .font(.footnote.weight(.semibold))
+                    .font(.shell(.footnote, weight: .semibold))
                 }
             }
         }
@@ -150,14 +150,14 @@ private struct ShellOlderRow: View {
         if footer.isTappable {
             Button(action: load) {
                 Text(shell: footer.word)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.shell(.subheadline, weight: .semibold))
                     .foregroundStyle(ShellTheme.accent)
                     .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
             }
             .buttonStyle(.plain)
         } else {
             Text(shell: footer.word)
-                .font(.footnote)
+                .font(.shell(.footnote))
                 .foregroundStyle(ShellTheme.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
                 .multilineTextAlignment(.center)

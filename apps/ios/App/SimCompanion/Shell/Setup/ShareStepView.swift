@@ -23,7 +23,7 @@ struct ShareStepView: View {
                     SetupStepChip(step: chip.index, total: chip.of)
                 }
                 Text(shell: .shareLead)
-                    .font(.body)
+                    .font(.shell(.body))
                     .foregroundStyle(ShellTheme.textSecondary)
                 if let status = model.status, status.showsBanner {
                     RecoveryView(status: status, handlers: handlers)
@@ -45,7 +45,7 @@ struct ShareStepView: View {
                 } icon: {
                     Image(systemName: "memorychip")
                 }
-                .font(.footnote)
+                .font(.shell(.footnote))
                 .foregroundStyle(ShellTheme.textSecondary)
                 PrimaryGradientButton(title: .actionContinue, action: next)
                     .padding(.top, ShellMetrics.grid * 2)
@@ -81,7 +81,7 @@ private struct ShareRow: View {
                 row
                 if feature.availability(context).showsData, let count {
                     Text(verbatim: count)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
             }

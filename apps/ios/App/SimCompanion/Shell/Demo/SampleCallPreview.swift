@@ -58,7 +58,7 @@ private struct SampleCallPreviewView: View {
                             Image(systemName: "theatermasks.fill")
                                 .foregroundStyle(ShellTheme.tone(.info))
                         }
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     SampleCaller(preview: preview)
@@ -67,7 +67,7 @@ private struct SampleCallPreviewView: View {
                     } icon: {
                         Image(systemName: "info.circle")
                     }
-                    .font(.footnote)
+                    .font(.shell(.footnote))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(alignment: .top, spacing: ShellMetrics.grid * 12) {
@@ -112,17 +112,17 @@ private struct SampleCaller: View {
         VStack(spacing: ShellMetrics.grid * 2) {
             ShellAvatar(initials: preview.initials, large: true)
             Text(verbatim: ShellFormat.title(preview.title))
-                .font(.title.weight(.semibold))
+                .font(.shell(.title, weight: .semibold))
                 .foregroundStyle(ShellTheme.textPrimary)
                 .multilineTextAlignment(.center)
             if let number = preview.number {
                 Text(verbatim: number)
-                    .font(.title3)
+                    .font(.shell(.title3))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .environment(\.layoutDirection, .leftToRight)
             }
             Text(shell: preview.state)
-                .font(.headline)
+                .font(.shell(.headline))
                 .foregroundStyle(ShellTheme.textSecondary)
             if let sim = preview.sim {
                 Label {
@@ -130,7 +130,7 @@ private struct SampleCaller: View {
                 } icon: {
                     Image(systemName: "simcard")
                 }
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
             }
         }
@@ -156,7 +156,7 @@ private struct SampleCallButton: View {
                     .background(Color(shell: control.tile), in: Circle())
                     .accessibilityHidden(true)
                 Text(shell: control.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.shell(.subheadline, weight: .semibold))
                     .foregroundStyle(ShellTheme.textPrimary)
             }
             .frame(minWidth: ShellMetrics.touchMin, minHeight: ShellMetrics.touchMin)

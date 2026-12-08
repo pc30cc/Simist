@@ -437,8 +437,8 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case actionTakeTour = "action.take_tour" // Take the tour
     case aboutVersion = "about.version" // Version
     case aboutBuild = "about.build" // Build
-    case aboutLicences = "about.licences" // Open-source licences
-    case licencesNote = "licences.note" // The project's own list of open-source parts and their licences, in English, as kept with its source code. It also lists tools used only to build or test the app, which are not in it.
+    case aboutLicences = "about.licences" // Legal notices
+    case licencesNote = "licences.note" // Notices and licence terms of the third-party parts in this app, in English as published. They also name tools used only to build or test the app, which are not in it.
     case licencesMissing = "licences.missing" // The licence list isn't in this build.
     case developerBuild = "developer.build" // Debug build
 
