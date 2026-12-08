@@ -26,9 +26,9 @@ enum class ShellLanguage(val tag: String, val endonym: String) {
          * have set) are both Persian, "ar-SA" is Arabic. Null for an empty tag and for a language the app does not ship.
          */
         fun of(tag: String?): ShellLanguage? {
-            val language = tag?.replace('_', '-')?.substringBefore('-')?.lowercase()?.takeIf { it.isNotEmpty() }
-                ?: return null
-            return entries.firstOrNull { it.language == language }
+            // Locale tags are ASCII: compared ignoring case, with no case change in code (docs/l10n/STYLE.md section 1).
+            val language = tag?.replace('_', '-')?.substringBefore('-')?.takeIf { it.isNotEmpty() } ?: return null
+            return entries.firstOrNull { it.language.equals(language, ignoreCase = true) }
         }
 
         /** What LocaleManager.applicationLocales is set to for [choice]: the empty list follows the phone. */
