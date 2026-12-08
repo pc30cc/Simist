@@ -1,0 +1,8 @@
+LAB-001 H2-H5 run
+------------------------------------------------------------------------
+  H2   PASS     interceptable idle=True (as measured) call=True sdk=37
+  H3   UNKNOWN  no capture scores (helper present flag on: intercept, voice_downlink, telephony_rx, voice_call) (far-end phrase, in-memory; samples discarded); control with line C silent: phrase present on no method
+  H4   PASS     line C (detector or ear): phrase found; A injected and routed to call: intercept, telephony_tx
+  H5   INFO     screen_lock=not recorded; wifi_off=not recorded; process_kill=not recorded; reboot=not recorded
+------------------------------------------------------------------------
+Note: results apply only to this device/build. A PASS does not establish a supported production path.

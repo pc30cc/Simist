@@ -1,0 +1,5 @@
+build android_model=SM-A185N android_release=17 android_sdk=37 android_patch=2026-10-05 android_incremental=A185NKSS1AZJ1
+build android_fingerprint=samsung/a18ks/a18:17/CP2A.<n>/A185NKSS1AZJ1_OKR1AZJ1:user/release-keys
+H2(idle): probe with no call
+H2(call): probe during the active call
+H3/H4(selftest): capture score + injection over the live call

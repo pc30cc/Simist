@@ -105,10 +105,16 @@ h_run() {
   run_helper selftest 6 > "$LOGDIR/h3h4-selftest.json"
   sed 's/^/  /' "$LOGDIR/h3h4-selftest.json" >&2
 
-  # H4 is judged on line C only (VOICE_UPLINK on A can be blind to injected audio): its answer is recorded.
+  # H4 is judged on line C only (VOICE_UPLINK on A can be blind to injected audio): its answer is recorded. C is
+  # silent for it, so what C hears is A's phrase, not its own playback (run 20261208T135843Z injected while C still
+  # played); the same selftest is the H3 control: with C silent no capture method may find the phrase.
+  prompt "H4: STOP the phrase at line C now; C stays silent and listens (about 40 s) for A's phrase." >/dev/null
+  log "H4(quiet): control capture with line C silent + injection over the live call"
+  run_helper selftest 6 > "$LOGDIR/h4-quiet-selftest.json"
+  sed 's/^/  /' "$LOGDIR/h4-quiet-selftest.json" >&2
   local present score
   while :; do
-    printf '\n>>> H4: did the detector at line C find the injected phrase? [yes/no/unknown] > ' >&2
+    printf '\n>>> H4: after C went silent, did line C detect (or hear) the injected phrase? [yes/no/unknown] > ' >&2
     IFS= read -r present || present=unknown
     case "$present" in yes|no|unknown) break ;; esac
   done

@@ -1,0 +1,19 @@
+{
+  "sdk": 37,
+  "model": "SM-A185N",
+  "uid": 2000,
+  "mode": 0,
+  "interceptable": true,
+  "captureMethods": [
+    "intercept",
+    "voice_downlink",
+    "telephony_rx",
+    "voice_call"
+  ],
+  "injectMethods": [
+    "intercept",
+    "telephony_tx"
+  ],
+  "telephonyInput": true,
+  "telephonyOutput": true
+}

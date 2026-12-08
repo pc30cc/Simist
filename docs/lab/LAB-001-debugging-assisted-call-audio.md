@@ -2,11 +2,18 @@
 
 Status: **STARTED 2026-12-04** under the owner's development direction recorded as D04 (DECISIONS.md).
 - **H1: PASS** on the gateway test phone (`evidence/EV-LAB-001-H1-android-1.json`).
-- **H2–H4:** not run. They need a live consenting call (the gateway phone has one SIM since 2026-12-06,
-  TEST_RESULTS #203).
+- **H2: PASS, H4: PASS (by ear at line C), H3: UNKNOWN in the report** — 2026-12-08, lab build 37c46a84, two live
+  consenting calls with the owner (`evidence/EV-LAB-001-H2H4-android-1`, TEST_RESULTS #269). H2: the interception API
+  answers for the shell uid during the call (mode 2, interceptable true). H4: both inject methods routed to the call
+  and the owner heard the synthetic phrase at line C as two bursts; a silent-C control captured only digital silence.
+  H3: all four capture methods matched 12/12 segments with the helper's present flag set, but the scores themselves
+  were lost to a report-tool defect (fixed, TR #270), so the report scores H3 UNKNOWN pending a re-run that keeps them.
 - **H5/H6:** not run.
 
-This remains research under spec §19 item 4. A PASS here does not establish a production path.
+This remains research under spec §19 item 4. The 2026-12-08 run is a **feasibility** record for this one phone,
+build and carrier, over USB adb; it does not establish a production path and is **not G2-MEDIA evidence**. Whether to
+adopt this route (R9) in the product — the iTell-style on-device Wireless-debugging self-pairing, no cable — is an
+owner decision (ADR-0011); see DECISIONS.md D39.
 
 ## Question
 On a specific, owned Android test phone, can code running with the **shell uid** (started by

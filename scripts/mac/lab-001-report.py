@@ -120,11 +120,23 @@ ROUTED_NAME = re.compile(r'"routed"\s*:\s*"(-?\d+)(?::(?:[^"\\]|\\.)*)?"')
 ROUTED_NONE = re.compile(r'"routed"\s*:\s*"(?:[^"\\]|\\.)*"')
 
 
+# A JSON value with a fraction (org.json prints a score as 0.8734512345678): long enough to read as number-like.
+JSON_FRACTION = re.compile(r'(:\s*)(-?\d+\.\d+(?:[eE][-+]?\d+)?)(?=\s*[,}\]])')
+
+
+def short_fraction(m):
+    """A fraction rounded so the scrubber keeps it: 3 places below 1 (a score), 1 place from 1 up (an rms)."""
+    v = float(m.group(2))
+    return m.group(1) + (f"{v:.3f}" if abs(v) < 1 else f"{v:.1f}")
+
+
 def clean_helper_json(text):
-    """The helper's probe/selftest output as the H run keeps it: routed device as its type only, numbers scrubbed."""
+    """The helper's probe/selftest output as the H run keeps it: routed device as its type only, fractions rounded
+    (a score or an rms with many digits would otherwise be scrubbed to "<n>", breaking the JSON: LAB-001 run
+    20261208T135843Z lost its H3 scores that way), then numbers scrubbed."""
     for rx, to in ((ROUTED_NAME, r'"routedType": \1'), (ROUTED_NONE, '"routedType": -1')):
         text = rx.sub(to, text)
-    return scrub(text)
+    return scrub(JSON_FRACTION.sub(short_fraction, text))
 
 
 # --- word lists ------------------------------------------------------------------------------------------------------
@@ -162,10 +174,18 @@ H5_CASES = ("screen_lock", "wifi_off", "process_kill", "reboot")  # the run's or
 
 
 def load(p):
+    """A helper snapshot. A value an older --helper-json scrubbed to <n> (it broke the JSON) is read as null."""
     try:
-        return json.loads(pathlib.Path(p).read_text())
-    except Exception as e:  # noqa: BLE001 - a missing/garbled snapshot is reported as UNKNOWN, not a crash
+        text = pathlib.Path(p).read_text()
+    except Exception as e:  # noqa: BLE001 - a missing snapshot is reported as UNKNOWN, not a crash
         return {"_error": type(e).__name__}
+    try:
+        return json.loads(text)
+    except ValueError:
+        try:
+            return json.loads(re.sub(r"(:\s*)<n>(?=\s*[,}\]])", r"\1null", text))
+        except ValueError as e:  # a garbled snapshot is reported as UNKNOWN, not a crash
+            return {"_error": type(e).__name__}
 
 
 def read_fields(p):
@@ -207,18 +227,28 @@ def h_rows(d):
         s = c.get("score")
         if isinstance(s, (int, float)) and (best is None or s > best[1]):
             best = (c.get("method"), s)
-    h3 = None if not caps else (best is not None and best[1] >= THRESHOLD)
+    # No score at all (none kept) is UNKNOWN, never FAIL or PASS; the helper's own flags are shown as a note only.
+    h3 = None if best is None else best[1] >= THRESHOLD
+    flagged = [str(c.get("method", "?")) for c in caps if isinstance(c, dict) and c.get("present") is True]
+    quiet = load(d / "h4-quiet-selftest.json")
+    qcaps = quiet.get("capture", []) if isinstance(quiet, dict) else []
+    qinjs = quiet.get("inject", []) if isinstance(quiet, dict) else []
     rows.append(("H3", verdict(h3),
-                 (f"best capture {best[0]} score={best[1]:.2f}" if best else "no capture scores") +
-                 " (far-end phrase, in-memory; samples discarded)"))
+                 (f"best capture {best[0]} score={best[1]:.2f}" if best else
+                  "no capture scores" + (f" (helper present flag on: {', '.join(flagged)})" if flagged else "")) +
+                 " (far-end phrase, in-memory; samples discarded)" +
+                 ("; control with line C silent: phrase present on " +
+                  (", ".join(str(c.get("method", "?")) for c in qcaps if isinstance(c, dict) and c.get("present"))
+                   or "no method") if qcaps else "")))
 
-    # H4: judged on line C only (VOICE_UPLINK on A can be blind to injected audio). A's routing is a note.
-    routed = [i for i in injs if isinstance(i, dict) and i.get("routedToCall")]
+    # H4: judged on line C only (VOICE_UPLINK on A can be blind to injected audio). A's routing is a note, from the
+    # injection line C was asked about: the quiet one when the run has it (C silent, so C hears only A's phrase).
+    routed = [i for i in (qinjs or injs) if isinstance(i, dict) and i.get("routedToCall")]
     far = read_fields(d / "h4-far-end.txt") or {}
     present = far.get("present")
     h4 = {"yes": True, "no": False}.get(present)
     rows.append(("H4", verdict(h4),
-                 "line C detector: " + ({"yes": "phrase found", "no": "phrase not found"}.get(present, "not recorded"))
+                 "line C (detector or ear): " + ({"yes": "phrase found", "no": "phrase not found"}.get(present, "not recorded"))
                  + (f" score={far['score']}" if re.fullmatch(r"\d?\.\d{1,3}|[01]", far.get("score", "")) else "")
                  + "; A injected and routed to call: "
                  + (", ".join(str(i.get("method", "?")) for i in routed) if routed else "none")))
@@ -927,6 +957,16 @@ def self_test():
           "--helper-json kept a routed device's name or a number")
     check(json.loads(clean_helper_json(json.dumps({"interceptable": True, "sdk": 35}))) ==
           {"interceptable": True, "sdk": 35}, "--helper-json changed a probe")
+    # 1c'. Long fractions (org.json's doubles) are rounded, not scrubbed: the JSON stays valid and keeps the scores.
+    long_out = '{"capture": [{"method": "voice_downlink", "rms": 1234.567890123, "score": 0.8734512345678,\n' \
+               '"segmentsMatched": 12, "present": true}, {"score": 1.0E-4, "rms": 0}]}'
+    try:
+        got = json.loads(clean_helper_json(long_out))["capture"]
+    except ValueError:  # the scrubbed <n> of run 20261208T135843Z
+        got = None
+    check(got is not None and got[0]["score"] == 0.873 and got[0]["rms"] == 1234.6 and got[0]["segmentsMatched"] == 12
+          and got[1]["score"] == 0.0 and got[1]["rms"] == 0 and number_like_count(clean_helper_json(long_out)) == 0,
+          "--helper-json lost a score (invalid JSON) or let a number through")
 
     # 1d. The jitter limits of the log facts are the protocol's (when the repository's constants.json is there).
     consts = pathlib.Path(__file__).resolve().parents[2] / "packages" / "protocol" / "constants.json"
@@ -1103,6 +1143,19 @@ def self_test():
         check(rows["H4"][0] == "FAIL", "H4 not judged on line C's answer")
         check("screen_lock=running" in rows["H5"][1] and "reboot=not recorded" in rows["H5"][1], "H5 table")
         check(number_like_count(h_table(d)) == 0, "a number-like token in the H table")
+        # 8b. A snapshot whose scores an older --helper-json scrubbed to <n>: H3 is UNKNOWN (never FAIL or PASS) and
+        # names the helper's flags; the quiet control and its injection are read when the run has them.
+        (d / "h3h4-selftest.json").write_text('{"capture": [{"method": "voice_downlink", "rms": <n>, "score": <n>, '
+                                              '"present": true}], "inject": [{"method": "a", "routedToCall": true}]}')
+        (d / "h4-quiet-selftest.json").write_text(json.dumps({
+            "capture": [{"method": "voice_downlink", "score": 0, "present": False}],
+            "inject": [{"method": "telephony_tx", "routedToCall": True}]}))
+        rows = {h: (v, n) for h, v, n in h_rows(d)}
+        check(rows["H3"][0] == "UNKNOWN" and "present flag on: voice_downlink" in rows["H3"][1]
+              and "control with line C silent: phrase present on no method" in rows["H3"][1], "H3 without scores")
+        check("routed to call: telephony_tx" in rows["H4"][1], "H4 routing not from the quiet injection")
+        (d / "h3h4-selftest.json").write_text(json.dumps({"capture": [{"method": "voice_downlink", "score": 0.2}]}))
+        check(h_rows(d)[1][1] == "FAIL", "H3 under the threshold is not FAIL")
 
     if failures:
         for f in failures:

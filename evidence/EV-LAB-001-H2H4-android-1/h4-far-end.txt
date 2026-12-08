@@ -1,0 +1,3 @@
+present=yes
+score=
+note=by ear at line C (the owner), after line C went silent: the quiet re-run h4-quiet-selftest.json; heard as two bursts

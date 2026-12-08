@@ -1,0 +1,77 @@
+{
+  "probe": {
+    "sdk": 37,
+    "model": "SM-A185N",
+    "uid": 2000,
+    "mode": 2,
+    "interceptable": true,
+    "captureMethods": [
+      "intercept",
+      "voice_downlink",
+      "telephony_rx",
+      "voice_call"
+    ],
+    "injectMethods": [
+      "intercept",
+      "telephony_tx"
+    ],
+    "telephonyInput": true,
+    "telephonyOutput": true
+  },
+  "capture": [
+    {
+      "method": "intercept",
+      "ok": true,
+      "samples": 96000,
+      "rms": <n>,
+      "score": <n>,
+      "segmentsMatched": 12,
+      "segmentsTotal": 12,
+      "present": true
+    },
+    {
+      "method": "voice_downlink",
+      "ok": true,
+      "samples": 96000,
+      "rms": <n>,
+      "score": <n>,
+      "segmentsMatched": 12,
+      "segmentsTotal": 12,
+      "present": true
+    },
+    {
+      "method": "telephony_rx",
+      "ok": true,
+      "samples": 96000,
+      "rms": <n>,
+      "score": <n>,
+      "segmentsMatched": 12,
+      "segmentsTotal": 12,
+      "present": true
+    },
+    {
+      "method": "voice_call",
+      "ok": true,
+      "samples": 96000,
+      "rms": <n>,
+      "score": <n>,
+      "segmentsMatched": 12,
+      "segmentsTotal": 12,
+      "present": true
+    }
+  ],
+  "inject": [
+    {
+      "method": "intercept",
+      "ok": true,
+      "routedType": 18,
+      "routedToCall": true
+    },
+    {
+      "method": "telephony_tx",
+      "ok": true,
+      "routedType": 18,
+      "routedToCall": true
+    }
+  ]
+}

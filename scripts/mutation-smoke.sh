@@ -151,6 +151,7 @@ lab_suite() {
 # The LAB-001 report (audio r2 U8, pure Python): its --self-test over synthetic lines (the media cases and their
 # verdict checks, the scrubber, the capture filters, the word lists, the H2-H5 table).
 lab_report_suite() { ( cd "$WT" && python3 -I scripts/mac/lab-001-report.py --self-test >/dev/null 2>&1 ); }
+lab_phrase_suite() { ( cd "$WT" && python3 -I scripts/mac/lab-phrase-wav.py --self-test >/dev/null 2>&1 ); }
 # The ADR-0009 run scripts' zsh behaviours (scripts/mac/zsh-self-test.zsh: MINUTES checks, the capture's filter guard and
 # the filter it keeps in memory, lk1-background-run.sh's capture check), on the host with stubs, about 15 s: BLOCKED
 # without zsh (the PC entries; PC1-PC9 were PZ1-PZ9 on their branch, renumbered at the merge with main's
@@ -1813,6 +1814,12 @@ MUTATIONS=(
   "PM11|scripts/mac/lab-001-report.py|if label_ok and criteria[\"log_facts_m6_m8_m9_both_calls\"]:|if label_ok:|lab_report_suite"
   # Audio r2 U8 review: the H run keeps the routed device's product name from an older helper.
   "PM12|scripts/mac/lab-001-report.py|text = rx.sub(to, text)|text = text|lab_report_suite"
+  # LAB-001 run 20261208T135843Z: --helper-json scrubbed the H3 scores to <n> (the JSON broke) ...
+  "PM16|scripts/mac/lab-001-report.py|return scrub(JSON_FRACTION.sub(short_fraction, text))|return scrub(text)|lab_report_suite"
+  # ... and a selftest without any score is UNKNOWN, never a FAIL (or a PASS) of H3.
+  "PM17|scripts/mac/lab-001-report.py|h3 = None if best is None else best[1] >= THRESHOLD|h3 = best is not None and best[1] >= THRESHOLD|lab_report_suite"
+  # The phrase tool plays the codeword SynthPhrase looks for (pinned in both).
+  "PM18|scripts/mac/lab-phrase-wav.py|            if idx != prev:|            if True:|lab_phrase_suite"
   # Audio r2 U2 review: a closed lab bridge stays the call audio port.
   "LM2|apps/android/app/src/lab/java/com/example/simcompanion/gateway/lab/HelperBridge.kt|LabBridgeHolder.clear(this)|LabBridgeHolder.clear(null)|lab_suite"
   # The merge of the refusal work and EV-B04-BG-3 F12 (claude/merge-f12-f13): the AUTHENTICATING timer's firing, where

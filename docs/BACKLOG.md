@@ -210,6 +210,21 @@ is promised (several touch platform limits), and calling features stay under G2/
   seen on a phone by anyone: all four. Open with the owner: whether "no open source" also means making the GitHub
   repository private (a remote change that also affects the CI quota), whether the iPhone's language page also shows
   regions, and which screens need a design pass.
+- **LAB-001 H2–H4 ran with the owner 2026-12-08** (TR #269, `evidence/EV-LAB-001-H2H4-android-1`): H2 PASS, H4 PASS by
+  ear at line C, H3 UNKNOWN in the report (scores lost to a tool defect, fixed TR #270). Feasibility only; not
+  G2-MEDIA. A clean re-run on the lab build that keeps the H3 scores is a small follow-up (no code change on the
+  phone; the report tool is fixed). H5 (survival of screen lock / Wi-Fi off / helper kill / reboot) not yet run.
+- **D39 — adopt the call-audio route in the product (iTell-style, no cable).** New workstream WS-SELFADB. The gateway
+  app turns on call audio by on-device Wireless-debugging self-pairing (Shizuku-style "start via Wireless debugging"):
+  an on-device pairing responder + ADB client over local Wi-Fi, a QR shown on the companion, then a shell-uid helper
+  holding the LAB-001 permissions. The app never flips the debugging switches in code — it opens Settings and guides,
+  as iTell does. Ships only in the direct-install / bazaar flavour (Google Play forbids it), kept out of the Play
+  build by a release-clean check; honest home-screen status (active only while the helper serves); our own LK1 pairing
+  and crypto unchanged; still not G2-MEDIA. Design first (revise ADR-0011, new `docs/lab/CALL-AUDIO-2-product-route.md`),
+  host-tested, then device runs with the owner. Steps: S1 design + ADR; S2 on-device pairing responder + ADB client
+  (host-tested); S3 helper lifecycle service + reconnect across reboot; S4 the onboarding flow (Developer-options
+  deep link, QR on the companion, SMS/call-log grants, honest states) matching iTell's steps 23–28; S5 flavour
+  packaging + release-clean check; S6 device runs with the owner.
 
 ## Blocked tasks and the exact unblocking input
 | Task | Blocker | Input needed |
