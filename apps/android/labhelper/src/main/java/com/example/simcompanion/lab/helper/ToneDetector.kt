@@ -57,6 +57,14 @@ object ToneDetector {
         return best
     }
 
+    /**
+     * Detect [phrase] at any start within [buf] (length [len]). For H3's capture windows: the far end plays the phrase
+     * in a loop that is not aligned with the capture, so a start can fall anywhere in the window, not only in
+     * [detect]'s default first 400 ms.
+     */
+    fun detectAnywhere(phrase: SynthPhrase, buf: ShortArray, len: Int = buf.size): Score =
+        detect(phrase, buf, len, searchMs = (len.toLong() * 1000 / phrase.sampleRate).toInt())
+
     private fun maxBy(a: Score, b: Score): Score = if (b.score > a.score) b else a
 
     /**

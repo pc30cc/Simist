@@ -198,7 +198,8 @@ object CallAudio {
                 System.arraycopy(frame, 0, pcm, got, take)
                 got += take
             }
-            val score = ToneDetector.detect(phrase, pcm, got)
+            // The far end loops the phrase without any alignment to this window: search every start in it.
+            val score = ToneDetector.detectAnywhere(phrase, pcm, got)
             r.put("ok", got > 0).put("samples", got).put("rms", rmsOf(pcm, got))
                 .put("score", score.score).put("segmentsMatched", score.segmentsMatched)
                 .put("segmentsTotal", score.segmentsTotal).put("present", score.score >= ToneDetector.PRESENT_THRESHOLD)

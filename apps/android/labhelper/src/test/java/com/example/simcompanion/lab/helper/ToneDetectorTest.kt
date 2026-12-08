@@ -78,6 +78,44 @@ class ToneDetectorTest {
         assertTrue("wrong-phrase score ${s.score} should be below a clean match", s.score < 0.85)
     }
 
+    // H3's capture window (selftest: 6 s at 16 kHz) with the far end looping the phrase: a start can be anywhere in it.
+    private val window = phrase.sampleRate * 6
+
+    @Test fun aPhraseStartingLateInTheCaptureIsFoundOnlyWhenTheWholeWindowIsSearched() {
+        val offset = phrase.sampleRate * 3200 / 1000 // 3.2 s in
+        val buf = embed(phrase.pcm(), offset, window, noise = 800.0, gain = 0.4, seed = 21)
+        val anywhere = ToneDetector.detectAnywhere(phrase, buf, buf.size)
+        assertTrue("late phrase score ${anywhere.score}", anywhere.score >= ToneDetector.PRESENT_THRESHOLD)
+        assertTrue("offset ${anywhere.offsetSamples} near $offset", kotlin.math.abs(anywhere.offsetSamples - offset) <= phrase.segmentSamples)
+        val firstMs = ToneDetector.detect(phrase, buf, buf.size)
+        assertTrue("default 400 ms search misses it: ${firstMs.score}", firstMs.score < ToneDetector.PRESENT_THRESHOLD)
+    }
+
+    @Test fun aLoopedPhraseIsFoundWhereverTheWindowStarts() {
+        val pcm = phrase.pcm()
+        val period = pcm.size + phrase.sampleRate * 300 / 1000 // the phrase, then 300 ms of silence, repeated
+        for (start in intArrayOf(0, 5000, 11000, 19000, 26000)) {
+            val buf = ShortArray(window)
+            var at = -start
+            while (at < window) {
+                for (i in pcm.indices) { val j = at + i; if (j in 0 until window) buf[j] = (pcm[i] * 0.3).toInt().toShort() }
+                at += period
+            }
+            val s = ToneDetector.detectAnywhere(phrase, buf, buf.size)
+            assertTrue("start=$start score ${s.score}", s.score >= ToneDetector.PRESENT_THRESHOLD)
+        }
+    }
+
+    @Test fun searchingTheWholeWindowKeepsNoiseAToneAndTheWrongPhraseBelowThreshold() {
+        val noise = embed(ShortArray(0), 0, window, noise = 3000.0, gain = 1.0, seed = 5)
+        assertTrue("noise", ToneDetector.detectAnywhere(phrase, noise, noise.size).score < ToneDetector.PRESENT_THRESHOLD)
+        val tone = ShortArray(window) { (5000 * kotlin.math.sin(2 * kotlin.math.PI * 980.0 * it / phrase.sampleRate)).toInt().toShort() }
+        assertTrue("tone", ToneDetector.detectAnywhere(phrase, tone, tone.size).score < ToneDetector.PRESENT_THRESHOLD)
+        val other = SynthPhrase(seed = 0xABCDEF).pcm()
+        val wrong = embed(other, phrase.sampleRate * 2, window, noise = 300.0, gain = 1.0, seed = 9)
+        assertTrue("wrong phrase", ToneDetector.detectAnywhere(phrase, wrong, wrong.size).score < ToneDetector.PRESENT_THRESHOLD)
+    }
+
     @Test fun phraseIsDeterministicAndHops() {
         val a = SynthPhrase().segments
         val b = SynthPhrase().segments
