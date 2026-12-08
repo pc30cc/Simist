@@ -197,7 +197,7 @@ Reduce Transparency swaps glass and materials for the solid fallbacks. Android: 
 tonal elevation 0, `enableEdgeToEdge(SystemBarStyle.dark(...))`, `Theme.SimCompanion.Shell` with windowBackground
 #0B1026 so there is no white flash, a capsule primary button drawn with `Brush.horizontalGradient` and a coloured shadow.
 
-**Typography.** System fonts only, nothing bundled. iOS: Dynamic Type styles (largeTitle bold for screen titles,
+**Typography.** System fonts, except Persian: both apps draw Persian in the bundled Vazirmatn 33.0.3 (SIL OFL 1.1; owner, 2026-12-08; Android `ShellType.fontFor`, iPhone `ShellTypeface`/`Font.shell`), at the same styles and sizes. iOS: Dynamic Type styles (largeTitle bold for screen titles,
 title3 semibold for card titles, headline for rows, body, subheadline, footnote, caption2 semibold for pills); keypad
 digits `.system(.largeTitle, design: .rounded).monospacedDigit()` scaled with `@ScaledMetric`; timers and counts
 monospaced digits. Android: an M3 Typography override (headlineMedium 28/36 sp bold, titleLarge 22/28 semibold,

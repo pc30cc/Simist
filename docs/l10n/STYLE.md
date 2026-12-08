@@ -47,7 +47,7 @@ and Turkish are machine drafts that need a native reviewer before any store text
   `DOCTYPE`). `scripts/check-l10n.py` looks for the header in that first comment and accepts no later position.
 
 ## 2. English (source; `en`, Android `values`)
-- One spelling throughout the table. The plan's English uses British spelling ("Open-source licences"), like the rest
+- One spelling throughout the table. The plan's English uses British spelling ("licence", "colour"), like the rest
   of the repository; the E01 copy review may switch the whole table to US spelling. Sentence case for titles and
   buttons ("Pair again", not "Pair Again").
 - Use "Android phone" for the gateway and "this iPhone" when the iPhone is meant; on the Android screens "this phone"
