@@ -251,8 +251,16 @@ client and the adb connect client. AUTOMATED_TEST_VERIFIED: 28 unit tests; the *
 with our pairing session** ("Successfully paired …"), adb's key files match our encoder, a wrong code fails both
 sides; the real `adb connect`/exec-out/shell work against our fake adbd; the SPAKE2 vector is reproduced by an
 independent Python reference; mutation SA1–SA11 all caught. Not yet on a phone: Conscrypt exporter label, local ports,
-NsdManager, Settings accepting our QR, our client against the real adbd (S7). Building next, host-first:
-S3+S4 product helper + lifecycle/reboot + audio path; S5+S6 iTell-style onboarding
+NsdManager, Settings accepting our QR, our client against the real adbd (S7). **S3+S4 DONE on the host (TR #274–#276;
+CALL-AUDIO-2 §12):** the product helper runs **on the app's own adb stream** (`exec:` + stdin/stdout, no socket, no
+token; it exits when the stream closes), with a strict binary protocol (`helper/HelperWire`), a validated launch command
+(`HelperLaunch`), the helper session (`HelperSession`), the app side (`HelperLink`, shell uid + version checked), the
+call bridge (`HelperCallBridge`: best route first, fallback, honest "injection off", 20 ms pacing) and the §7 card
+lifecycle (`service/CallAudioLifecycle`: ACTIVE only on the helper's answer, backoff to 60 s, re-enable only on a
+system-caused "off" with the user's switch and grant); Android part `apps/android/prodhelper` BUILD_VERIFIED (not yet
+packed into any variant). AUTOMATED_TEST_VERIFIED: 52 `:selfadb` tests (5 clean runs), real-adb interop 4/4, SA12–SA22
+caught. Not yet on a phone (S7): `app_process` from our APK over the self-paired connection, the routes as in LAB-001,
+latency, real restart/Wi-Fi-loss order. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual

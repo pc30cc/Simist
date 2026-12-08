@@ -107,7 +107,10 @@ ADR-0011's R9 "forbidden" list was written when R9 was lab-only. D39 moves R9 in
   Wireless debugging means on the user's phone, and that it is a security-posture change on **their own** device.
 - **Reboot re-enable** (`WRITE_SECURE_SETTINGS`, `settings put global adb_wifi_enabled`): **automatic, like iTell**
   (owner decision 2026-12-08, §9 item 1), **disclosed** in onboarding and help, and **reversible** from inside the app
-  with a switch. The first enablement stays the user's.
+  with a switch. The first enablement stays the user's. S3 applies the same rule, under the same switch, when Android
+  itself turned Wireless debugging off because the phone left Wi-Fi (it does that on every network loss); when the
+  **user** turns it off in Settings with Wi-Fi up, the app leaves it off (§12, `CallAudioLifecycle`). *Owner to confirm
+  the Wi-Fi case (it is the reboot decision applied to the other system-caused "off").*
 - **Supported-phone honesty.** The supported set is enumerated (spec §30); an unsupported phone gets a clear state.
 
 ### Still forbidden (unchanged from ADR-0011 and CLAUDE.md)
@@ -173,9 +176,10 @@ No state ever claims audio is flowing unless the helper confirms it is.
 
 - **S1 — design.** This document + ADR-0011 Revision 1. *(this change)*
 - **S2 — on-device pairing + ADB client**, host-tested (components 2–4 of §4). *Done on the host — §11.*
-- **S3 — product helper + lifecycle service + reconnect across reboot** (components 5–6).
+- **S3 — product helper + lifecycle service + reconnect across reboot** (components 5–6). *Done on the host — §12.*
 - **S4 — audio path**: wire the helper's PCM frames into the existing Opus / `MediaSendQueue` / `CallAudioEngine` /
-  LK1 MEDIA plumbing.
+  LK1 MEDIA plumbing. *The bridge is done on the host (§12); the ten-line `CallAudioPort` adapter and the Android
+  service that runs the lifecycle land with the product flavour in S5.*
 - **S5 — onboarding flow** matching iTell's steps (enablement guide, QR/code pairing, SMS/call-log grants, honest
   states) + flavour packaging + the release-clean rule.
 - **S6 — the product UI becomes the default** (D21 lift): the shell is the app, the debug/developer scaffolding is out
@@ -216,6 +220,55 @@ label with its trailing NUL unchanged; that the gateway reaches its own adbd pai
 accepts our QR; whether adbd presents the **same** certificate on the pairing and connect ports (if yes, pinning it
 is the "adb proof"; if not, the proof falls back to the paired-key check plus the local-only address); our client
 against the real adbd (the fake is checked against the real adb host, not against adbd).
+
+## 12. S3/S4 result (2026-12-08) — product helper, lifecycle, call bridge
+
+**Design change from §4 (simpler and tighter): the helper has no socket.** The lab helper listens on 127.0.0.1 and
+gates each connection by peer uid and a launch token. The product helper instead runs **on the app's own adb stream**:
+the app opens `exec:export CLASSPATH='<base.apk>'; exec app_process / --nice-name=simcompanion-callaudio
+…ProductHelperMain 1 2>/dev/null` over its paired TLS connection, and the helper speaks a framed protocol on its stdin
+and stdout. Consequences: nothing on the phone listens for it (no port another app could reach, no token to leak); the
+only way to talk to it is the adb session that only our paired key can open; when that stream closes (the app stops it,
+the app dies, adbd or Wi-Fi goes) the helper reads end-of-file, releases the audio and exits — it never captures with
+nobody listening. stderr goes to /dev/null because adbd merges it into stdout on a raw `exec:` stream.
+
+**Built** (pure code in `apps/android/selfadb`, AUTOMATED_TEST_VERIFIED on the host; the Android part BUILD_VERIFIED):
+
+- `helper/HelperWire` — frame = type u8 · length u32 BE · payload (≤ 64 KiB); fixed binary control records (HELLO with
+  magic "SCAH", version, SDK, uid, pid and the routes on offer; START/STARTED/STOP/STOPPED; DOWN/UP 16-bit LE PCM;
+  PING/PONG; BYE; FAULT). Strict decoding: an unknown type, a wrong length or an out-of-range value ends the session.
+  Errors cross the wire as a kind (security, unsupported, no device…), never an exception message.
+- `helper/HelperLaunch` — the one command the app ever asks adbd to run; every part is a constant except the APK path,
+  which must be the installed `base.apk` under `/data/app/…` or `/mnt/expand/<uuid>/app/…`, closed character set, no
+  `..`, single-quoted.
+- `helper/HelperSession` — the helper side (HELLO, then START/STOP/UP/PING/BYE; one capture thread per START;
+  STARTED says honestly which direction opened; all audio released whatever ends the session; refuses below Android 11
+  with FAULT). `helper/HelperLink` — the app side: refuses anything whose first frame is not a valid HELLO from the
+  shell uid at our version. `helper/HelperCallBridge` (S4) — one call's audio: tries the routes the helper offers,
+  best first (interception API both ways on 13+, then the older routes), falls back route by route, and if no route
+  opens injection it keeps the downlink and says injection is off; 20 ms frames re-chunked, each downlink frame paces
+  one uplink frame (the lab's rule). This is the seam the product `CallAudioPort` adapter plugs into in S5.
+- `service/CallAudioLifecycle` — the §7 card as a pure state machine with timers as effects: ACTIVE only on the
+  helper's HELLO during a connect; backoff 1, 2, 4 … 60 s; a connect that hangs fails at 30 s; adbd forgetting our
+  key → pairing record dropped, back to setup; NOT_SUPPORTED sticky. Re-enable only with the user's switch on, the
+  WRITE_SECURE_SETTINGS grant, a pairing, and a system-caused "off" (restart, or Wi-Fi loss — told apart from the
+  user's "off" by Wi-Fi, in either arrival order, with a 5 s grace); a re-enable that does not take effect in 20 s is
+  not retried until the facts change.
+- `apps/android/prodhelper` (Android library, not packed into any app variant yet) — `ProductHelperMain` (stdout kept
+  for frames only; refuses any uid but shell, so never root), `AndroidHelperAudio` (the LAB-001 routes, H2–H4 measured;
+  no probe/selftest), `ShellEnv` (the lab's shell context, logcat only).
+
+**Proven on the host:** the app's adb client → test adbd `exec:` → the real `HelperSession` → synthetic audio, end to
+end: HELLO checked, honest STARTED, 25 frames in order, uplink injected in order, PING/PONG, STOP, a second START,
+and on close the helper exits and releases both directions; route fallback; injection-off fallback; no capture → the
+call honestly has no audio; the adb connection dropping mid-call fails the call once and reports the link loss;
+non-shell uid, an unsupported phone and a non-helper stream are refused. The lifecycle by scenario and by a 2 000-run
+fuzz (ACTIVE only via a confirmed helper; a re-enable only when every condition holds; a connect only when it can
+work). Planted bugs SA12–SA22 all caught. The S2 interop with the real platform-tools adb still passes.
+
+**Only the device can prove (S7):** that `app_process` starts from the app's own `base.apk` over the self-paired
+connection as the shell uid; that the routes open there as they did over USB in LAB-001 (H2–H4); end-to-end latency of
+the adb stream on the phone; reconnect after a real restart and a real Wi-Fi loss, and the order Android reports them in.
 
 ## Appendix A — iTell's iOS app, read from the device (2026-12-08)
 

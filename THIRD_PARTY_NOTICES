@@ -149,6 +149,10 @@ screen:
   - apps/android/labhelper/.../helper/Frames.kt        <- android/helper/.../app/tether/helper/HelperMain.kt (object Frames)
   - apps/android/labhelper/.../helper/ToneDetector.kt  <- android/helper/.../app/tether/helper/CallAudio.kt (goertzel only; rest is new)
   - apps/android/app/src/lab/.../lab/HelperBridge.kt   <- android/app/.../app/tether/audio/HelperBridge.kt (connect-only; no self-ADB)
+  WS-SELFADB S3 product helper (by way of the lab copies above; header `// Adapted from Tether 1.3.3 ...`):
+  - apps/android/prodhelper/.../prodhelper/ShellEnv.kt            <- android/helper/.../app/tether/helper/ShellEnv.kt (logcat only)
+  - apps/android/prodhelper/.../prodhelper/AndroidHelperAudio.kt  <- android/helper/.../app/tether/helper/CallAudio.kt (capture/inject
+    routes only; no probe/selftest)
   Lab capture timing (audio r2 U5), with the header `// Adapted from Tether 1.3.3 (MIT, d1f97d3; same code as 2tell-old
   b5998b5): <2tell-old path>`:
   - apps/android/labhelper/.../helper/CaptureBacklogGuard.kt <- android/helper/.../app/twotell/helper/HelperMain.kt

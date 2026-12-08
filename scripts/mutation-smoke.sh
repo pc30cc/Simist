@@ -2306,6 +2306,24 @@ MUTATIONS=(
   "SA9|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbMessage.kt|if (getU32(h, 20) != command xor -1) throw AdbProtocolException(\"bad magic for \${commandName(command)}\")||selfadb_suite"
   "SA10|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnection.kt|AdbMessage.A_AUTH -> throw AdbNotAuthorizedException(\"adbd asked for legacy RSA AUTH, not TLS\")|AdbMessage.A_AUTH -> throw AdbProtocolException(\"auth\")|selfadb_suite"
   "SA11|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/tls/AdbTls.kt|is ServerTrust.Pinned -> if (!MessageDigest.isEqual(spkiSha256(leaf), trust.spkiSha256)) {|is ServerTrust.Pinned -> if (false) {|selfadb_suite"
+  # WS-SELFADB S3/S4: the product helper's wire, launch command, session, the app's link and call bridge, and the
+  # call-audio lifecycle. A link that accepts a helper not running as shell; a launch command that lets an unchecked
+  # path segment (a shell metacharacter) through, or drops the stderr redirect that keeps the frame stream clean; a
+  # helper that keeps the audio open after its input ended; a STOP with a payload accepted (lax decoding); a bridge that
+  # calls a route working when no capture opened, or sends uplink with no injection; ACTIVE without a confirmed helper;
+  # an "off" with Wi-Fi up counted as the system's (re-enabling what the user turned off); a re-enable that ignores the
+  # user's switch; a backoff with no cap.
+  "SA12|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperLink.kt|if (first.uid != HelperWire.SHELL_UID) throw HelperProtocolException(\"helper uid \${first.uid} is not shell\")||selfadb_suite"
+  "SA13|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperLaunch.kt|require(SEGMENT.matches(s)) { \"apk path segment\" }||selfadb_suite"
+  "SA14|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperLaunch.kt| 2>/dev/null\"|\"|selfadb_suite"
+  "SA15|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperSession.kt|            stop(null)||selfadb_suite"
+  "SA16|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperWire.kt|T_STOP -> { need(0); HelperMessage.Stop }|T_STOP -> HelperMessage.Stop|selfadb_suite"
+  "SA17|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperCallBridge.kt|s.audioFlows && (injectOk|(injectOk|selfadb_suite"
+  "SA18|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/helper/HelperCallBridge.kt|if (!injecting) continue||selfadb_suite"
+  "SA19|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|Event.HelperReady -> if (m.pending == Pending.CONNECT) {|Event.HelperReady -> if (true) {|selfadb_suite"
+  "SA20|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|Pending.GRACE -> settle(m.copy(offCause = OffCause.USER, pending = Pending.NONE))|Pending.GRACE -> settle(m.copy(offCause = OffCause.SYSTEM, pending = Pending.NONE))|selfadb_suite"
+  "SA21|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|if (!(m.autoReEnable && m.canWriteSecureSettings)|if (!(m.canWriteSecureSettings)|selfadb_suite"
+  "SA22|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|return minOf(RETRY_BASE_MILLIS shl shift, RETRY_MAX_MILLIS)|return RETRY_BASE_MILLIS shl shift|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

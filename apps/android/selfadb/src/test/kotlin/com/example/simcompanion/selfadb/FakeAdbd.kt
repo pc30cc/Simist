@@ -22,7 +22,11 @@ class FakeAdbd(
     private val identity: AdbIdentity,
     private val authorizedKeys: List<PublicKey>,
     private val answerWithAuth: Boolean = false,
+    /** `exec:<command>` services run as a "process": stdin = the host's writes, stdout = data back; end = CLSE. */
+    private val execHandlers: Map<String, (java.io.InputStream, java.io.OutputStream) -> Unit> = emptyMap(),
 ) : Closeable {
+    private val outLock = Any()
+    private fun send(out: java.io.OutputStream, m: AdbMessage) = synchronized(outLock) { AdbMessage.write(out, m) }
     private val server = ServerSocket(0, 4, InetAddress.getLoopbackAddress())
     val port: Int get() = server.localPort
     val events = CopyOnWriteArrayList<String>()
@@ -82,6 +86,8 @@ class FakeAdbd(
         var nextId = 100
         val closeAfterAck = HashSet<Int>()
         val catStreams = HashMap<Int, Int>() // our id -> host id
+        val procStdin = HashMap<Int, java.io.PipedOutputStream>() // our id -> the process's stdin (write end)
+        val procAcks = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.Semaphore>()
         while (true) {
             val m = AdbMessage.read(input, AdbMessage.MAX_PAYLOAD)
             when (m.command) {
@@ -92,32 +98,67 @@ class FakeAdbd(
                     val ourId = nextId++
                     when {
                         dest.startsWith("exec:echo ") || dest.startsWith("shell:echo ") -> {
-                            AdbMessage.write(out, AdbMessage(AdbMessage.A_OKAY, ourId, hostId))
+                            send(out, AdbMessage(AdbMessage.A_OKAY, ourId, hostId))
                             // adb quotes each argument for the device shell ('word'); undo the simple form like sh would.
                             val text = dest.substringAfter("echo ").split(' ').joinToString(" ") { it.removeSurrounding("'") }
-                            AdbMessage.write(out, AdbMessage(AdbMessage.A_WRTE, ourId, hostId, (text + "\n").toByteArray()))
+                            send(out, AdbMessage(AdbMessage.A_WRTE, ourId, hostId, (text + "\n").toByteArray()))
                             closeAfterAck += ourId
                         }
+                        dest.startsWith("exec:") && execHandlers.containsKey(dest.removePrefix("exec:")) -> {
+                            send(out, AdbMessage(AdbMessage.A_OKAY, ourId, hostId))
+                            val stdin = java.io.PipedInputStream(1 shl 20)
+                            procStdin[ourId] = java.io.PipedOutputStream(stdin)
+                            val acks = java.util.concurrent.Semaphore(0).also { procAcks[ourId] = it }
+                            val stdout = object : java.io.OutputStream() {
+                                @Volatile var closed = false
+                                override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+                                override fun write(b: ByteArray, off: Int, len: Int) {
+                                    if (len == 0) return
+                                    if (closed) throw IOException("stream closed")
+                                    // adbd waits for the host's OKAY before the next WRTE (no delayed ack).
+                                    send(out, AdbMessage(AdbMessage.A_WRTE, ourId, hostId, b.copyOfRange(off, off + len)))
+                                    if (!acks.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS) || procAcks[ourId] == null) {
+                                        closed = true
+                                        throw IOException("host did not acknowledge")
+                                    }
+                                }
+                            }
+                            val handler = execHandlers.getValue(dest.removePrefix("exec:"))
+                            Thread({
+                                try {
+                                    handler(stdin, stdout)
+                                } catch (_: Exception) {
+                                } finally {
+                                    if (procAcks.remove(ourId) != null) runCatching { send(out, AdbMessage(AdbMessage.A_CLSE, ourId, hostId)) }
+                                    events += "exit:$ourId"
+                                }
+                            }, "fake-proc").apply { isDaemon = true; start() }
+                        }
                         dest == "exec:cat" -> {
-                            AdbMessage.write(out, AdbMessage(AdbMessage.A_OKAY, ourId, hostId))
+                            send(out, AdbMessage(AdbMessage.A_OKAY, ourId, hostId))
                             catStreams[ourId] = hostId
                         }
-                        else -> AdbMessage.write(out, AdbMessage(AdbMessage.A_CLSE, 0, hostId))
+                        else -> send(out, AdbMessage(AdbMessage.A_CLSE, 0, hostId))
                     }
                 }
                 AdbMessage.A_OKAY -> {
                     val ourId = m.arg1
-                    if (closeAfterAck.remove(ourId)) AdbMessage.write(out, AdbMessage(AdbMessage.A_CLSE, ourId, m.arg0))
+                    procAcks[ourId]?.release()
+                    if (closeAfterAck.remove(ourId)) send(out, AdbMessage(AdbMessage.A_CLSE, ourId, m.arg0))
                 }
                 AdbMessage.A_WRTE -> {
                     val ourId = m.arg1
-                    AdbMessage.write(out, AdbMessage(AdbMessage.A_OKAY, ourId, m.arg0))
-                    catStreams[ourId]?.let { hostId -> AdbMessage.write(out, AdbMessage(AdbMessage.A_WRTE, ourId, hostId, m.payload)) }
+                    send(out, AdbMessage(AdbMessage.A_OKAY, ourId, m.arg0))
+                    procStdin[ourId]?.let { runCatching { it.write(m.payload); it.flush() } }
+                    catStreams[ourId]?.let { hostId -> send(out, AdbMessage(AdbMessage.A_WRTE, ourId, hostId, m.payload)) }
                 }
                 AdbMessage.A_CLSE -> {
                     val ourId = m.arg1
                     events += "clse:$ourId"
-                    catStreams.remove(ourId)?.let { hostId -> AdbMessage.write(out, AdbMessage(AdbMessage.A_CLSE, ourId, hostId)) }
+                    // The host closed: the process's stdin ends (and its stdout is refused from now on).
+                    procStdin.remove(ourId)?.let { runCatching { it.close() } }
+                    procAcks.remove(ourId)?.release(Int.MAX_VALUE / 2)
+                    catStreams.remove(ourId)?.let { hostId -> send(out, AdbMessage(AdbMessage.A_CLSE, ourId, hostId)) }
                 }
                 else -> events += "other:" + AdbMessage.commandName(m.command)
             }

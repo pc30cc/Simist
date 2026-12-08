@@ -42,6 +42,9 @@ if (sdkDir != null && file(sdkDir).isDirectory) {
     // LAB-001 shell-uid call-audio helper (ADR-0006 R9, docs/lab/LAB-001-*). An Android library whose classes run as
     // the shell uid via app_process; it is packed only into the `.lab` flavor of :app. Needs the Android SDK like :app.
     include(":labhelper")
+    // WS-SELFADB S3 (D39): the PRODUCT call-audio helper, started by the app over its own paired adb connection and
+    // speaking :selfadb's HelperWire on stdin/stdout. Packed only into the product flavour chosen in S5.
+    include(":prodhelper")
 } else {
     logger.warn("ANDROID SDK NOT FOUND: ':app' is excluded from this build (Android app build BLOCKED).")
 }
