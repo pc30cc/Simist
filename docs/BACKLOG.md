@@ -215,10 +215,11 @@ is promised (several touch platform limits), and calling features stay under G2/
   G2-MEDIA. A clean re-run on the lab build that keeps the H3 scores is a small follow-up (no code change on the
   phone; the report tool is fixed). H5 (survival of screen lock / Wi-Fi off / helper kill / reboot) not yet run.
 - **D39 — adopt the call-audio route in the product (iTell-style, no cable).** New workstream WS-SELFADB. The gateway
-  app turns on call audio by on-device Wireless-debugging self-pairing (Shizuku-style "start via Wireless debugging"):
+  app turns on call audio by on-device Wireless-debugging self-pairing (believed to be Shizuku-style "start via Wireless debugging", not yet binary-confirmed — the supplied iTell APK is its companion `com.itellapp.second`, not the SIM-phone app):
   an on-device pairing responder + ADB client over local Wi-Fi, a QR shown on the companion, then a shell-uid helper
   holding the LAB-001 permissions. The app never flips the debugging switches in code — it opens Settings and guides,
-  as iTell does. Ships only in the direct-install / bazaar flavour (Google Play forbids it), kept out of the Play
+  as iTell does. Play-policy status unsettled (iTell's companion is on Play with no privileged code; its SIM-phone app's
+  channel is unknown); built behind the direct-install / bazaar flavour as a precaution, kept out of the Play
   build by a release-clean check; honest home-screen status (active only while the helper serves); our own LK1 pairing
   and crypto unchanged; still not G2-MEDIA. Design first (revise ADR-0011, new `docs/lab/CALL-AUDIO-2-product-route.md`),
   host-tested, then device runs with the owner. Steps: S1 design + ADR; S2 on-device pairing responder + ADB client
