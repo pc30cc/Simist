@@ -115,7 +115,9 @@ shown («فهرست جدا نشان داده شود (پیشنهادی)»).
   text in an open thread). A Recents that shows the other mode sees nothing it does not show. Both lists, and the
   shell's threads, are counted by the same `ShownScreens` as the development views (`ShellReadScreens`, through
   `LiveShellSource` to `PhoneCenter`); the shell's keypad, composer, pair, link details and tour cover them. The sample
-  phone notes what its screens show and changes nothing. The rule and its tests: `docs/workstreams/WS-NF3.md` §14.
+  phone reads its own made-up store by the same rule, in memory only: a thread shown lowers its unread count and the
+  Messages badge, its Recents sees the made-up missed call, nothing reaches the live phone or the app icon badge, and a
+  new sample phone starts unread again. The rule and its tests: `docs/workstreams/WS-NF3.md` §14 and §15.
 - **Strings.** Four new Shell keys (`recents.missed_only.title`, `.detail`, `.earlier` (plural), `.earlier.detail`) in
   all seven languages; Persian for the owner's review, the others drafts (`docs/l10n/REVIEW.md`).
 
