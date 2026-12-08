@@ -1,6 +1,9 @@
 # ADR-0011 — Call audio for a commercial product: route assessment and staged plan
 
-- **Status:** PROPOSED (2026-12-06). Written for D23 by a research workflow; nothing here is decided until the owner
+- **Status:** PROPOSED (2026-12-06), **with Revision 1 (2026-12-08, owner decision D39): R9 is adopted as the
+  product call-audio route for the gateway app — see "Revision 1" at the end of this file. The body below is the
+  original D23 research; where it says R9 stays lab-only or forbids shipping it in a flavour, Revision 1 governs.**
+  Written for D23 by a research workflow; nothing in the original body was decided until the owner
   answers the questions under "Owner decisions". ADR-0006 rev 2 stays the research record this ADR builds on.
 - **Question.** The owner states the product is commercial (D23, 2026-12-06): it must be distributable and supportable
   at scale, not just work on the owner's phones. Which route can bring a cellular call's audio to the iPhone and the
@@ -443,3 +446,55 @@ New register ids, all in `docs/SOURCES.md` (fetched 2026-12-06 unless marked). E
 - X16–X24: search summaries and third-party reports, UNVERIFIED (Bluetooth SIG fees, LC3 licensing, EU radio
   cybersecurity rules, SIP vendor list prices, OEM enterprise programs and Samsung Auto Blocker, 3GPP forwarding
   timers, an adbd CVE rating, press reports on adb restrictions, Play Protect's enhanced fraud protection).
+
+## Revision 1 (2026-12-08): R9 adopted as the product call-audio route (D39)
+
+**Decision (owner, D39, 2026-12-08).** After the LAB-001 H2/H4 feasibility run passed on the owner's phone (TR #269),
+the owner decided to adopt the **R9 shell-uid helper over on-device Wireless debugging** as the product's call-audio
+route for the **gateway app**, built our own way, the way iTell does it (on-device self-pairing, no cable). This
+**supersedes** the original body's "R9 stays lab-only" verdict and its "Shipping any of this in another flavor" line,
+**for the product gateway app only**. The LAB-001 test tooling is unchanged and stays **USB adb only**.
+
+**What overturned the original premise.** The original body rated R9's store eligibility "UNKNOWN, high risk … no
+precedent found". That is now corrected. On 2026-12-08 we examined iTell's SIM-phone app `com.itellapp.android.play`
+v1.7 (code 51), pulled over USB from the owner's gateway phone and **installed by Google Play** (`com.android.vending`;
+D39 analysis note, static inspection only, no code copied or committed). It uses exactly this self-ADB route: it
+declares `WRITE_SECURE_SETTINGS` and **no** RECORD_AUDIO/call-audio permission, guides the user to turn on Wireless
+debugging (never silent), discovers adbd over mDNS (`NsdManager`), pairs by QR (`adb pairing_auth aes-128-gcm`), does
+an "adb proof", starts a shell-uid `app_process` helper (`--nice-name=itell_shell`) that holds the call-audio
+permissions, and uses `WRITE_SECURE_SETTINGS` to keep debugging on across reboots. So a real app ships this pattern on
+Play. The coordinator's earlier flat claim that iTell is not on Play was wrong and is retracted (D39).
+
+**What this changes:**
+- R9 moves from "lab hypothesis / not pursued as a product path" to **the chosen product call-audio route** for the
+  gateway. The design is `docs/lab/CALL-AUDIO-2-product-route.md` (our own implementation, not iTell's code).
+- The prohibition "Shipping any of this in another flavor" is **replaced** by a packaging **requirement**: the
+  capability ships in the owner-chosen product flavour(s) (`direct` first; `googleplay` behind the Play declaration),
+  gated by `check-release-clean.sh`, and kept out of `development` and `lab`.
+- "Turning on Developer options or debugging programmatically" stays forbidden **as stated** — the app must **never**
+  flip the switch in code. Guiding the user to turn it on themselves (what iTell does, what we build) is **not** that,
+  and is required.
+
+**What this does NOT change (the honest limits survive):**
+- **G2-MEDIA is still BLOCKED.** This makes R9 a product route; it does not pass the gate. The spec §19 three-device
+  procedure still governs any "call audio works" product claim. LAB-001 remains feasibility only.
+- **No call audio on any server** (spec §08); live relay between the user's own two phones only; **nothing stored**.
+- **Not reliable on every phone** (OEM audio HAL and Android-version variance from the original R9 notes still hold):
+  the supported-phone set is enumerated honestly and an unsupported phone is told so.
+- **Consent / recording law** per market is unresolved (original owner decision 8); the onboarding states the limit.
+- **Play policy is not risk-free**: Google can remove apps using this pattern, and SMS/Call-Log permissions need the
+  Play declaration + privacy policy; hence the flavour gate and the owner's per-brand channel choice.
+- The surviving "What stays forbidden" list above (exploits, root, disabling OS protections, exposing adb beyond the
+  local device, accessibility/notification scraping, off-store executable code, keepalive tricks, private iOS APIs,
+  USSD automation, unauthenticated proxy, APK self-updater, `WRITE_SMS` appop over adb, custom crypto) is unchanged.
+- Stage 1 (S0, SMS + call control) and R11 (the hands-free accessory) are **not** abandoned; R9 is simply now the
+  primary route to call audio, chosen by the owner, because a shipping Play app proves it viable.
+
+**`WRITE_SECURE_SETTINGS` / reboot re-enable.** iTell re-enables debugging after a reboot with `WRITE_SECURE_SETTINGS`.
+We build the same switch but make it **opt-in, disclosed and default-off**, reversible from inside the app; the default
+behaviour is to **prompt the user** to re-enable after a reboot, until the owner decides otherwise (CALL-AUDIO-2 §9
+decision 1). The app never grants itself the permission — it is granted, if at all, by the user over their own adb,
+exactly as the capability itself is.
+
+**Status after Revision 1:** the route is DOCUMENTED as the product design; S2–S7 build it host-first, device runs are
+with the owner (D19), and no store submission, signing change or Play upload follows from D39 alone.

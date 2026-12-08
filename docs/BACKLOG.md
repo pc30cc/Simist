@@ -222,10 +222,17 @@ is promised (several touch platform limits), and calling features stay under G2/
   Google Play), though not risk-free (Google may remove such apps; SMS/Call-Log need a Play declaration); built
   behind a build flavour that a release-clean check can keep out of a chosen variant; honest home-screen status (active only while the helper serves); our own LK1 pairing
   and crypto unchanged; still not G2-MEDIA. Design first (revise ADR-0011, new `docs/lab/CALL-AUDIO-2-product-route.md`),
-  host-tested, then device runs with the owner. Steps: S1 design + ADR; S2 on-device pairing responder + ADB client
-  (host-tested); S3 helper lifecycle service + reconnect across reboot; S4 the onboarding flow (Developer-options
-  deep link, QR on the companion, SMS/call-log grants, honest states) matching iTell's steps 23–28; S5 flavour
-  packaging + release-clean check; S6 device runs with the owner.
+  host-tested, then device runs with the owner. Steps (2026-12-08): **S1 DONE** — design written:
+  `docs/lab/CALL-AUDIO-2-product-route.md` (architecture, components, honest states, open owner decisions) and
+  **ADR-0011 Revision 1** (R9 adopted as the product route; the old "lab-only / no shipping flavour" verdict
+  superseded for the gateway app; the honest limits — G2-MEDIA still BLOCKED, no server audio, OEM variance, consent
+  law, Play declaration — kept). Next: **S2** on-device ADB pairing + client (mDNS/QR, aes-128-gcm, host-tested);
+  **S3+S4** product helper (from labhelper) + lifecycle/reconnect/reboot service + audio path into the existing
+  Opus/MediaSendQueue/LK1 MEDIA plumbing; **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,
+  debug scaffolding out of shipping variants) + flavour packaging + release-clean rule; **S7** device runs with the
+  owner, then store-prep drafts up to the owner-only boundary (accounts, signing, final IDs/D01, Play SMS/Call-Log
+  declaration + privacy policy, submission). Open owner decisions carried from CALL-AUDIO-2 §9: reboot re-enable
+  (prompt vs auto+WRITE_SECURE_SETTINGS, default prompt); distribution channel per brand; supported-phone list; consent law.
 
 ## Blocked tasks and the exact unblocking input
 | Task | Blocker | Input needed |

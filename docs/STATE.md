@@ -241,6 +241,19 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
   EV-B02-AUTHGATE-1), although the development link and pairing run on the phones. When these rows should change is open (BACKLOG B02).
 
 ## Next actions
+
+**WS-SELFADB (D39, started 2026-12-08) — the product call-audio route + the full-product push.** S1 design DONE:
+`docs/lab/CALL-AUDIO-2-product-route.md` and ADR-0011 Revision 1 (R9 adopted as the product route; honest limits kept
+— G2-MEDIA still BLOCKED, no server audio, OEM variance, consent law, Play declaration). Building next, host-first:
+S2 on-device ADB pairing + client; S3+S4 product helper + lifecycle/reboot + audio path; S5+S6 iTell-style onboarding
++ the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
+runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
+identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
+submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
+side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):** reboot
+re-enable (prompt vs auto+WRITE_SECURE_SETTINGS; default prompt), distribution channel per brand, supported-phone list,
+consent/recording law per market.
+
 1. **Owner:**
    - Review the G1 result (GATES.md G1, TR #143). Done on 2026-12-04 23:03: your QR scan on ab6f0c7; the phones stay
      paired by it.
