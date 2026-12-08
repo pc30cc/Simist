@@ -153,8 +153,10 @@ No state ever claims audio is flowing unless the helper confirms it is.
 
 ## 9. Open owner decisions (carried to STATE / BACKLOG)
 
-1. **Reboot re-enable:** prompt the user each time (our default), or offer the iTell-style automatic re-enable via
-   `WRITE_SECURE_SETTINGS` as a disclosed, default-off switch? (We build the switch either way; this sets the default.)
+1. **Reboot re-enable: RESOLVED (owner, 2026-12-08) — automatic, like iTell.** After a reboot the app re-enables
+   Wireless debugging itself via `WRITE_SECURE_SETTINGS` (which the user granted once, over adb, during setup) and
+   reconnects, with a clear disclosure in onboarding/help and a switch to turn it off. The app still never performs the
+   *first* enablement in code — the user does that. (The build keeps the off switch; the default is now "on/auto".)
 2. **Distribution channel per brand:** `direct` APK first; Google Play requires the SMS/Call-Log **permissions
    declaration** + a **privacy policy** + the data-safety form (owner's Play Console). Cafe Bazaar / Myket policy for
    this pattern is UNKNOWN.
@@ -174,3 +176,37 @@ No state ever claims audio is flowing unless the helper confirms it is.
 - **S6 — the product UI becomes the default** (D21 lift): the shell is the app, the debug/developer scaffolding is out
   of the shipping variants.
 - **S7 — device runs with the owner** (D19); then store-prep up to the owner-only boundary (§9 items 2–5).
+
+## Appendix A — iTell's iOS app, read from the device (2026-12-08)
+
+Read from the owner's connected iPhone with `ideviceinstaller list --xml` (the `installation_proxy` service; no
+jailbreak, no DDI; the app's own code was **not** touched — an App Store iOS binary is FairPlay-encrypted). Team ID and
+device identifiers withheld. These are the app's **own declarations** (what iOS shows the user as permission prompts),
+not inference:
+
+- Bundle `com.itellapp.app`, "iTell" **v1.7 (build 15)**; **SignerIdentity "Apple iPhone OS Application Signing" →
+  installed from the App Store**; **MinimumOSVersion 18.0**.
+- `UIBackgroundModes = [bluetooth-central, voip, audio]`.
+- Entitlement keys: `com.apple.developer.calling-app`, `com.apple.developer.messaging-app`,
+  `com.apple.developer.networking.HotspotConfiguration`. **No** NetworkExtension/VPN entitlement.
+- Usage strings (iTell's own words): local network — "iTell connects directly to your own Android phone over Wi-Fi …
+  to keep calls going when Bluetooth is weak"; microphone — "only during calls you make or answer **through your
+  Android phone**"; camera — "to scan the pairing code shown on your Android phone".
+
+What this establishes (from the manifest, not guesswork):
+
+1. **The iOS app is the companion to the Android phone.** Its mic/calls are "through your Android phone"; it has no
+   mechanism to capture the iPhone's own cellular call (iOS exposes none to any App Store app). This matches our
+   architecture and ADR-0006. We are not behind iTell on iOS — iTell's iPhone app is a companion too; the call-audio
+   engine is the Android SIM phone (R9), which WS-SELFADB builds.
+2. **Transport is BLE (central) primary + local Wi-Fi fallback**, directly to the Android phone — **no VPN tunnel on
+   iOS** (unlike iTell's Android companion `com.itellapp.second`, which used VpnService+SOCKS5). This matches our LK1
+   BLE link.
+3. **The companion role is App-Store-eligible** (this build is store-signed).
+4. **It keeps call audio alive with CallKit:** `voip`+`audio` background modes and the iOS 18
+   `com.apple.developer.calling-app` capability. This bears directly on **SC1-F7** (CallKit refused our app on this
+   iPhone): the path is **viable**; our gap is the correct iOS 18 calling-app capability + provisioning (owner's Apple
+   Developer account), not a platform dead end. Needs iOS 18+. It also uses `com.apple.developer.messaging-app` (iOS 18
+   default-messaging capability) for its SMS role.
+
+No iTell code, artwork or branding was copied; only its declared capabilities were read.

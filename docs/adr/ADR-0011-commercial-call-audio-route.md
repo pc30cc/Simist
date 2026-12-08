@@ -491,10 +491,11 @@ Play. The coordinator's earlier flat claim that iTell is not on Play was wrong a
   primary route to call audio, chosen by the owner, because a shipping Play app proves it viable.
 
 **`WRITE_SECURE_SETTINGS` / reboot re-enable.** iTell re-enables debugging after a reboot with `WRITE_SECURE_SETTINGS`.
-We build the same switch but make it **opt-in, disclosed and default-off**, reversible from inside the app; the default
-behaviour is to **prompt the user** to re-enable after a reboot, until the owner decides otherwise (CALL-AUDIO-2 §9
-decision 1). The app never grants itself the permission — it is granted, if at all, by the user over their own adb,
-exactly as the capability itself is.
+We build the same switch, reversible from inside the app and disclosed in onboarding/help. **Owner decision
+2026-12-08: automatic re-enable, like iTell** (default on) — after a reboot the app re-enables Wireless debugging via
+`WRITE_SECURE_SETTINGS` and reconnects (CALL-AUDIO-2 §9 decision 1). The app never grants itself the permission and
+never performs the *first* enablement in code — both are done by the user over their own adb during setup, exactly as
+the capability itself is.
 
 **Status after Revision 1:** the route is DOCUMENTED as the product design; S2–S7 build it host-first, device runs are
 with the owner (D19), and no store submission, signing change or Play upload follows from D39 alone.

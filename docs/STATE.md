@@ -252,7 +252,18 @@ identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy pol
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
 side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):** reboot
 re-enable (prompt vs auto+WRITE_SECURE_SETTINGS; default prompt), distribution channel per brand, supported-phone list,
-consent/recording law per market.
+consent/recording law per market. **Reboot re-enable RESOLVED (owner, 2026-12-08): automatic, like iTell** (app
+re-enables Wireless debugging via WRITE_SECURE_SETTINGS after a reboot; first enablement still by the user; off switch
+kept).
+
+**iTell iOS app read from the device (2026-12-08; CALL-AUDIO-2 Appendix A).** `com.itellapp.app` v1.7, **App-Store
+signed**, iOS 18+, `UIBackgroundModes [bluetooth-central, voip, audio]`, entitlements `calling-app` + `messaging-app`
++ HotspotConfiguration, **no VPN**; its own usage strings say calls are "through your Android phone" over BLE + Wi-Fi.
+Confirms: the iPhone app is a **companion** (cannot tap the iPhone's own cellular call — matches ADR-0006), transport
+is **BLE primary + Wi-Fi fallback** (our LK1 design), and it keeps call audio alive with **CallKit** via the iOS 18
+`com.apple.developer.calling-app` capability. **Bearing on SC1-F7** (CallKit refused our app on this iPhone): the path
+is viable; our gap is the right iOS 18 calling-app capability + provisioning (owner's Apple Developer account), not a
+dead end.
 
 1. **Owner:**
    - Review the G1 result (GATES.md G1, TR #143). Done on 2026-12-04 23:03: your QR scan on ab6f0c7; the phones stay
