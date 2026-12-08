@@ -101,7 +101,7 @@ for lang in zh-Hans id ur; do
 done
 say "OK: CFBundleDisplayName = 2Tell; en ar fa tr lproj each with Shell.strings, Shell.stringsdict and localized Bluetooth and camera texts; no zh-Hans, id or ur"
 
-# D17 (step U10): the open-source licences the shell's Help and About show (LicencesView reads THIRD_PARTY_NOTICES from
+# D17 (step U10): the legal notices the shell's Help and About show (LicencesView reads THIRD_PARTY_NOTICES from
 # the bundle; project.yml copies it as a resource): present in the built app and equal to the repository's file.
 [[ -f "$app/THIRD_PARTY_NOTICES" ]] || { say "FAIL: THIRD_PARTY_NOTICES missing from SimCompanion.app"; exit $EXIT_FAIL; }
 cmp -s "$app/THIRD_PARTY_NOTICES" "$ROOT/THIRD_PARTY_NOTICES" \

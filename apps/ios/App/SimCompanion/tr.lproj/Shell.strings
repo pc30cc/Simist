@@ -430,7 +430,7 @@
 "action.take_tour" = "Tura başla";
 "about.version" = "Sürüm";
 "about.build" = "Derleme";
-"about.licences" = "Açık kaynak lisansları";
-"licences.note" = "Projenin açık kaynak bölümleri ve lisanslarına dair kendi listesi; İngilizce, kaynak koduyla birlikte tutulduğu gibi. Yalnızca uygulamayı derlemek ya da test etmek için kullanılan ve uygulamada bulunmayan araçları da listeler.";
+"about.licences" = "Yasal bildirimler";
+"licences.note" = "Bu uygulamadaki üçüncü taraf bölümlerin bildirimleri ve lisans koşulları; yayımlandığı gibi İngilizce. Yalnızca uygulamayı derlemek ya da test etmek için kullanılan ve uygulamada bulunmayan araçları da anar.";
 "licences.missing" = "Lisans listesi bu derlemede yok.";
 "developer.build" = "Hata ayıklama derlemesi";

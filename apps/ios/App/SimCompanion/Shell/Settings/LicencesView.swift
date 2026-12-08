@@ -1,4 +1,5 @@
-// "Open-source licences" (D17-UI-PLAN.md section 8, Help and About; step U10): the repository's THIRD_PARTY_NOTICES,
+// "Legal notices" (D17-UI-PLAN.md section 8, Help and About; step U10; renamed from "Open-source licences" at the
+// owner's request, 2026-12-08): the repository's THIRD_PARTY_NOTICES,
 // bundled with the app as a resource (apps/ios/project.yml; scripts/build-ios.sh checks it is in the built app and
 // equal to the repository's file). Shown as published, in English and left to right in every language, selectable;
 // the lead says so. A build without the file says that the list is not in this build, rather than showing nothing.

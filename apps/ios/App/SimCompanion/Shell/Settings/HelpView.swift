@@ -5,10 +5,10 @@
 // its pill and reason; and one next step: the status's own action (Open Settings, Pair now, Pair again), the
 // development screens for a link stopped on this iPhone (debug builds), or one sentence. Then the last request's
 // refusal or failure in the shell's words (never the core's English text), tips for what does not work, "Take the
-// tour again" and the open-source licences. Everything shown is what this app observes; nothing is guessed.
+// tour again" and the legal notices. Everything shown is what this app observes; nothing is guessed.
 //
 // About: the app's name, version and build as this build carries them, "What works today" (`ReleaseFacts`, the table
-// Welcome shows), and the open-source licences.
+// Welcome shows), and the legal notices.
 
 import SimCompanionShell
 import SwiftUI

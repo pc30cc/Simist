@@ -22,7 +22,7 @@ targets:
     platform: iOS
     sources:
       - path: App/SimCompanion
-      # The open-source licences Settings shows (U10: Help and About, LicencesView): the repository's notices, copied
+      # The legal notices Settings shows (U10: Help and About, LicencesView): the repository's notices, copied
       # into the app bundle as they are, in every configuration; scripts/build-ios.sh checks the built app carries them.
       - path: ../../THIRD_PARTY_NOTICES
         buildPhase: resources
