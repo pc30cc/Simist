@@ -26,9 +26,9 @@ import com.example.simcompanion.gateway.ui.theme.ShellSurfaces
 internal const val LICENCES_ASSET = "licences/THIRD_PARTY_NOTICES.txt"
 
 /**
- * Open-source licences: the repository's THIRD_PARTY_NOTICES as the build copied it, in English and left to right in
- * every language (licence texts are not translated), as plain monospaced text on the page. Without the asset (another
- * variant) the page stays empty.
+ * Legal notices (owner, 2026-12-08: no "open-source" wording): the repository's THIRD_PARTY_NOTICES as the build copied
+ * it, in English and left to right in every language (licence texts are not translated), as plain monospaced text on
+ * the page. Without the asset (another variant) the page stays empty.
  */
 @Composable
 fun LicencesScreen(onBack: () -> Unit) {

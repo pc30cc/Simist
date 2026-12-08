@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,7 @@ import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
 import com.example.simcompanion.gateway.telephony.common.TelephonyRole
 import com.example.simcompanion.gateway.telephony.telephonyGraph
+import com.example.simcompanion.gateway.ui.theme.ShellType
 
 /**
  * The dial pad the default-phone-app role requires (ACTION_DIAL, tel: links). Development UI: plain, no final design
@@ -66,7 +68,11 @@ class DialerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         takeNumber(intent)
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            MaterialTheme(
+                colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
+                // The shell's type scale: Vazirmatn and taller lines in Persian, taller lines in Arabic (ShellType).
+                typography = ShellType.forLanguage(LocalConfiguration.current.locales[0].language),
+            ) {
                 Surface(modifier = Modifier.fillMaxSize()) { Screen() }
             }
         }

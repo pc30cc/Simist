@@ -68,7 +68,7 @@ list rows show none.
 | 4 Phone and messages access | List group of the five capabilities, each with its own Allow (tonal), Allowed, or Open app settings; a separate row for the default phone app with its status and Open dial pad; Skip (text button) until something is allowed, then Next. |
 | 5 Battery | One row with Open battery settings (tonal); the advice under it; Next. |
 | Home | Top app bar with Settings; preview note; the status `Card` in its tone's container colours (symbol, title and detail in one polite live region, one filled action at most); list group iPhone (paired, Forget this iPhone with the existing `AlertDialog` and `UnpairConfirmation`) and battery; "SIM cards" subheader, the count and a row per SIM (or the phone-access row asking for READ_PHONE_STATE only); "What your iPhone can use" subheader and a row per feature with its status, Fix or Open app settings, the USSD reason, and the in-testing note under the group; call audio row ("Not yet", what happens instead, why; no switch); Refresh (outlined). |
-| Settings | List group: Language (supporting: the app's language or Same as the phone), Diagnostics, Open-source licences (clickable rows), About (version, not a button); "Developer" subheader and one clickable row, Open development screens, with its note. |
+| Settings | List group: Language (supporting: the app's language, named with no region, or Same as the phone; opens a Material single-choice dialog of Same as the phone and the four languages, owner 2026-12-08), Diagnostics, Legal notices (clickable rows), About (version, not a button); "Developer" subheader and one clickable row, Open development screens, with its note. |
 | Licences | The notices as monospaced, left-to-right text on the page. |
 | Diagnostics | The shell's top app bar with Back over the unchanged `DiagnosticsScreen` (its own title stays the page's heading; the insets the bar keeps are consumed so its own `Scaffold` does not add them again). |
 
@@ -124,3 +124,15 @@ logged.
 - `scripts/check-shell-ui.sh` also covers the new components (ShellButton, SectionHeader, StatusLabel) with literal-text
   fixtures; `scripts/mutation-smoke.sh` has entries for the scheme choice, the tall lines, the bar style, the tones,
   the progress bar, the step label, the Button role of clickable rows and the QR plate.
+
+## Persian font and language list (owner, 2026-12-08)
+
+- Persian text is drawn in Vazirmatn 33.0.3 (SIL OFL 1.1; static Regular, Medium, SemiBold and Bold in
+  `res/font`; notice and complete licence in THIRD_PARTY_NOTICES), in the shell (`ShellTheme`) and in the dial pad
+  and in-call screens (`ShellType.forLanguage`). Only the font family changes; sizes, weights and letter spacing stay
+  Material's, and Persian and Arabic keep the 1.25 line height. English, Arabic and Turkish keep the system font.
+- The Language row opens the app's own list (`LanguageDialog`): Same as the phone, English, العربية, فارسی, Türkçe,
+  each in its own language with no region. Android's own per-app page (Settings > System > Languages > App languages)
+  still lists the regions Android knows for a language; the shell no longer sends anyone there.
+- The licences row is "Legal notices" («اطلاعیه‌های حقوقی»): the notices stay in the app, as the components' licences
+  require, without "open-source" wording.

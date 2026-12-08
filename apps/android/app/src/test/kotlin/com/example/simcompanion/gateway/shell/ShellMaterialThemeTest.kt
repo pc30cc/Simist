@@ -13,6 +13,7 @@ import com.example.simcompanion.gateway.ui.theme.ShellSurfaces
 import com.example.simcompanion.gateway.ui.theme.ShellType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -131,8 +132,28 @@ class ShellMaterialThemeTest {
 
     @Test
     @Config(qualifiers = "fa")
-    fun thePersianShellUsesTheTallLines() =
-        assertEquals(ShellType.typography(tallLines = true).bodyLarge, renderedBodyLarge())
+    fun thePersianShellUsesTheTallLinesInVazirmatn() {
+        assertEquals(ShellType.typography(tallLines = true, fontFamily = ShellType.vazirmatn).bodyLarge, renderedBodyLarge())
+        assertEquals(ShellType.vazirmatn, renderedBodyLarge().fontFamily)
+    }
+
+    /** Vazirmatn is Persian's only (owner, 2026-12-08); Arabic, English and Turkish keep the system font. */
+    @Test
+    fun onlyPersianIsDrawnInTheBundledFont() {
+        assertEquals(ShellType.vazirmatn, ShellType.fontFor("fa"))
+        for (language in listOf("ar", "en", "tr", "ur", "")) assertNull(language, ShellType.fontFor(language))
+        val material = Typography()
+        val persian = ShellType.forLanguage("fa")
+        for (style in styles) {
+            val base = style.get(material)
+            val p = style.get(persian)
+            // Only the font family and the taller line change: the size, weight and letter spacing stay Material's.
+            assertEquals(style.name, base.copy(lineHeight = p.lineHeight, fontFamily = ShellType.vazirmatn), p)
+        }
+        assertEquals(ShellType.typography(tallLines = true), ShellType.forLanguage("ar"))
+        assertEquals(material, ShellType.forLanguage("en"))
+        assertEquals(material, ShellType.forLanguage("tr"))
+    }
 
     @Test
     @Config(qualifiers = "ar")

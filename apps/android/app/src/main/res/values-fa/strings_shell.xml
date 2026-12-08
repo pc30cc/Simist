@@ -158,7 +158,7 @@
     <string name="shell_settings_language">زبان</string>
     <string name="shell_settings_language_system">مانند زبان گوشی</string>
     <string name="shell_settings_diagnostics">عیب‌یابی</string>
-    <string name="shell_settings_licences">مجوزهای متن‌باز</string>
+    <string name="shell_settings_licences">اطلاعیه‌های حقوقی</string>
     <string name="shell_settings_about">درباره</string>
     <string name="shell_settings_version">نسخهٔ &#x2066;%1$s&#x2069; (%2$d)</string>
     <string name="shell_settings_developer">توسعه‌دهنده</string>

@@ -48,8 +48,10 @@ data class ShellFacts(
     val device: DeviceStatus? = null,
     /** `PowerManager.isIgnoringBatteryOptimizations`; null when unknown. */
     val batteryUnrestricted: Boolean? = null,
-    /** The app's own language (LocaleManager), named in that language; null when it follows the phone. */
+    /** The app's own language (LocaleManager), named in that language with no region; null when it follows the phone. */
     val language: String? = null,
+    /** The same language as one of the app's four ([ShellLanguage]); null when it follows the phone. */
+    val languageChoice: ShellLanguage? = null,
     val versionName: String = "",
     val versionCode: Int = 0,
 ) {
@@ -75,7 +77,7 @@ data class ShellFacts(
 
 /**
  * What the shell's buttons do; [ShellActivity] wires each one (the link controller, [PairingLauncher][com.example.
- * simcompanion.gateway.link.PairingLauncher], system settings pages). None of them is ever triggered by a launch extra.
+ * simcompanion.gateway.link.PairingLauncher], system settings pages, the app's language). None of them is ever triggered by a launch extra.
  */
 class ShellActions(
     val requestPermissions: (List<String>) -> Unit = {},
@@ -89,7 +91,8 @@ class ShellActions(
     val openDevelopmentScreens: () -> Unit = {},
     val openDialPad: () -> Unit = {},
     val openBatterySettings: () -> Unit = {},
-    val openLanguageSettings: () -> Unit = {},
+    /** Sets the app's own language (null: the phone's); Android then recreates the activity in that language. */
+    val chooseLanguage: (ShellLanguage?) -> Unit = {},
     val refresh: () -> Unit = {},
     val leave: () -> Unit = {},
 )
