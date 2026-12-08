@@ -348,7 +348,7 @@ outgoing call, and these screens have not run on a phone.
 | Screen | Contents (short) | Data source | State |
 |---|---|---|---|
 | Development surface | Unchanged: `MainActivity` tabs Diagnostics (default) and BLE link test; `LinkTestScreen` with the pairing card; DialerActivity, InCallActivity, LabActivity, the service notification | existing | real data |
-| Entry | Static shortcut "New design (preview)" on the existing icon; `ShellActivity` not exported, portrait, own task affinity, reads no `sc_*` extra | `src/developmentDebug/AndroidManifest.xml`, `res/xml/shell_shortcuts.xml` | real data |
+| Entry | The app's icon, through the launcher alias `ShellLauncher` (owner handover 2026-12-08; before: a static shortcut "New design (preview)"); the alias's shortcut "Developer" opens the development screens; `ShellActivity` not exported, portrait, own task affinity, reads no `sc_*` extra; with a stored pairing it turns the link on when it shows and the link is off | `src/developmentDebug/AndroidManifest.xml`, `res/xml/shell_shortcuts.xml` | real data |
 | Welcome | This phone's role: stays with the SIM, charged, near the iPhone; Bluetooth, local; nothing goes through a server; "Set up this phone"; a paired phone skips to Home | `GatewaySetupFlow` | real data |
 | Nearby devices and notifications | Rationale, one request for BLUETOOTH_ADVERTISE, BLUETOOTH_CONNECT, POST_NOTIFICATIONS; after a permanent denial "Open app settings", never prompting again | `LinkTestController.hasPermissions()` | real data |
 | Bluetooth on | "Turn on Bluetooth" (ACTION_REQUEST_ENABLE) when off; live from ACTION_STATE_CHANGED; skipped when on | `BluetoothAdapter` | real data |

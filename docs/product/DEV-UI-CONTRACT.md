@@ -13,9 +13,13 @@ In debug builds, everything that the following rely on stays reachable and uncha
 - the evidence records (`evidence/`), which are never rewritten;
 - the host tests and the mutation smoke (`scripts/mutation-smoke.sh`, 446 entries at f1e073d).
 
-The product UI is entered only explicitly (the iPhone "Preview" tab or `-sc_ui product` without any script argument;
-the Android long-press shortcut) and is never opened by a script launch. The development screens stay the default on
-every plain, script or background launch.
+The product UI is entered only explicitly on the iPhone (the "Preview" tab or `-sc_ui product` without any script
+argument) and is never opened by a script launch there; the iPhone's development screens stay the default on every plain,
+script or background launch. On the Android gateway's development debug build the app's icon opens the shell since the
+owner's handover (2026-12-08: "why is Android still in developer mode"): the launcher alias `shell.ShellLauncher` is that
+variant's only LAUNCHER entry and MainActivity's LAUNCHER filter is removed there; every script still names MainActivity
+explicitly (`am start -n`), so every script launch lands on the development screens, and the alias's long-press shortcut
+and the shell's Settings > Developer row open them too.
 
 ## 2. Protected files
 **Not edited and hashed (sha256) by the U1 check:**
@@ -121,7 +125,9 @@ a tripwire to re-check the run texts below, not a ban.
   - **plain**, `am start -n <MainActivity>` with no flag and no extra, to bring the app back after `KEYCODE_HOME`:
     lt1-gateway-matrix.sh (`foreground`) and lk1-gateway-bg-run.sh (section 4).
   Both forms must land on `MainActivity` in its own task, also while `ShellActivity` is open, so `MainActivity` stays
-  exported, portrait and the only launcher entry, and `ShellActivity` keeps its own task affinity. U1's contract check
+  exported and portrait (no longer the launcher entry of the development debug variant since the owner's handover
+  2026-12-08: the shell's alias is; an explicit `-n` intent does not need one), and `ShellActivity` keeps its own task
+  affinity. U1's contract check
   lists the launch form of each script, so a new or changed form fails until it is reviewed; U6's `ShellLauncherTest`
   resolves both forms (an explicit plain intent and a single-top intent with extras) to `MainActivity` and checks that
   `ShellActivity` is not exported and has a task affinity of its own; U15 observes the plain form on the phone with the
@@ -382,8 +388,10 @@ Added by U7:
   - `script` records the launch form of every `am start` and the `PKG=`/`ACT=` ids in each `scripts/mac/*.sh` (section
     3), and the set of `sc_*` tokens the scripts send (section 4). A new or changed form or key fails until it is
     reviewed and recorded in the JSON.
-  - `manifest` also requires `MainActivity` to be the only LAUNCHER entry across the manifests the development variant
-    merges (main, debug, development, developmentDebug), so a later `ShellActivity` with a launcher filter fails.
+  - `manifest` also requires one LAUNCHER entry across the manifests the development variant merges (main, debug,
+    development, developmentDebug), applied in that order with `tools:node="removeAll"` honoured: since the owner's
+    handover (2026-12-08) it is the shell's alias `shell.ShellLauncher`, so a second launcher filter, or MainActivity's
+    filter left in place, fails.
   - `mutation_target` skips the `contract_suite` entries: each of them changes its own target text, so counting it
     would catch every one of them regardless of the other classes. Their texts are pinned by the label, literal,
     anchor, order, project or hash classes instead, and the self-test applies each of them and requires one of those.

@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Development debug builds only (D17 development preview, D21; docs/design/D17-UI-PLAN.md): the gateway shell.
-  - ShellActivity: not exported and without an intent filter, so no other app can start it and it adds no launcher
-    entry (MainActivity in src/main stays the only LAUNCHER: getLaunchIntentForPackage, the notification tap and every
-    `am start` of the run scripts still land there). Its own task (taskAffinity), so the development screens' task and
-    their launch commands are left alone. It reads no launch extra.
-  - MainActivity gets the static shortcut "New design" (res/xml/shell_shortcuts.xml): a long press on the app's
-    icon opens the shell. Only meta-data is added here; MainActivity's own declaration stays in src/main.
+  - ShellActivity: not exported, its own task (taskAffinity), so the development screens' task and their launch
+    commands are left alone. It reads no launch extra.
+  - The app's icon opens the shell (owner handover 2026-12-08: "why is Android still in developer mode"): the exported
+    alias ShellLauncher is the only LAUNCHER entry of this variant, and MainActivity's LAUNCHER filter from src/main is
+    removed here (tools:node="removeAll"), so getLaunchIntentForPackage and the link notification's tap open the shell.
+    MainActivity stays exported and portrait: every run script's explicit `am start -n …/MainActivity` (with or without
+    extras) still lands on it, in its own task. Other variants keep MainActivity as their launcher.
+  - The alias carries the static shortcut "Developer" (res/xml/shell_shortcuts.xml): a long press on the app's icon
+    opens the development screens (MainActivity), as Settings' Developer row does.
   - The app's languages for the system's per-app language page (res/xml/locales_config.xml).
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application android:localeConfig="@xml/locales_config">
         <activity
@@ -20,10 +24,22 @@
             android:taskAffinity="${applicationId}.shell"
             android:theme="@style/Theme.SimCompanion.Shell" />
 
-        <activity android:name="com.example.simcompanion.gateway.MainActivity">
+        <activity-alias
+            android:name="com.example.simcompanion.gateway.shell.ShellLauncher"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity="com.example.simcompanion.gateway.shell.ShellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shell_shortcuts" />
+        </activity-alias>
+
+        <activity android:name="com.example.simcompanion.gateway.MainActivity">
+            <intent-filter tools:node="removeAll" />
         </activity>
     </application>
 </manifest>

@@ -304,7 +304,7 @@
 "welcome.fact.no_server" = "Hiçbir şey bir sunucudan geçmez.";
 "action.set_up" = "Kur";
 "pair.title" = "Android telefonunuzla eşleştirin";
-"pair.step.open" = "Android telefonunuzda 2Tell simgesine dokunup basılı tutun ve Yeni tasarım (önizleme) seçeneğini seçin. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun. Android telefonunuz bir iPhone'u Eşleştirildi olarak gösteriyorsa önce orada Bu iPhone'u unut düğmesine dokunun.";
+"pair.step.open" = "Android telefonunuzda 2Tell'i açın. Bu telefonu kur düğmesine dokunun, adımları izleyin, ardından iPhone eşleştir düğmesine dokunun. Android telefonunuz bir iPhone'u Eşleştirildi olarak gösteriyorsa önce orada Bu iPhone'u unut düğmesine dokunun.";
 "pair.step.scan" = "Android telefonunuzun gösterdiği kodu tarayın.";
 "action.scan" = "Kodu tara";
 "pair.waiting.detail" = "Bu işlem bitene kadar iki telefonu yakın tutun.";

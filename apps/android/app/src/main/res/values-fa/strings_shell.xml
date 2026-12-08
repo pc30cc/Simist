@@ -9,8 +9,6 @@
   inside a sentence (the version name, "SIM n") sits in &#x2066;...&#x2069; (LRI...PDI) and stays left to right.
   Checked by scripts/check-l10n.py [direction] and ShellStringsTest. -->
 <resources>
-    <string name="shell_shortcut_short">طراحی جدید</string>
-    <string name="shell_shortcut_long">طراحی جدید (پیش‌نمایش)</string>
     <string name="shell_preview_note">پیش‌نمایش توسعه. طراحی نهایی نیست.</string>
     <string name="shell_next">بعدی</string>
     <string name="shell_back">بازگشت</string>

@@ -26,11 +26,13 @@ import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The gateway shell's entry points in the merged manifest (D17 step U6; DEV-UI-CONTRACT section 9): MainActivity stays
- * the only LAUNCHER, so getLaunchIntentForPackage, the notification tap, DIAG-001 and every `am start` of the run
- * scripts still land on the development screens; ShellActivity (development debug builds only) is not exported, has no
- * intent filter, is portrait and lives in its own task; MainActivity carries the static shortcut that opens it, and the
- * application names its languages (android:localeConfig). Read from the manifest Robolectric runs with (the variant's
+ * The gateway shell's entry points in the merged manifest (D17 step U6; DEV-UI-CONTRACT section 9). Since the owner's
+ * handover (2026-12-08) the development debug variant's only LAUNCHER is the alias ShellLauncher, whose target is the
+ * shell, so the app's icon, getLaunchIntentForPackage and the link notification's tap open the shell; MainActivity has
+ * no intent filter there but stays exported, so every run script's explicit `am start -n …/MainActivity` still lands on
+ * the development screens. ShellActivity itself is not exported, has no intent filter, is portrait and lives in its own
+ * task; the alias carries the static shortcut to MainActivity, and the application names its languages
+ * (android:localeConfig). Every other variant keeps MainActivity as its only LAUNCHER and has no shell. Read from the manifest Robolectric runs with (the variant's
  * merged manifest, as AGP's test config names it) and through Robolectric's PackageManager.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -38,6 +40,7 @@ class ShellLauncherTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val pm: PackageManager get() = app.packageManager
     private val shell = ShellActivity::class.java.name
+    private val alias = "com.example.simcompanion.gateway.shell.ShellLauncher"
     private val development get() = BuildConfig.FLAVOR == "development" && BuildConfig.DEBUG
 
     /** The merged manifest of the variant under test (AGP's test_config.properties, relative to the module). */
@@ -67,10 +70,18 @@ class ShellLauncherTest {
     }.map { it.android("name")!! }
 
     @Test
-    fun mainActivityIsTheLaunchIntent() {
+    fun theLaunchIntentOpensTheShellInDevelopmentDebugAndMainActivityElsewhere() {
         val launch = pm.getLaunchIntentForPackage(app.packageName)
         assertNotNull("getLaunchIntentForPackage", launch)
-        assertEquals(MainActivity::class.java.name, launch!!.component?.className)
+        if (development) {
+            assertTrue("the launcher alias or its target: ${launch!!.component}", launch.component?.className in setOf(alias, shell))
+        } else {
+            assertEquals(MainActivity::class.java.name, launch!!.component?.className)
+        }
+    }
+
+    @Test
+    fun theRunScriptsStillLandOnMainActivity() {
         // The run scripts' launch forms: an explicit start, and one into the running activity with extras.
         for (intent in listOf(
             Intent().setClassName(app.packageName, MainActivity::class.java.name),
@@ -99,14 +110,22 @@ class ShellLauncherTest {
             assertFalse(name, flags and flag != 0)
         }
         assertTrue("no extras", intent.extras?.isEmpty ?: true)
+        // Explicit, not the launcher intent, which opens the shell itself in development debug builds.
+        assertNull("no action", intent.action)
+        assertTrue("no category", intent.categories.isNullOrEmpty())
     }
 
     @Test
-    fun mainActivityIsTheOnlyLauncherOfTheDevelopmentFlavor() {
+    fun theShellAliasIsTheOnlyLauncherOfTheDevelopmentDebugVariant() {
         assumeTrue(development)
-        assertEquals(listOf(MainActivity::class.java.name), launchers())
+        assertEquals(listOf(alias), launchers())
+        val element = activity(alias)!!
+        assertEquals(shell, element.android("targetActivity"))
+        assertEquals("true", element.android("exported"))
+        assertTrue("MainActivity keeps no intent filter", activity(MainActivity::class.java.name)!!.children("intent-filter").isEmpty())
+        assertEquals("true", activity(MainActivity::class.java.name)!!.android("exported"))
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(app.packageName)
-        assertEquals(listOf(MainActivity::class.java.name), pm.queryIntentActivities(query, 0).map { it.activityInfo.name })
+        assertEquals(listOf(shell), pm.queryIntentActivities(query, 0).map { it.activityInfo.targetActivity ?: it.activityInfo.name })
     }
 
     @Test
@@ -126,11 +145,12 @@ class ShellLauncherTest {
     }
 
     @Test
-    fun mainActivityCarriesTheShortcutToTheShell() {
+    fun theLauncherCarriesTheShortcutToTheDevelopmentScreens() {
         assumeTrue(development)
-        val meta = activity(MainActivity::class.java.name)!!.children("meta-data")
+        assertTrue(activity(MainActivity::class.java.name)!!.children("meta-data").none { it.android("name") == "android.app.shortcuts" })
+        val meta = activity(alias)!!.children("meta-data")
             .singleOrNull { it.android("name") == "android.app.shortcuts" }
-        assertNotNull("android.app.shortcuts meta-data on MainActivity", meta)
+        assertNotNull("android.app.shortcuts meta-data on the launcher alias", meta)
         assertEquals("@xml/shell_shortcuts", meta!!.android("resource"))
         val id = app.resources.getIdentifier("shell_shortcuts", "xml", app.packageName)
         assertTrue("res/xml/shell_shortcuts", id != 0)
@@ -142,9 +162,9 @@ class ShellLauncherTest {
                 }
             }
         }
-        // A static shortcut names its target literally: it must be this build's application id and the shell.
-        assertEquals(listOf(BuildConfig.APPLICATION_ID to shell), targets)
-        assertNotNull(pm.resolveActivity(Intent().setClassName(BuildConfig.APPLICATION_ID, shell), 0))
+        // A static shortcut names its target literally: it must be this build's application id and MainActivity.
+        assertEquals(listOf(BuildConfig.APPLICATION_ID to MainActivity::class.java.name), targets)
+        assertNotNull(pm.resolveActivity(Intent().setClassName(BuildConfig.APPLICATION_ID, MainActivity::class.java.name), 0))
     }
 
     @Test
@@ -173,6 +193,8 @@ class ShellLauncherTest {
     fun otherFlavorsHaveNoShell() {
         assumeTrue(!development)
         assertNull("ShellActivity in ${BuildConfig.FLAVOR}", activity(shell))
+        assertNull("the shell's launcher alias in ${BuildConfig.FLAVOR}", activity(alias))
+        assertEquals(listOf(MainActivity::class.java.name), launchers())
         assertTrue(activity(MainActivity::class.java.name)!!.children("meta-data").none { it.android("name") == "android.app.shortcuts" })
         assertNull(manifest.children("application").single().android("localeConfig"))
     }

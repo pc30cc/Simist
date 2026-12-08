@@ -305,7 +305,7 @@
 "welcome.fact.no_server" = "Nothing goes through a server.";
 "action.set_up" = "Set up";
 "pair.title" = "Pair with your Android phone";
-"pair.step.open" = "On your Android phone, touch and hold the 2Tell icon and choose New design (preview). Tap Set up this phone, follow its steps, then tap Pair an iPhone. If your Android phone shows an iPhone as Paired, tap Forget this iPhone there first.";
+"pair.step.open" = "On your Android phone, open 2Tell. Tap Set up this phone, follow its steps, then tap Pair an iPhone. If your Android phone shows an iPhone as Paired, tap Forget this iPhone there first.";
 "pair.step.scan" = "Scan the code your Android phone shows.";
 "action.scan" = "Scan the code";
 "pair.waiting.detail" = "Keep both phones close until this finishes.";
