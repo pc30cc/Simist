@@ -1,5 +1,6 @@
 // Host tests of the sample phone (D17-UI-PLAN.md section 4, rule 6; COPY-RULES.md section 6): its data is synthetic,
-// deterministic and valid catalogue data, built into a separate memory-only store without a single notice; every
+// deterministic and valid catalogue data, built into a separate memory-only store without a single notice, whose read
+// state starts with the made-up unread texts and the missed call not seen (NF-3, memory-only read marks); every
 // number is in +1 NPA 555-0100…0199; the only code-like text is the sample code "123 456"; everything it shows is
 // flagged as sample; it has no command path (no CommandClient or PhoneCenter anywhere in it), its actions do nothing
 // and say so, emergency numbers still go to this iPhone's own Phone app, and a live call leaves it.
@@ -65,6 +66,26 @@ private func typeNames(_ value: Any, depth: Int) -> [String] {
         let marks = Mirror(reflecting: s).children.first { $0.label == "noticeMarks" }?.value
         #expect(marks is MemorySmsNoticeMarkStore)
         #expect(d.envelopes.filter { if case .deviceStatus? = $0.body { return true } else { return false } }.count == 1)
+    }
+
+    /// NF-3: the store's read state is the live store's once its syncs are over, in memory only: the three made-up
+    /// unread texts are counted, and the one missed call is not seen yet, its call-log row listed (the sample phone's
+    /// screens read and see from there: `SampleReadTests`).
+    @Test func theStoreStartsWithItsUnreadTextsAndItsMissedCallNotSeenInMemoryOnly() throws {
+        let d = DemoDataset(nowMs: now, text: try english())
+        let s = d.makeStore()
+        #expect(s.badgeCounts == BadgeCounts(unreadTexts: 3, unseenMissedCalls: 1))
+        #expect(s.readState.textsKnown)
+        // The ref of the one missed call of the call log, made up: what the read state counts.
+        let missed = s.recents.filter { $0.type == .missed }
+        #expect(missed.count == 1 && d.missedCallRefs == missed.map { Data("sample-call-\($0.id)".utf8) })
+        #expect(s.readState.unseenCallRefs == d.missedCallRefs)
+        // No missed-call event was made, so no notice: the store's own list of missed calls stays empty.
+        #expect(s.missedCalls.isEmpty)
+        let marks = Mirror(reflecting: s.readState).children.first { $0.label == "store" }?.value
+        #expect(marks is MemoryReadMarksStore)
+        // The same for every store it makes.
+        #expect(d.makeStore().badgeCounts == s.badgeCounts && d.makeStore().readState.unseenCallRefs == d.missedCallRefs)
     }
 
     @Test func twoStoresNeverShareState() throws {
@@ -232,7 +253,7 @@ private func typeNames(_ value: Any, depth: Int) -> [String] {
     @Test func itHasNoCommandPath() throws {
         let src = try source()
         let children = Mirror(reflecting: src).children.compactMap(\.label)
-        #expect(Set(["isSample", "dataset", "store"]).isSubset(of: Set(children)), "\(children)")
+        #expect(Set(["isSample", "dataset", "madeUpStore"]).isSubset(of: Set(children)), "\(children)")
         let names = typeNames(src, depth: 4)
         #expect(names.contains { $0.hasSuffix("ConversationStore") }) // the walk does reach the store
         for forbidden in ["CommandClient", "PhoneCenter", "CallController", "LocalNotifier", "LinkSessionModel",

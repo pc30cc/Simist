@@ -1,7 +1,8 @@
 // NF-3 in the product shell (owner decision D38; `ShellReadScreens` decides, in SimCompanionShell, tested on Linux):
 // the shell's thread and Recents views tell what they show while they are on display, and the shell's own sheets and
 // overlays tell that they cover them. The live phone's read state follows (`LiveShellSource` → `PhoneCenter`, with the
-// development views' counts); the sample phone notes the reports and changes nothing (`DemoShellSource`).
+// development views' counts); the sample phone's made-up store follows by the same rule, in memory only
+// (`DemoShellSource`).
 //
 // SwiftUI may tell a view's appearance again without its disappearance, and tells a change of a value also to a view
 // in a tab that is not selected: the views pass their own token, and `ShellReadScreens` tells each appearance once and

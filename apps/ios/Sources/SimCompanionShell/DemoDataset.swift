@@ -7,12 +7,17 @@
 //   sample code "123 456", in ASCII digits inside a left-to-right isolate, whatever the language.
 // - Built the way the live data is: synthetic SCv1 `contacts_page`, `call_log_page`, `sms_page` and `device_status`
 //   envelopes, each valid under the catalogue's rules, fed into a separate `ConversationStore` with a memory-only
-//   notice mark through `observe(_:authenticated: true)`. Pages notify nothing (only `sms_event` and `missed_call` do),
-//   and the store is never the live one, so nothing reaches notifications, the link or a log.
+//   notice mark and memory-only read marks through `observe(_:authenticated: true)`. Pages notify nothing (only
+//   `sms_event` and `missed_call` do), and the store is never the live one, so nothing reaches notifications, the link
+//   or a log.
+// - NF-3: the store's read state is the live store's once its syncs are over (`makeStore`): the texts can be counted
+//   from, and the missed call is not seen yet (noted in the read state as its `missed_call` would note it, with no
+//   notice made), its call-log row read by the call log's sync. The sample phone's screens read and see from there
+//   (`DemoShellSource.readScreen`).
 // - Deterministic: the same `nowMs` and text give the same envelopes; times are minutes before `nowMs`.
-// - What it shows: five contacts and an organization (two favourites), eight calls with exactly one missed call and one
-//   withheld caller, five conversations with three unread messages, two SIMs, a battery bucket, and a caller for the
-//   in-app sample call preview.
+// - What it shows: five contacts and an organization (two favourites), eight calls with exactly one missed call (not
+//   seen yet) and one withheld caller, five conversations with three unread messages, two SIMs, a battery bucket, and
+//   a caller for the in-app sample call preview.
 
 import Foundation
 import SimCompanionPhone
@@ -182,12 +187,31 @@ public struct DemoDataset: Equatable {
         for n in numbers { precondition(Self.isFictional(n), "sample phone number outside 555-0100…0199") }
     }
 
-    /// A new store holding the sample phone's data: separate from the live one, with a memory-only notice mark.
+    /// A new store holding the sample phone's data: separate from the live one, with a memory-only notice mark and
+    /// memory-only read marks. Its read state is the live store's once its syncs are over (NF-3): every made-up text is
+    /// held, so the texts can be counted from; the missed call is not seen yet, as its `missed_call` would have noted
+    /// it, and its call-log row was written and read by the call log's sync, so the call log's Recents can see it.
     public func makeStore() -> ConversationStore {
         let now = nowMs
-        let store = ConversationStore(noticeMarks: MemorySmsNoticeMarkStore(), nowMs: { now })
+        let store = ConversationStore(noticeMarks: MemorySmsNoticeMarkStore(), readMarks: MemoryReadMarksStore(),
+                                      nowMs: { now })
         for e in envelopes { store.observe(e, authenticated: true) }
+        let read = store.readState
+        for ref in missedCallRefs { read.noteMissedCall(ref) }
+        read.callLogChanged() // its row is written (the call log's `dataset_changed`)
+        read.callLogRequested() // the call log's sync reads it
+        read.callLogSynced()
+        read.textsSettled() // its SMS sync is over: every made-up text is held
         return store
+    }
+
+    /// The `call_ref` of each missed call of the call log, as its `missed_call` would carry it (the gateway's random id;
+    /// here a fixed made-up one per row): what NF-3 counts as not seen until the sample phone's Recents is shown.
+    public var missedCallRefs: [Data] {
+        envelopes.flatMap { e -> [Data] in
+            guard case .callLogPage(let p)? = e.body else { return [] }
+            return p.entries.filter { $0.type == .missed }.map { Data("sample-call-\($0.id)".utf8) }
+        }
     }
 
     /// Every number in the data: contact phones, call log, message addresses, the sample caller.

@@ -2235,7 +2235,8 @@ MUTATIONS=(
   # NF-3 in the shell (ShellReadScreens): a view's appearance told twice, a view gone that stays counted, a change told
   # for a view not on display, a second sheet that hides again, the last sheet but one that shows again, a view told
   # while a sheet covers it, a sheet that hides nothing or never shows again, the shell's thread not the messages
-  # list's conversation; the sample phone that reads its own texts.
+  # list's conversation. NS19 (the sample phone that reads its own texts) is retired: the sample phone now reads its
+  # made-up store by the live phone's rule (NS28-NS35 below).
   "NS9|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|guard old != screen else { return } // appeared again without disappearing: told once||swift_suite"
   "NS10|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|if let i = screens.firstIndex(where: { \$0.token == token }) {|if let i = screens.firstIndex(where: { _ in false }) {|swift_suite"
   "NS11|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|let old = screens.remove(at: i).screen|let old = screens[i].screen|swift_suite"
@@ -2246,7 +2247,6 @@ MUTATIONS=(
   "NS16|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: false) }||swift_suite"
   "NS17|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|for s in screens { sink.readScreen(s.screen, shown: true) }||swift_suite"
   "NS18|apps/ios/Sources/SimCompanionShell/ShellReadScreens.swift|.thread(PhoneFormat.matchKey(address), inNoticeSheet: false)|.thread(address, inNoticeSheet: false)|swift_suite"
-  "NS19|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|readReports.append(ShellReadReport(screen: screen, shown: shown))|readReports.append(ShellReadReport(screen: screen, shown: shown)); store.readState.textsSettled(); if case .thread(let id, _) = screen { _ = store.refreshReadState(visible: [id], missedLists: []) }|swift_suite"
   # D38 item 3 (RecentsMode, RecentsPresenter.missedList): the list of their own shown with the call log served or
   # before any status, the view telling the call log's list for it, the rows' order on a tie, the earlier line shown
   # while searching or never, no reason when no call events are served either, an empty state over the earlier line.
@@ -2258,6 +2258,18 @@ MUTATIONS=(
   "NS25|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|missedList(store.missedCalls, earlier: store.unseenMissedCallsNotHeld, context: context)|missedList(store.missedCalls, earlier: 0, context: context)|swift_suite"
   "NS26|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|} else if case .live(_, let served?) = context.features, !served.contains(.callEvents) {|} else if false {|swift_suite"
   "NS27|apps/ios/Sources/SimCompanionShell/RecentsPresenter.swift|if rows.isEmpty && line == 0 {|if rows.isEmpty {|swift_suite"
+  # The sample phone reads its made-up store by the live phone's rule, in memory only (DemoShellSource.readScreen,
+  # DemoDataset.makeStore): a thread shown that reads nothing, a screen going that reads, a thread that reads every
+  # conversation, Recents that sees no missed call, views never told of a change, a store read without its views
+  # following it; the made-up missed call seen from the start, or never listed by the call log's sync.
+  "NS28|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|case .thread(let id, _): after = madeUpStore.refreshReadState(visible: [id], missedLists: []).counts|case .thread: after = before|swift_suite"
+  "NS29|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|guard shown else { return } // read as it appears, as the live phone reads||swift_suite"
+  "NS30|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|madeUpStore.refreshReadState(visible: [id], missedLists: [])|madeUpStore.refreshReadState(visible: Set(madeUpStore.conversations.map(\.id)), missedLists: [])|swift_suite"
+  "NS31|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|madeUpStore.refreshReadState(visible: [], missedLists: [list])|madeUpStore.refreshReadState(visible: [], missedLists: [])|swift_suite"
+  "NS32|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|if after != before { changes?.changed() }|_ = after|swift_suite"
+  "NS33|apps/ios/Sources/SimCompanionShell/DemoShellSource.swift|changes?.read()||swift_suite"
+  "NS34|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|for ref in missedCallRefs { read.noteMissedCall(ref) }||swift_suite"
+  "NS35|apps/ios/Sources/SimCompanionShell/DemoDataset.swift|read.callLogSynced()||swift_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

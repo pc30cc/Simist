@@ -34,7 +34,7 @@
 | Which notices go | `ReadNotices` (pure); `LocalNotifier.removeTexts`, `removeNotices(_:kind:)`, `removeDelivered(kind:_:)` | A text read: `sms-<id>`. A thread shown: the notices of its held texts, in whatever thread they were posted (also the shared one); never one of a text not held (review round 2: whether it is read is not known; the sweep removes it once it is held and read). Missed calls seen: exactly their `missed-<prefix>` notices (also one still pending), never one posted for a call not seen. Once the texts can be counted, and when the last unread text is read: the notices of held texts read (on the Android phone or here: `ConversationStore.receivedRead`), and the summary `sms-more-…` once none is unread. **Never** a draft (`sms-reply-…`, NF-2), a call notice or a test notice |
 | Screens shown | `ShownScreens` (pure) | The screens on display (`ReadScreen`, since `claude/nf3-shell`): the threads (the messages list's or the product shell's, and a tapped notice's sheet's, NF-2) and the lists of missed calls by kind (`MissedCallsList`: the call log's, which the development Recents and the shell's Recents with the call log show, and the shell's list of their own, D38 item 3), a count each, from the development views and the shell alike, and the rule for "covered": with `covering` sheets or dialogs open, the notice sheet's thread counts while nothing else is over it (`covering` ≤ 1, the sheet itself), the list's thread and the lists of missed calls only while nothing is open (`covering` 0) and no notice sheet shows a thread |
 | App glue | `PhoneCenter` (debug), `LocalNotifier`, `ThreadView` and `RecentsList` | `ThreadView.onAppear/onDisappear` → `threadAppeared/threadDisappeared(conversationID, inNoticeSheet: onText != nil)`; `RecentsList.onAppear/onDisappear` → `recentsAppeared/recentsDisappeared` (the call log's list); the product shell's screens → `screenAppeared/screenDisappeared(ReadScreen)` (§14), into the same counts. `PhoneCenter.shownNow()`: nothing with the app not in front (`applicationState != .active`); `covering` = the open sheets of these screens (`presentations`, `heldInput`: a composer, the USSD sheet, the call screen, the scanner, a tapped notice's sheet) + the Phone-app call's SIM choice + the call screen about to come up (`showCallScreen` with a call, `CallScreenPresenter`'s rule). `followReadState()` reads what is shown, removes the notices, sets the badge; it runs on each SMS page, SMS event, missed call and call-log page (before the store's notices are posted; then only what `ConversationStore.needsPosting` keeps is posted: a text read, a missed call seen or the summary with nothing unread is not, design 13), when a screen appears, a sheet or the SIM choice closes, the app comes to the front, a Reply is sent and badges are allowed. A thread shown again (reopened, uncovered, the app back in front) has its thread's notices removed again. (The re-review's appearance rule for no call log, `missedListHidden` and `noCallLog`, is gone since D38 item 3, design 6.) Call log: a cursor request → `callLogRequested`, its last page → `callLogSynced`, `dataset_changed(CALL_LOG)` → `callLogChanged`, a new session → `sessionStarted`. `PhoneCenter.clear()` sets the badge to 0 |
-| Shell screens (`claude/nf3-shell`) | `ShellReadScreens` (SimCompanionShell, pure), `ShellReadReporting.swift`, `LiveShellSource`, `DemoShellSource` | The shell's thread and Recents views report what they show while on display, its own sheets and overlays that they cover them; each view's appearance is told once and released only after it was told; the live source passes the reports to `PhoneCenter`, the sample phone notes them and changes nothing (§14) |
+| Shell screens (`claude/nf3-shell`) | `ShellReadScreens` (SimCompanionShell, pure), `ShellReadReporting.swift`, `LiveShellSource`, `DemoShellSource` | The shell's thread and Recents views report what they show while on display, its own sheets and overlays that they cover them; each view's appearance is told once and released only after it was told; the live source passes the reports to `PhoneCenter`; the sample phone notes them and, since `claude/sample-read-marks`, reads its own made-up store by the same rule, in memory only (§14, §15) |
 | Store wiring | `ConversationStore` | `init(noticeMarks:readMarks:nowMs:)`; `Conversation.unread` leaves out texts read here; a new `missed_call` is noted unseen; `badgeCounts`, `refreshReadState`, `unseenMissedCallsNotHeld` (D38 item 3), `receivedIDs(conversation:)`, `receivedRead(_:)`, `needsPosting(_:)`; the store tells the read state which texts are new to this iPhone (`arrived`, from its `sms_event` path and its recovery, design 3); `clear()` clears the read state and deletes the file; `CURSOR_INVALID` keeps the marks (design 4) |
 
 ## 2. Design choices
@@ -174,7 +174,7 @@
 | A file that cannot be read is never replaced; marks made meanwhile are merged (an order-only change too) | `ReadMarksFile.load`, `ReadState.prepare`, `save` | `aFileThatCannotBeReadIsNeverReplaced` (a directory in the file's place, as `NoticeKeyFileTests`; and the memory store), `anOrderOnlyChangeIsWrittenWhenTheMarksAreMerged` |
 | Which notices go | `ReadNotices`, `ConversationStore.receivedIDs` | `openingAThreadRemovesItsTextNoticesOnly`, `aNoticeOfATextNotHeldStaysAlsoWhenOpeningTheThreadRaisesTheMarkOverIt`, `seenMissedCallsRemoveExactlyTheirNotices`, `theSweepRemovesNoticesOfTextsReadAndTheSummaryWhenNoneIsUnread` (suite `ReadNoticesTests`) |
 | A covered thread or list of missed calls is not shown; each list counted on its own; a thread by screen is the same count | `ShownScreens` | `aThreadCountsOnlyWhileNothingCoversIt`, `theRecentsListCountsOnlyWhileNothingCoversIt`, `eachMissedCallsListCountsOnItsOwn`, `aThreadByScreenIsTheSameCount` (suite `ShownScreensTests`) |
-| The shell's screens: told once, released only after told, hidden under the shell's sheets, a mode change as the old list going; the same counts as the development views; the sample phone changes nothing | `ShellReadScreens`, `DemoShellSource.readScreen` | `ShellReadScreensTests.swift` (suite `ShellReadScreensTests`, §14) |
+| The shell's screens: told once, released only after told, hidden under the shell's sheets, a mode change as the old list going; the same counts as the development views; the sample phone reads its made-up store in memory only (§15) | `ShellReadScreens`, `DemoShellSource.readScreen`, `DemoDataset.makeStore` | `ShellReadScreensTests.swift` (suites `ShellReadScreensTests`, §14, and `SampleReadTests`, §15) |
 | Recents without a call log (D38 item 3): the mode, the rows newest first, the earlier line, the empty states | `RecentsMode`, `RecentsPresenter.missedList` | `ShellReadScreensTests.swift` (suite `RecentsWithoutCallLogTests`, §14) |
 | App glue: screens, badge, removal, no notice for a text read as it came | `PhoneCenter`, `LocalNotifier`, `ThreadView`, `RecentsList`; the shell's `ShellReadReporting.swift`, `ShellThreadView`, `ShellRecentsView`, `LiveShellSource` | compile only (CI's simulator build); device plan §8 |
 
@@ -565,9 +565,10 @@ question 3 reworded (§9); the others unchanged.
   sheet's), one count per view, so it is neither counted twice nor released early; two views of one conversation (or a
   development and a shell view while the root switches) are two counts of one key. Whether the app is in front, the
   call screen about to come up and a Phone-app call's SIM choice stay `PhoneCenter`'s rule for both surfaces.
-- **The sample phone** (`DemoShellSource.readScreen`) notes the reports (the newest 64, `readReports`) and changes
-  nothing: it has no `PhoneCenter` (the shell lint's `demo` class keeps a Demo file from naming it), and its made-up
-  store keeps its unread texts and missed calls.
+- **The sample phone** (`DemoShellSource.readScreen`) notes the reports (the newest 64, `readReports`). It has no
+  `PhoneCenter` (the shell lint's `demo` class keeps a Demo file from naming it). Until `claude/sample-read-marks` it
+  changed nothing and its made-up store kept its unread texts; since then it reads that store by the live phone's rule,
+  in memory only (§15).
 
 ### 14.2 Recents without a call log (task #113, owner decision D38 item 3)
 - **Mode** (`RecentsMode.of`): the list of their own while the Android phone's last status does not list
@@ -599,7 +600,7 @@ question 3 reworded (§9); the others unchanged.
   (`aViewIsToldOnceAndReleasedOnlyAfterItWasTold`, `theShellsThreadIsTheMessagesListsConversation`,
   `theShellsSheetsCoverTheScreensUnderThem`, `aRecentsModeChangeIsTheOldListGoingAndTheNewOneAppearing`,
   `theShellAndTheDevelopmentViewsShareOneCount` (a sink that counts as `PhoneCenter` does, with development calls and
-  a notice sheet's thread mixed in), `theSamplePhoneNotesTheReportsAndChangesNothing` (the real `DemoShellSource`: its
+  a notice sheet's thread mixed in), `theSamplePhoneNotesTheReportsAndChangesNothing` (since §15 `theSamplePhoneNotesTheReports`; the real `DemoShellSource`: its
   badge counts, unread counts and unseen calls unchanged)); suite `RecentsWithoutCallLogTests`
   (`theModeFollowsTheServedCallLog`, `theRowsAreTheMissedCallsNewestFirstUnderAnHonestHeader`,
   `theCallsAnEarlierProcessNotedAreOneLineUnderTheRows`, `itsEmptyStatesSayWhy`). Synthetic numbers in
@@ -628,7 +629,7 @@ NB8, NB9, NB40 and NB50 retargeted, NB44 and NB70–NB72 retired (§6). New, all
 | NS16 | a sheet hides nothing | caught (81e16a7) |
 | NS17 | the screens never shown again after the last sheet | caught (81e16a7) |
 | NS18 | the shell's thread not keyed as the messages list's conversation | caught (81e16a7) |
-| NS19 | the sample phone reads its own texts | caught (81e16a7) |
+| NS19 | the sample phone reads its own texts | caught (81e16a7); retired in §15, where that reading became the rule |
 | NS20 | the list of their own only when the status serves nothing | caught (81e16a7) |
 | NS21 | the list of their own before any status | caught (81e16a7) |
 | NS22 | the view tells the call log's list in either mode | caught (81e16a7) |
@@ -669,3 +670,80 @@ reverted; `main working tree unchanged: true`; exit 0 (NS1–NS27 caught, NB1–
   ur reached main first, so their entries were dropped when main was merged into this branch (English, Arabic,
   Persian and Turkish remain).
 - **Tab badges** stay with the UI work (`ConversationStore.badgeCounts`); not drawn here.
+
+## 15. The sample phone reads its made-up store (branch `claude/sample-read-marks`)
+
+- **Why:** owner request (2026-12-08): in the shell's sample phone, opening an unread conversation left its unread
+  count where it was. Until now `DemoShellSource.readScreen` only noted the reports (§14.1).
+- **Branch:** `claude/sample-read-marks`, from `main` d143b4c5; code commit 6e54a5a8. **Status words:** the package
+  parts (`DemoShellSource.swift`, `DemoDataset.swift`) **IMPLEMENTED** and **AUTOMATED_TEST_VERIFIED on the Linux host
+  only**; the App glue (`DemoSourceAdapter.swift`: `DemoStoreChanges`) **IMPLEMENTED**, type-checked on Linux with
+  stubs for two App helpers (15.3), **not built by Xcode** here. **Nothing ran on a phone.**
+
+### 15.1 The rule
+- **Same rule as the live phone, on the made-up store.** The report of a screen as it appears goes to the same
+  `ConversationStore.refreshReadState` that `PhoneCenter.followReadState` calls: a thread
+  (`ShellReadScreens.thread(address)`) reads every made-up text of its conversation and no other; Recents
+  (`RecentsMode.of(.sample)` is the call log's list) sees the missed calls its sync listed; the list of their own would
+  see every one (D38 item 3). The row's unread count, the Unread filter and the Messages tab's badge
+  (`ThreadListPresenter.unreadCount`) drop while the thread is shown, as in the live shell.
+- **When:** on `shown: true` only, as `PhoneCenter.screenAppeared` reads; a screen going reads nothing, and a screen
+  under one of the shell's sheets is told gone (`ShellReadScreens`), so it reads nothing until the sheet closes.
+  Unlike `PhoneCenter.shownNow`, the sample phone does not ask whether the app is in front: nothing comes into the
+  made-up store later, so what a screen shows is read as it appears.
+- **Starting state** (`DemoDataset.makeStore`): the live store's once its syncs are over. The three made-up unread
+  texts count; `textsSettled()` (every made-up text is held); the one missed call of the call log is noted as not
+  seen in the read state with a made-up `call_ref` (`DemoDataset.missedCallRefs`, `sample-call-<call-log id>`), as its
+  `missed_call` would note it, and `callLogChanged` / `callLogRequested` / `callLogSynced` list it, so the call log's
+  Recents sees it by the live rule. No `missed_call` envelope is made, so the store still makes no notice value
+  (`theStoreIsBuiltThroughObserveWithoutANoticeAndWithAMemoryOnlyMark` unchanged) and its own `missedCalls` stays empty.
+- **Memory only, never the live phone.** The made-up store has a `MemoryReadMarksStore` and a
+  `MemorySmsNoticeMarkStore`; the sample phone has no `PhoneCenter`, notifier or file. The badge the refresh returns is
+  never set: the app icon badge is the live phone's only. The read state lives as long as the `DemoShellSource`: a new
+  `ShellModel` (switching back to the sample phone, `ShellRootView`'s `.id(mode)`) or a relaunch builds a new one, which
+  starts from the three unread texts and the missed call again.
+- **Redraw.** `DemoShellSource.store` is computed over a private `madeUpStore` and tells an injected
+  `SampleStoreChanges` that it was read; after a read that changed the counts it tells `changed()`. The app passes
+  `DemoStoreChanges` (`@Observable`, a `version` counter), as `LiveShellSource.store` reads `PhoneCenter.version`.
+  Observation stays in the App target (Package.swift's rule for SimCompanionShell).
+- **`readReports`** still keeps the newest 64 reports.
+
+### 15.2 Tests (host, Linux) and mutation entries
+- `ShellReadScreensTests.swift`: `theSamplePhoneNotesTheReportsAndChangesNothing` became
+  `theSamplePhoneNotesTheReports` (the noting and its bound only); new suite `SampleReadTests`:
+  `aSampleThreadShownIsReadAndTheCountsDrop` (read only on display, a report of a screen going reads nothing, only the
+  thread shown, the Unread filter and the tab badge's count, the views told once per change),
+  `theSampleRecentsSeesItsMissedCall` (call log's list and the list of their own; a list going sees nothing),
+  `aNewSamplePhoneStartsUnreadAgain`, `nothingReachesTheLivePhone` (a live-like store with an unread text in a
+  conversation of the same number and a missed call keeps its counts and its marks store is never written; the sample's
+  marks are a `MemoryReadMarksStore`).
+- `DemoDatasetTests.swift`: `theStoreStartsWithItsUnreadTextsAndItsMissedCallNotSeenInMemoryOnly`;
+  `itHasNoCommandPath` now finds the stored `madeUpStore`.
+- `scripts/mutation-smoke.sh`: NS19 retired (its planted reading is now the rule). New, all `swift_suite`:
+
+| Id | Mutation | Result |
+|---|---|---|
+| NS28 | a sample thread shown reads nothing | caught (targeted run, 15.3) |
+| NS29 | a screen going reads too | caught (targeted run, 15.3) |
+| NS30 | a sample thread reads every conversation | caught (targeted run, 15.3) |
+| NS31 | the sample Recents sees no missed call | caught (targeted run, 15.3) |
+| NS32 | the views are never told of a change | caught (targeted run, 15.3) |
+| NS33 | a view reading the store is not told | caught (targeted run, 15.3) |
+| NS34 | the made-up missed call seen from the start | caught (targeted run, 15.3) |
+| NS35 | the made-up missed call never listed by the call log's sync | caught (targeted run, 15.3) |
+
+### 15.3 Commands and real results (2026-12-08, Linux cloud container, Swift 6.4.3)
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `cd apps/ios && swift build` | `Build complete!`, exit 0 |
+| 2 | `swift test` (whole package) | exit 0; `✔ Test run with 240 tests in 40 suites`, `284 tests in 26 suites`, `326 tests in 31 suites`, `76 tests in 11 suites`, `32 tests in 2 suites`, `27 tests in 1 suite passed` (985 tests); no `✘` |
+| 3 | `swift test --filter "SampleReadTests\|ShellReadScreensTests\|DemoDatasetTests\|DemoShellSourceTests\|RecentsWithoutCallLogTests"` | `✔ Test run with 29 tests in 5 suites passed` |
+| 4 | NS28–NS35, each applied to the worktree by a scratch script (the entry's literal replace, read from the script), then `swift test --filter SimCompanionShellTests`, then the file restored and compared | 8 of 8 caught: each run `✘ Test run with 240 tests in 40 suites failed` with 1 to 12 issues (test failures, not build errors); every file restored. Not run through `scripts/mutation-smoke.sh` itself |
+| 5 | `bash scripts/test-ui.sh` | exit 0: `dev-ui contract: OK (… mutation targets of scripts/mutation-smoke.sh)`, `check-l10n: ios: OK`, `shell UI: 85 files, 0 findings`, every self-test passing |
+| 6 | `swiftc -parse` on `DemoSourceAdapter.swift`, `ShellModel.swift`, `ShellReadReporting.swift` | exit 0 (syntax only) |
+| 7 | `swiftc -typecheck -swift-version 6 -I .build/debug` on a copy of `DemoSourceAdapter.swift` plus a stub file (`ShellKey.localized`, `ShellFormat.region`), then the same linked with the package's objects and a scratch `main.swift` that reads `ThreadListPresenter.unreadCount(source.store)` inside `withObservationTracking` and shows a thread through `ShellReadScreens` | type check exit 0; the run printed `before=3 after=1 toldViews=1`, `again told=0 unseen=1`, `recents told=1 unseen=0`, `fresh unread=3 unseen=1`. Linux only: not the iOS SDK, not SwiftUI |
+
+- **Not verified:** the Xcode build of the App target (the branch CI's simulator build is the first that compiles
+  `DemoStoreChanges` for iOS); the redraw in SwiftUI itself (a tracking pass on Linux stands in for a view body); no
+  phone.

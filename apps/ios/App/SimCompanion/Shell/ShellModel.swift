@@ -29,7 +29,8 @@
 //
 // NF-3 (owner decision D38): the shell's thread and Recents views tell what they show, and its sheets that they cover
 // them (`readScreens`, `ShellReadScreens`), to the source: the live phone's read state follows them as it follows the
-// development views; the sample phone notes them and changes nothing.
+// development views; the sample phone's made-up store follows them by the same rule, in memory only, for as long as
+// its source lives (`DemoShellSource.readScreen`; its views redraw through `DemoStoreChanges`).
 //
 // The sample phone (U11): its source is built in its own code (`DemoSourceAdapter`, Shell/Demo/), which names no live
 // path. Its in-app sample call preview (`sampleCall`, from Settings) shows the made-up caller under the sample
