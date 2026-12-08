@@ -21,6 +21,10 @@ targets:
     type: application
     platform: iOS
     sources:
+      # Includes App/SimCompanion/Fonts, the shell's Persian font (Vazirmatn 33.0.3, SIL OFL 1.1; registered at launch by
+      # Shell/Design/ShellFonts.swift): XcodeGen puts the files of a source folder that it does not compile (the .ttf
+      # files, like the lproj tables and the asset catalogue) in the Copy Bundle Resources phase, so Xcode copies the four
+      # fonts to the top of the app bundle; scripts/build-ios.sh checks the built app carries them.
       - path: App/SimCompanion
       # The legal notices Settings shows (U10: Help and About, LicencesView): the repository's notices, copied
       # into the app bundle as they are, in every configuration; scripts/build-ios.sh checks the built app carries them.

@@ -108,6 +108,19 @@ cmp -s "$app/THIRD_PARTY_NOTICES" "$ROOT/THIRD_PARTY_NOTICES" \
   || { say "FAIL: SimCompanion.app/THIRD_PARTY_NOTICES differs from the repository's THIRD_PARTY_NOTICES"; exit $EXIT_FAIL; }
 say "OK: THIRD_PARTY_NOTICES in SimCompanion.app, equal to the repository's"
 
+# The shell's Persian font (owner request 2026-12-08; Vazirmatn 33.0.3, SIL OFL 1.1): the four files of
+# apps/ios/App/SimCompanion/Fonts, which ShellFonts.swift registers from the bundle, present in the built app and equal
+# to the repository's. XcodeGen makes them resources of the App/SimCompanion source folder, which Xcode copies to the top
+# of the bundle; a Fonts folder in the bundle is accepted too (the app looks in both).
+for face in Regular Medium SemiBold Bold; do
+  font="Vazirmatn-$face.ttf"
+  built="$app/$font"; [[ -f "$built" ]] || built="$app/Fonts/$font"
+  [[ -f "$built" ]] || { say "FAIL: $font missing from SimCompanion.app"; exit $EXIT_FAIL; }
+  cmp -s "$built" "$ROOT/apps/ios/App/SimCompanion/Fonts/$font" \
+    || { say "FAIL: SimCompanion.app/${built#"$app"/} differs from apps/ios/App/SimCompanion/Fonts/$font"; exit $EXIT_FAIL; }
+done
+say "OK: the four Vazirmatn fonts in SimCompanion.app, equal to the repository's"
+
 # The app must resolve the same swift-protobuf revision as the Linux-tested package.
 want=$(sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' Package.resolved | head -1)
 got=$(find SimCompanion.xcodeproj -name Package.resolved -exec sed -n 's/.*"revision" : "\([0-9a-f]*\)".*/\1/p' {} \; | head -1)
