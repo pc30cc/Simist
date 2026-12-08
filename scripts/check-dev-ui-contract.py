@@ -14,7 +14,7 @@ pins them, and this script checks the tree against it:
                    `count: 0` pins forbid a text
   order            structure anchors that must appear in this order in their file (layout, list positions, tabs)
   project          apps/ios/project.yml ids the scripts use (bundle id, display name, target, background modes)
-  manifest         the gateway's launcher activity, its attributes, the only LAUNCHER entry, the foreground service
+  manifest         the gateway's activities and their attributes, the only LAUNCHER entry, the foreground service
   qr               the pairing QR's constants (ECC M, 4-module quiet zone, 280 dp, FilterQuality.None, FLAG_SECURE)
   launch_key       the launch extras and arguments the apps read, and the saved-state keys
   script           the launch form of every `am start` and the PKG/ACT ids in scripts/mac/*.sh, and every sc_* token
@@ -51,6 +51,7 @@ from pathlib import Path
 CONTRACT = "tests/dev-ui-contract.json"
 FORMAT = "simcompanion-dev-ui-contract"
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+TOOLS_NS = "{http://schemas.android.com/tools}"
 TEXT_GROUPS = ("literal", "anchor", "project", "qr", "launch_key")
 
 
@@ -308,19 +309,27 @@ def check_manifest(root, contract):
         except ET.ParseError as e:
             fails.append(("manifest", f"{rel}: cannot be parsed: {e}"))
     launchers = []
+    # launcher_manifests lists the lowest priority first (main ... developmentDebug), as the manifest merger applies
+    # them: an <intent-filter tools:node="removeAll"> under an activity in a later manifest drops the intent filters that
+    # earlier manifests gave that activity (owner handover 2026-12-08: developmentDebug moves the launcher to the shell).
     for rel in m["launcher_manifests"]:
         doc = parsed.get(rel)
         if doc is None:
             continue
         for tag in ("activity", "activity-alias"):
             for act in doc.iter(tag):
-                cats = {c.get(ANDROID_NS + "name") for f in act.iter("intent-filter") for c in f.iter("category")}
+                name = _norm_name(act.get(ANDROID_NS + "name") or "", package)
+                if any(f.get(TOOLS_NS + "node") == "removeAll" for f in act.findall("intent-filter")):
+                    launchers = [(r, n) for r, n in launchers if n != name]
+                cats = {c.get(ANDROID_NS + "name") for f in act.iter("intent-filter")
+                        if f.get(TOOLS_NS + "node") not in ("remove", "removeAll") for c in f.iter("category")}
                 if "android.intent.category.LAUNCHER" in cats:
-                    launchers.append((rel, _norm_name(act.get(ANDROID_NS + "name") or "", package)))
+                    launchers.append((rel, name))
     if [n for _, n in launchers] != [m["launcher_activity"]]:
         fails.append(("manifest", f"LAUNCHER entries in the development variant's manifests are {launchers}; the only "
-                                  f"one must be {m['launcher_activity']} (getLaunchIntentForPackage, the notification "
-                                  "tap, DIAG-001 and every `am start` land there)"))
+                                  f"one must be {m['launcher_activity']} (the app's icon, getLaunchIntentForPackage and "
+                                  "the link notification's tap open it; every run script's `am start -n` names "
+                                  "MainActivity explicitly)"))
     for e in m["elements"]:
         doc = parsed.get(e["file"])
         if doc is None:
@@ -697,12 +706,16 @@ def self_test(root, contract_path):
              lambda d: _replace_once(d, f"{a}/main/AndroidManifest.xml", 'android:screenOrientation="portrait"',
                                      'android:screenOrientation="unspecified"')),
             ("a second LAUNCHER entry in developmentDebug", "manifest", {"manifest"},
-             lambda d: _write(d, f"{a}/developmentDebug/AndroidManifest.xml",
-                              '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application>'
-                              '<activity android:name=".ui.shell.ShellActivity" android:exported="false">'
-                              '<intent-filter><action android:name="android.intent.action.MAIN" />'
-                              '<category android:name="android.intent.category.LAUNCHER" /></intent-filter>'
-                              '</activity></application></manifest>\n')),
+             lambda d: _replace_once(d, f"{a}/developmentDebug/AndroidManifest.xml", "    </application>",
+                                     '<activity android:name=".ui.shell.OtherActivity">'
+                                     '<intent-filter><action android:name="android.intent.action.MAIN" />'
+                                     '<category android:name="android.intent.category.LAUNCHER" /></intent-filter>'
+                                     '</activity></application>')),
+            # Owner handover 2026-12-08: developmentDebug drops MainActivity's LAUNCHER filter for the shell's alias;
+            # without that removal the variant has two launcher entries.
+            ("MainActivity's LAUNCHER filter kept in developmentDebug", "manifest", None,
+             lambda d: _replace_once(d, f"{a}/developmentDebug/AndroidManifest.xml",
+                                     '<intent-filter tools:node="removeAll" />', "")),
             ("gateway application id (build.gradle.kts)", "manifest", {"manifest"},
              lambda d: _replace_once(d, "apps/android/app/build.gradle.kts", 'applicationIdSuffix = ".dev"',
                                      'applicationIdSuffix = ".preview"')),

@@ -5,8 +5,6 @@
   review state: docs/l10n/REVIEW.md. Keep keys, placeholders and plural categories in step with the English
   source (scripts/check-l10n.py and ShellStringsTest). -->
 <resources>
-    <string name="shell_shortcut_short">Yeni tasarım</string>
-    <string name="shell_shortcut_long">Yeni tasarım (önizleme)</string>
     <string name="shell_preview_note">Geliştirme önizlemesi. Son tasarım değildir.</string>
     <string name="shell_next">İleri</string>
     <string name="shell_back">Geri</string>
@@ -91,7 +89,7 @@
     <string name="shell_status_link_failed_detail">Bu telefon bağlantıyı Bluetooth üzerinden başlatamadı.</string>
     <string name="shell_status_try_again">Tekrar dene</string>
     <string name="shell_status_waiting_title">iPhone\'unuz bekleniyor</string>
-    <string name="shell_status_waiting_detail">Bağlantı açık. Şimdilik bağlantıyı iPhone\'unuzda 2Tell\'in geliştirme ekranlarından başlatın.</string>
+    <string name="shell_status_waiting_detail">Bağlantı açık. Yakındaki iPhone\'unuzda Bluetooth açıkken 2Tell\'i açın: kendiliğinden bağlanır.</string>
     <string name="shell_status_linked_title">iPhone\'unuzla bağlantı etkin</string>
     <string name="shell_status_linked_detail">Kayıtlı eşleştirme kullanılıyor</string>
     <string name="shell_card_iphone">iPhone</string>

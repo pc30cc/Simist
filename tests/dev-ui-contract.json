@@ -101,7 +101,7 @@
     },
     {
       "path": "apps/android/app/src/development/AndroidManifest.xml",
-      "sha256": "03f019c08489f00054b5c6cda43c2a71ab2cf4bc665d42fb3e9bc3279eaac298"
+      "sha256": "358b6ae11a60c6a28f34c4ad1064d9ea4942b3b1f8f481d8db1d84839bf09116"
     }
   ],
   "labels": {
@@ -1458,7 +1458,7 @@
   ],
   "manifest": {
     "package": "com.example.simcompanion.gateway",
-    "launcher_activity": "com.example.simcompanion.gateway.MainActivity",
+    "launcher_activity": "com.example.simcompanion.gateway.shell.ShellLauncher",
     "launcher_manifests": [
       "apps/android/app/src/main/AndroidManifest.xml",
       "apps/android/app/src/debug/AndroidManifest.xml",
@@ -1502,7 +1502,23 @@
           "exported": "false"
         },
         "actions": [
-          "android.intent.action.BOOT_COMPLETED"
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.MY_PACKAGE_REPLACED"
+        ]
+      },
+      {
+        "file": "apps/android/app/src/developmentDebug/AndroidManifest.xml",
+        "tag": "activity-alias",
+        "name": "com.example.simcompanion.gateway.shell.ShellLauncher",
+        "attributes": {
+          "exported": "true",
+          "targetActivity": "com.example.simcompanion.gateway.shell.ShellActivity"
+        },
+        "actions": [
+          "android.intent.action.MAIN"
+        ],
+        "categories": [
+          "android.intent.category.LAUNCHER"
         ]
       }
     ],
@@ -1829,6 +1845,13 @@
       "to": "ae7ec5d0d743f76ccdf5374be2877cd617f5cfff54444597480b53890044fc0e",
       "reason": "merge of claude/nf3-read-badge (50b957d, owner decision D38) into main: NF-3 adds two lines, an onAppear/onDisappear pair that reports the screen shown to PhoneCenter's read state (RecentsList: recentsAppeared/recentsDisappeared; ThreadView: threadAppeared/threadDisappeared). No label, literal, anchor or launch key changes; the run texts quoting this file read the same.",
       "date": "2026-12-07"
+    },
+    {
+      "path": "apps/android/app/src/development/AndroidManifest.xml",
+      "from": "03f019c08489f00054b5c6cda43c2a71ab2cf4bc665d42fb3e9bc3279eaac298",
+      "to": "358b6ae11a60c6a28f34c4ad1064d9ea4942b3b1f8f481d8db1d84839bf09116",
+      "reason": "owner handover 2026-12-08: BootReceiver also listens for MY_PACKAGE_REPLACED (an app update ended the running session and nothing started it again until a reboot); the LinkTestService and BootReceiver declarations, their attributes and permissions are otherwise unchanged; the receiver's lines say 'after app update', so lk1-background-report.py's 'start: after boot' lines still count reboots only",
+      "date": "2026-12-08"
     }
   ]
 }

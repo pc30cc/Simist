@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Gateway shell (D17 development preview, owner decision D21): the English source of the product screens'
-  strings. Debug builds open these screens only through the "New design (preview)" shortcut; the development
+  strings. Development debug builds open these screens from the app's icon (owner handover 2026-12-08); the development
   screens keep values/strings.xml, which is not changed. Our own wording (docs/product/COPY-RULES.md, terms in
   docs/l10n/GLOSSARY.md, style in docs/l10n/STYLE.md). English copy review by a person pending (docs/l10n/REVIEW.md).
   Every key starts with shell_. Positional arguments only. Checked by scripts/check-l10n.py and ShellStringsTest.
@@ -10,9 +10,7 @@
     <!-- The app name (D01 placeholder); one entry, never translated or transliterated. -->
     <string name="shell_app_name" translatable="false">2Tell</string>
 
-    <!-- Entry: the static shortcut on the launcher icon (developmentDebug only). -->
-    <string name="shell_shortcut_short">New design</string>
-    <string name="shell_shortcut_long">New design (preview)</string>
+    <!-- Entry: the note at the top of the shell (developmentDebug only). -->
     <string name="shell_preview_note">Development preview. Not the final design.</string>
 
     <!-- Common -->
@@ -117,7 +115,7 @@
     <string name="shell_status_link_failed_detail">This phone couldn\'t start the link over Bluetooth.</string>
     <string name="shell_status_try_again">Try again</string>
     <string name="shell_status_waiting_title">Waiting for your iPhone</string>
-    <string name="shell_status_waiting_detail">The link is on. For now, start the link on your iPhone from 2Tell\'s development screens.</string>
+    <string name="shell_status_waiting_detail">The link is on. Open 2Tell on your iPhone nearby, with Bluetooth on: it connects by itself.</string>
     <string name="shell_status_linked_title">Linked to your iPhone</string>
     <string name="shell_status_linked_detail">Using your saved pairing</string>
 

@@ -26,11 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.example.simcompanion.core.capability.AndroidCapabilityEvaluator
 import com.example.simcompanion.gateway.BuildConfig
+import com.example.simcompanion.gateway.MainActivity
 import com.example.simcompanion.gateway.PlatformFactsCollector
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.link.LinkTestService
 import com.example.simcompanion.gateway.link.PairingLauncher
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.gateway.shell.model.GatewayStatus
 import com.example.simcompanion.gateway.shell.model.PermissionChecklist
 import com.example.simcompanion.gateway.telephony.common.TelephonyPermission
 import com.example.simcompanion.gateway.telephony.common.TelephonyRole
@@ -45,13 +47,18 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The gateway shell (D17 development preview, D21; docs/design/D17-UI-PLAN.md): setup, Home status board and Settings
  * over the same process-wide link controller and pairing as the development screens. Declared only in the
- * developmentDebug manifest: not exported, no launcher entry (MainActivity stays the only one), its own task, reached
- * from MainActivity's static shortcut. Every other variant finishes it at once: the guard below checks the flavor
+ * developmentDebug manifest: not exported itself, its own task. Since the owner's handover (2026-12-08: "why is Android
+ * still in developer mode") the app's icon opens it, through the exported launcher alias `shell.ShellLauncher` that the
+ * same manifest declares (MainActivity loses its LAUNCHER filter there and only there); the development screens open
+ * from Settings' Developer row and the alias's static shortcut, and every run script's explicit `am start -n
+ * …/MainActivity` still lands on MainActivity. Every other variant finishes it at once: the guard below checks the flavor
  * itself, not only the manifest (labDebug is a debug build with the link test on; review A4), and CI runs
  * ShellLauncherTest in labDebug too, where otherFlavorsHaveNoShell checks its merged manifest.
  *
- * It takes no command from its intent: no extra is read, there is no onNewIntent, and no link, service, pairing window
- * or synthetic event starts until a button is tapped (the launch extras of MainActivity stay MainActivity's;
+ * It takes no command from its intent: no extra is read, there is no onNewIntent, and no service, pairing window or
+ * synthetic event starts until a button is tapped, with one exception: with a stored pairing it turns the paired link
+ * on by itself when it comes to the front and the link is off ([turnOnLinkWhenOff], GatewayStatus.LINK_OFF), the same
+ * start as Turn on link (the launch extras of MainActivity stay MainActivity's;
  * ShellActivityExtrasTest). What it reads is refreshed when the screen comes back, after a permission answer, when
  * Bluetooth turns on or off, and by Refresh; it never polls.
  *
@@ -66,15 +73,25 @@ import kotlinx.coroutines.flow.StateFlow
  * graph exists, and no shell preferences.
  */
 /**
- * "Open development screens" (Settings' Developer row and the DEVELOPMENT_TEST hero action): MainActivity's launcher
- * intent, with FLAG_ACTIVITY_REORDER_TO_FRONT (review R2-AND-1). A run script starts MainActivity's task with
- * `am start -n …/MainActivity`, a base intent with no action or category; the launcher intent (MAIN, LAUNCHER, NEW_TASK)
- * finds that task by affinity, but its filter differs from the task's, so without the flag Android starts a second
+ * "Open development screens" (Settings' Developer row and the DEVELOPMENT_TEST hero action): an explicit intent for
+ * MainActivity in a new task, with FLAG_ACTIVITY_REORDER_TO_FRONT (review R2-AND-1). It is no longer the launcher intent,
+ * which opens this shell since the owner's handover (2026-12-08). A run script starts MainActivity's task with
+ * `am start -n …/MainActivity`, a base intent with no action or category, as this one; the static shortcut starts it
+ * with action VIEW, whose filter differs from this intent's, so without the flag Android could start a second
  * MainActivity on top (Diagnostics tab, none of the running test's screen state). With it the existing MainActivity is
  * moved to the front and gets onNewIntent with no extras, which acts on nothing and keeps its tab. Not seen on a device.
  */
 internal fun developmentScreensIntent(context: Context): Intent? =
-    context.packageManager.getLaunchIntentForPackage(context.packageName)?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+    Intent().setClassName(context, MainActivity::class.java.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+/**
+ * Whether the shell turns the link on by itself (owner handover 2026-12-08): only from [GatewayStatus.LINK_OFF], the
+ * status whose button is Turn on link (Bluetooth permissions granted, Bluetooth on, the stored pairing PAIRED, no link
+ * thread). Never without a pairing, during a pairing, with Bluetooth off or a permission missing, after a failed start
+ * (LINK_FAILED keeps its Try again button), while a development test runs, or while the session already runs.
+ */
+internal fun turnsLinkOnByItself(status: GatewayStatus): Boolean = status == GatewayStatus.LINK_OFF
 
 /**
  * What Android's answers to the shell's own permission requests refused, in memory for the life of the process and
@@ -111,7 +128,10 @@ class ShellActivity : ComponentActivity() {
         refresh()
     }
     private val bluetoothChanged = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = refresh()
+        override fun onReceive(context: Context, intent: Intent) {
+            refresh()
+            turnOnLinkWhenOff()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -174,7 +194,30 @@ class ShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (!isFinishing) refresh()
+        if (isFinishing) return
+        refresh()
+        turnOnLinkWhenOff()
+    }
+
+    /**
+     * With a stored pairing, turns the paired link on when the shell shows and the link is off ([turnsLinkOnByItself]):
+     * opening the app is enough, as a reboot is (BootReceiver), and an update of the app no longer leaves the iPhone at
+     * "Can't reach your Android phone" until someone taps Turn on link (owner handover 2026-12-08). Read from the same
+     * inputs as the Home status (ShellApp), at this moment.
+     */
+    private fun turnOnLinkWhenOff() {
+        val controller = LinkTestController.get(applicationContext)
+        val ui = controller.pairing?.ui?.value
+        val status = GatewayStatus.of(
+            GatewayStatus.Inputs(
+                bluetoothPermissions = controller.hasPermissions(),
+                bluetoothOn = env.bluetoothOn,
+                pairing = ui?.state,
+                verifying = ui?.verifying == true,
+                link = controller.state.value,
+            ),
+        )
+        if (turnsLinkOnByItself(status)) LinkTestService.start(this, LinkTestController.Mode.SESSION)
     }
 
     /**

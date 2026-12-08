@@ -92,7 +92,7 @@ their own wording and are not translated further.
 | Copying note | In this test build, copying starts by itself once the phones are linked. Copies stay only in this app's memory, and closing the app removes them. |
 | Emergency | For emergencies use this iPhone's own Phone app. |
 | Device details not available | Not shared by this version yet |
-| Pair step 1 (iPhone setup; the gateway shortcut and button names) | On your Android phone, touch and hold the 2Tell icon, choose New design (preview), then tap Pair an iPhone. |
+| Pair step 1 (iPhone setup; the gateway app and button names) | On your Android phone, open 2Tell, then tap Pair an iPhone (owner handover 2026-12-08: the icon opens the new design). |
 
 The translations of the fixed sentences are written with the string tables (U4, U5) and follow these terms.
 

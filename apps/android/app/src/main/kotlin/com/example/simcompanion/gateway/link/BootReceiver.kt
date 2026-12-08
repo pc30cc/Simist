@@ -13,12 +13,30 @@ import com.example.simcompanion.gateway.pairing.GatewayPairing
  * permissions are granted. Declared `exported="false"` in the development flavor's manifest, next to the service, and
  * not direct-boot aware: it runs after the first unlock, and the trust record stays in credential-encrypted storage.
  * Nothing else runs at boot; without a pairing nothing starts.
+ *
+ * The same after an update of this app (`MY_PACKAGE_REPLACED`, owner handover 2026-12-08): installing a new build ends
+ * the process and with it the running session, which nothing started again until a reboot or a tap on Turn on link (the
+ * iPhone showed "Can't reach your Android phone"). Android exempts this broadcast from the background start limits on
+ * foreground services, as it does BOOT_COMPLETED. Its lines say "after app update", so a run report's "start: after
+ * boot" lines (lk1-background-report.py B10) count only reboots.
  */
 class BootReceiver : BroadcastReceiver() {
-    enum class Decision(val line: String) {
-        START("start: after boot, pairing stored and Bluetooth permissions granted: starting the LK1 session service"),
-        NO_PAIRING("start: after boot skipped: no pairing stored"),
-        NO_PERMISSIONS("start: after boot skipped: Bluetooth permissions not granted"),
+    enum class Decision(private val text: String) {
+        START("%s, pairing stored and Bluetooth permissions granted: starting the LK1 session service"),
+        NO_PAIRING("%s skipped: no pairing stored"),
+        NO_PERMISSIONS("%s skipped: Bluetooth permissions not granted"),
+        ;
+
+        /** The line after a reboot (unchanged: lk1-background-report.py reads it). */
+        val line: String get() = lineAfter(Trigger.BOOT)
+
+        fun lineAfter(trigger: Trigger): String = "start: " + text.format(trigger.words)
+    }
+
+    /** What the receiver was woken for. */
+    enum class Trigger(val action: String, val words: String) {
+        BOOT(Intent.ACTION_BOOT_COMPLETED, "after boot"),
+        APP_UPDATE(Intent.ACTION_MY_PACKAGE_REPLACED, "after app update"),
     }
 
     companion object {
@@ -30,14 +48,15 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val trigger = Trigger.entries.firstOrNull { it.action == intent.action } ?: return
         val granted = LinkTestController.REQUIRED_PERMISSIONS.all {
             context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
         }
         val d = decide(GatewayPairing.hasStoredTrust(context), granted)
-        Log.i(LinkTestController.TAG, d.line)
+        val line = d.lineAfter(trigger)
+        Log.i(LinkTestController.TAG, line)
         if (d != Decision.START) return
-        LinkTestController.get(context).note(d.line)
+        LinkTestController.get(context).note(line)
         LinkTestService.start(context, LinkTestController.Mode.SESSION)
     }
 }

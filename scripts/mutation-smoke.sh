@@ -1518,7 +1518,13 @@ MUTATIONS=(
   "US16|apps/ios/Sources/SimCompanionShell/TourScript.swift|step.body == .tourCopiedDataBody ? outside.tourCopiedDataBody : step.body|step.body|swift_suite"
   # R2-AND-1: the gateway shell's "Development screens" starts a second MainActivity over a running one instead of
   # bringing it to the front (ShellLauncherTest).
-  "UA17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)||shell_suite"
+  "UA17|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)||shell_suite"
+  # Owner handover 2026-12-08: the shell turns the paired link on by itself in a status other than LINK_OFF, e.g. over
+  # a pairing or a failed start, or never (ShellLinkAutoStartTest) ...
+  "UA26|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|status == GatewayStatus.LINK_OFF|status != GatewayStatus.LINK_OFF|shell_suite"
+  # ... or the launcher alias goes back to the development screens, so the app's icon opens MainActivity again
+  # (ShellLauncherTest).
+  "UA27|apps/android/app/src/developmentDebug/AndroidManifest.xml|<intent-filter tools:node=\"removeAll\" />||shell_suite"
   # HC2-4: the guided tour's spotlight covers the sample phone's banner (scripts/check-shell-ui.sh, class banner).
   "UI1|apps/ios/App/SimCompanion/Shell/Tour/TourOverlay.swift|.sheetSampleBanner(model) { model.skipTour() } // over the scrim too (HC2-4)||shell_ui_suite"
   # SEC-R2-2: the shells store state again (the tour's "seen" in UserDefaults, the permission refusals in

@@ -9,7 +9,8 @@
   the gateway's own background service is designed (B04).
   RECEIVE_BOOT_COMPLETED (ADR-0009 decision 9): BootReceiver starts the session service after a reboot only when a
   pairing is stored and the Bluetooth permissions are granted. Not exported, not direct-boot aware (runs after the
-  first unlock; the trust record stays in credential-encrypted storage).
+  first unlock; the trust record stays in credential-encrypted storage). The same after an update of this app
+  (MY_PACKAGE_REPLACED, sent only to the updated app itself; owner handover 2026-12-08): the update ends the running session.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -30,6 +31,7 @@
             android:directBootAware="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

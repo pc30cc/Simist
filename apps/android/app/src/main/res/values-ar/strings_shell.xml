@@ -9,8 +9,6 @@
   inside a sentence (the version name, "SIM n") sits in &#x2066;...&#x2069; (LRI...PDI) and stays left to right.
   Checked by scripts/check-l10n.py [direction] and ShellStringsTest. -->
 <resources>
-    <string name="shell_shortcut_short">التصميم الجديد</string>
-    <string name="shell_shortcut_long">التصميم الجديد (معاينة)</string>
     <string name="shell_preview_note">معاينة للتطوير. ليس التصميم النهائي.</string>
     <string name="shell_next">التالي</string>
     <string name="shell_back">رجوع</string>
@@ -99,7 +97,7 @@
     <string name="shell_status_link_failed_detail">تعذّر على هذا الهاتف بدء الربط عبر Bluetooth.</string>
     <string name="shell_status_try_again">إعادة المحاولة</string>
     <string name="shell_status_waiting_title">في انتظار جهاز iPhone</string>
-    <string name="shell_status_waiting_detail">الربط قيد التشغيل. حاليًا، ابدأ الربط على جهاز iPhone من شاشات التطوير في 2Tell.</string>
+    <string name="shell_status_waiting_detail">الربط قيد التشغيل. افتح 2Tell على جهاز iPhone القريب مع تشغيل Bluetooth، وسيتصل تلقائيًا.</string>
     <string name="shell_status_linked_title">مرتبط بجهاز iPhone</string>
     <string name="shell_status_linked_detail">يستخدم الإقران المحفوظ</string>
     <string name="shell_card_iphone">&#x200F;iPhone</string>
