@@ -38,7 +38,10 @@
                 android:resource="@xml/shell_shortcuts" />
         </activity-alias>
 
-        <activity android:name="com.example.simcompanion.gateway.MainActivity">
+        <!-- exported="true" repeats src/main's value: lint requires it on a declaration with an intent-filter element. -->
+        <activity
+            android:name="com.example.simcompanion.gateway.MainActivity"
+            android:exported="true">
             <intent-filter tools:node="removeAll" />
         </activity>
     </application>
