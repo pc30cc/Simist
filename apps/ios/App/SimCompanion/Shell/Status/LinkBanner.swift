@@ -25,7 +25,7 @@ struct LinkBanner: View {
             } label: {
                 Label {
                     Text(shell: status.word)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.shell(.subheadline, weight: .semibold))
                         .foregroundStyle(ShellTheme.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } icon: {
@@ -43,7 +43,7 @@ struct LinkBanner: View {
                     action.run(handlers, openURL: openURL)
                 } label: {
                     Text(shell: action.label)
-                        .font(.footnote.weight(.semibold))
+                        .font(.shell(.footnote, weight: .semibold))
                         .multilineTextAlignment(.trailing)
                         .frame(minHeight: ShellMetrics.touchMin)
                         .contentShape(Rectangle())

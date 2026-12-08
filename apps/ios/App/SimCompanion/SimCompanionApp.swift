@@ -24,6 +24,14 @@ struct SimCompanionApp: App {
     }
     #endif
 
+    init() {
+        #if DEBUG
+        // The shell's Persian font (Vazirmatn) and its bars' fonts, before any view is made
+        // (Shell/Design/ShellFonts.swift); nothing happens in the other languages. Debug builds only, like the shell.
+        ShellFonts.prepare()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             content

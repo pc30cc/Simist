@@ -141,7 +141,7 @@ struct ShellDeliveryLine: View {
                     .multilineTextAlignment(.trailing)
             }
         }
-        .font(.caption)
+        .font(.shell(.caption))
         .accessibilityElement(children: .combine)
     }
 

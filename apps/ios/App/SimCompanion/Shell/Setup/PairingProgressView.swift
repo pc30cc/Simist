@@ -24,11 +24,11 @@ struct PairingProgressView: View {
                         .foregroundStyle(ShellTheme.textPrimary)
                     if let secondsLeft {
                         Text(verbatim: ShellKey.pairSecondsLeft.localizedFormat(secondsLeft))
-                            .font(.subheadline.monospacedDigit())
+                            .font(.shell(.subheadline).monospacedDigit())
                             .foregroundStyle(ShellTheme.textSecondary)
                     }
                     Text(shell: .pairWaitingDetail)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

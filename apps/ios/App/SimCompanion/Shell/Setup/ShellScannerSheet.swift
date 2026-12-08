@@ -30,7 +30,7 @@ struct ShellScannerSheet: View {
                         Viewfinder()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         Text(shell: .scanHint)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.shell(.subheadline, weight: .semibold))
                             .multilineTextAlignment(.center)
                             .foregroundStyle(ShellTheme.textPrimary)
                             .padding(.horizontal, ShellMetrics.grid * 4)

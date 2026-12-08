@@ -42,7 +42,7 @@ struct ShellThreadView: View {
                                 presenter.showEarlier()
                             } label: {
                                 Text(shell: .threadShowEarlier)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.shell(.subheadline, weight: .semibold))
                                     .foregroundStyle(ShellTheme.accent)
                                     .frame(minHeight: ShellMetrics.touchMin)
                             }
@@ -51,7 +51,7 @@ struct ShellThreadView: View {
                         ForEach(drawn.entries) { entry in
                             if entry.showsTime {
                                 Text(verbatim: ShellFormat.timeLine(entry.item.timestampMs))
-                                    .font(.caption)
+                                    .font(.shell(.caption))
                                     .foregroundStyle(ShellTheme.textSecondary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, ShellMetrics.grid * 2)
@@ -140,7 +140,7 @@ private struct ShellReplyBar: View {
             } icon: {
                 Image(systemName: "info.circle")
             }
-            .font(.footnote)
+            .font(.shell(.footnote))
             .foregroundStyle(ShellTheme.textSecondary)
             .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
             .padding(.horizontal, ShellMetrics.screenMargin)

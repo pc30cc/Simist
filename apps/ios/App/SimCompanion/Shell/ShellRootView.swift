@@ -38,6 +38,8 @@ struct ShellRootView: View {
         // A new mode is a new shell: its own model, tabs and sheets.
         ShellScreens(mode: mode, switchMode: switchMode, leave: leave)
             .id(mode)
+            // Texts that set no font (toolbar buttons, message bodies) in Vazirmatn when the language is Persian.
+            .shellDefaultFont()
     }
 }
 

@@ -14,7 +14,7 @@ struct SimCardsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
                 Text(shell: .simsLead)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ShellCard {
@@ -24,12 +24,12 @@ struct SimCardsView: View {
                     case .reported(let report):
                         if let note = model.source.card.lastReportedNote(badge: model.source.badge) {
                             Text(shell: note)
-                                .font(.footnote)
+                                .font(.shell(.footnote))
                                 .foregroundStyle(ShellTheme.textSecondary)
                         }
                         if let none = report.noSimText {
                             Text(shell: none)
-                                .font(.body)
+                                .font(.shell(.body))
                                 .foregroundStyle(ShellTheme.textPrimary)
                         } else {
                             ForEach(Array(report.sims.enumerated()), id: \.offset) { index, sim in

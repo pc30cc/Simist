@@ -137,7 +137,7 @@ private struct PairInstruction: View {
                 .foregroundStyle(ShellTheme.accent)
                 .accessibilityHidden(true)
             Text(shell: text)
-                .font(.body)
+                .font(.shell(.body))
                 .foregroundStyle(ShellTheme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -158,7 +158,7 @@ private struct PairingProblemCard: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(ShellTheme.tone(.warning))
             }
-            .font(.body)
+            .font(.shell(.body))
             PrimaryGradientButton(title: problem.action.label, action: act)
         }
     }
@@ -178,7 +178,7 @@ private struct PairingHelp: View {
                         } icon: {
                             Image(systemName: "lightbulb")
                         }
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

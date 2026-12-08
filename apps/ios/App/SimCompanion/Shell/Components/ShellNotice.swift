@@ -37,7 +37,7 @@ private struct ShellNoticeCard: View {
             Image(systemName: notice.symbol)
                 .foregroundStyle(ShellTheme.tone(notice.tone))
         }
-        .font(.subheadline.weight(.semibold))
+        .font(.shell(.subheadline, weight: .semibold))
         .padding(.horizontal, ShellMetrics.grid * 4)
         .padding(.vertical, ShellMetrics.grid * 3)
         .frame(maxWidth: .infinity, alignment: .leading)

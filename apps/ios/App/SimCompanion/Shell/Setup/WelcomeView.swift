@@ -15,7 +15,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
                 LinkGraphic(linked: false)
                 Text(shell: .welcomeLead)
-                    .font(.title3.weight(.semibold))
+                    .font(.shell(.title3, weight: .semibold))
                     .foregroundStyle(ShellTheme.textPrimary)
                 ShellCard {
                     WelcomeFact(symbol: "simcard.fill", text: .welcomeFactNearby)
@@ -51,7 +51,7 @@ private struct WelcomeFact: View {
                 .frame(width: ShellMetrics.grid * 7)
                 .accessibilityHidden(true)
             Text(shell: text)
-                .font(.body)
+                .font(.shell(.body))
                 .foregroundStyle(ShellTheme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -92,7 +92,7 @@ private struct WhatWorksRow: View {
             }
             if let note = fact.note {
                 Text(shell: note)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
         }
@@ -102,7 +102,7 @@ private struct WhatWorksRow: View {
 
     private var title: some View {
         Text(shell: fact.title)
-            .font(.body)
+            .font(.shell(.body))
             .foregroundStyle(ShellTheme.textPrimary)
     }
 

@@ -132,19 +132,19 @@ private struct AndroidPhoneSummary: View {
                     switch source.card {
                     case .checking:
                         Text(shell: .pillChecking)
-                            .font(.subheadline)
+                            .font(.shell(.subheadline))
                             .foregroundStyle(ShellTheme.textSecondary)
                     case .reported(let report):
                         // Not linked: the values are the last report, not now (review H2).
                         if let note = source.card.lastReportedNote(badge: badge) {
                             Text(shell: note)
-                                .font(.footnote)
+                                .font(.shell(.footnote))
                                 .foregroundStyle(ShellTheme.textSecondary)
                         }
                         BatteryLine(report: report)
                         if let none = report.noSimText {
                             Text(shell: none)
-                                .font(.subheadline)
+                                .font(.shell(.subheadline))
                                 .foregroundStyle(ShellTheme.textSecondary)
                         } else {
                             ForEach(Array(report.carriers.enumerated()), id: \.offset) { _, carrier in
@@ -153,7 +153,7 @@ private struct AndroidPhoneSummary: View {
                                 } icon: {
                                     Image(systemName: "simcard")
                                 }
-                                .font(.subheadline)
+                                .font(.shell(.subheadline))
                                 .foregroundStyle(ShellTheme.textSecondary)
                             }
                         }
@@ -210,7 +210,7 @@ struct SettingsRow: View {
                         .foregroundStyle(role == .destructive ? ShellTheme.tone(.danger) : ShellTheme.textPrimary)
                     if let detail {
                         Text(shell: detail)
-                            .font(.subheadline)
+                            .font(.shell(.subheadline))
                             .foregroundStyle(ShellTheme.textSecondary)
                     }
                 }

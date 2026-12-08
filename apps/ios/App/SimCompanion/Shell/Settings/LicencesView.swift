@@ -14,7 +14,7 @@ struct LicencesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
                 Text(shell: .licencesNote)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let paragraphs {

@@ -124,7 +124,7 @@ struct ShellContactRowView: View {
 
     var body: some View {
         Text(verbatim: row.title)
-            .font(.body)
+            .font(.shell(.body))
             .foregroundStyle(ShellTheme.textPrimary)
             .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin, alignment: .leading)
     }

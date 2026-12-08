@@ -33,7 +33,7 @@ struct CopiedDataView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: ShellMetrics.cardGap) {
                 Text(shell: .copiedLead)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ShellCard {
@@ -56,7 +56,7 @@ struct CopiedDataView: View {
                     } icon: {
                         Image(systemName: "memorychip")
                     }
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
                 }
                 VStack(alignment: .leading, spacing: ShellMetrics.grid * 2) {
@@ -124,7 +124,7 @@ private struct CopiedRow: View {
                 row
                 if feature.availability(context).showsData, let count {
                     Text(verbatim: count)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
             }

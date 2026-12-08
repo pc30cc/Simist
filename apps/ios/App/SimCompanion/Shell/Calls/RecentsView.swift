@@ -138,7 +138,7 @@ struct ShellRecentsView: View {
         } icon: {
             Image(systemName: "phone.connection")
         }
-        .font(.footnote)
+        .font(.shell(.footnote))
         .foregroundStyle(ShellTheme.textSecondary)
         .padding(.top, ShellMetrics.grid * 2)
     }
@@ -242,7 +242,7 @@ struct ShellRecentRowView: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
                 Text(verbatim: ShellFormat.title(row.title))
-                    .font(.body.weight(.semibold))
+                    .font(.shell(.body, weight: .semibold))
                     .foregroundStyle(missed ? ShellTheme.tone(.danger) : ShellTheme.textPrimary)
                 HStack(spacing: ShellMetrics.grid * 2) {
                     Text(shell: row.kind.word)
@@ -254,12 +254,12 @@ struct ShellRecentRowView: View {
                         }
                     }
                 }
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: ShellFormat.listTime(row.startedMs))
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
         }
         .frame(minHeight: ShellMetrics.touchMin)
@@ -280,10 +280,10 @@ private struct ShellEarlierMissedCalls: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
                 Text(verbatim: ShellKey.recentsMissedOnlyEarlier.localizedFormat(count))
-                    .font(.body.weight(.semibold))
+                    .font(.shell(.body, weight: .semibold))
                     .foregroundStyle(ShellTheme.tone(.danger))
                 Text(shell: .recentsMissedOnlyEarlierDetail)
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -9,7 +9,8 @@
 // "Nightglass" tokens (packages/design/tokens.json, ShellTokens.swift) stay only where the colour carries its own
 // background in both appearances: the primary button's gradient and the outgoing message bubble, the sample and call
 // banners, the icon tiles and the tour's scrim, and the sample call picture, which is dark as the iPhone's call screen
-// is. System fonts only, Dynamic Type styles.
+// is. Dynamic Type styles: the system font, and in Persian Vazirmatn scaled as each style is (`Font.shell`,
+// ShellFonts.swift).
 
 import SwiftUI
 import SimCompanionShell
@@ -164,9 +165,9 @@ enum ShellMetrics {
 
 extension Font {
     /// Card titles.
-    static var shellCardTitle: Font { .title3.weight(.semibold) }
+    static var shellCardTitle: Font { .shell(.title3, weight: .semibold) }
     /// Row titles.
-    static var shellRow: Font { .headline }
+    static var shellRow: Font { .shell(.headline) }
     /// Pills.
-    static var shellPill: Font { .caption2.weight(.semibold) }
+    static var shellPill: Font { .shell(.caption2, weight: .semibold) }
 }

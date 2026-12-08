@@ -37,7 +37,7 @@ struct HelpView: View {
                             Image(systemName: "exclamationmark.circle")
                                 .foregroundStyle(ShellTheme.tone(.danger))
                         }
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                     }
                 }
@@ -88,12 +88,12 @@ private struct ConnectionCheckCard: View {
                         .monospacedDigit()
                         .foregroundStyle(ShellTheme.textPrimary)
                 }
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .accessibilityElement(children: .combine)
             }
             Divider()
             Text(shell: .shareTitle)
-                .font(.subheadline.weight(.semibold))
+                .font(.shell(.subheadline, weight: .semibold))
                 .foregroundStyle(ShellTheme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(check.features, id: \.feature) { line in
@@ -104,7 +104,7 @@ private struct ConnectionCheckCard: View {
             }
             Divider()
             Text(shell: .helpCheckNext)
-                .font(.subheadline.weight(.semibold))
+                .font(.shell(.subheadline, weight: .semibold))
                 .foregroundStyle(ShellTheme.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             NextStep(check: check, handlers: handlers)
@@ -128,7 +128,7 @@ private struct StatusLines: View {
                     .foregroundStyle(ShellTheme.textPrimary)
                 if let detail = status.detail {
                     Text(shell: detail)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                 }
                 ForEach(status.tips, id: \.self) { tip in
@@ -137,7 +137,7 @@ private struct StatusLines: View {
                     } icon: {
                         Image(systemName: "checkmark.circle")
                     }
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textSecondary)
                 }
             }
@@ -156,11 +156,11 @@ private struct NextStep: View {
         switch check.next {
         case .note(let note):
             Text(shell: note)
-                .font(.body)
+                .font(.shell(.body))
                 .foregroundStyle(ShellTheme.textPrimary)
         case .developmentScreens(let note):
             Text(shell: note)
-                .font(.body)
+                .font(.shell(.body))
                 .foregroundStyle(ShellTheme.textPrimary)
             actionButton
         case .action:
@@ -191,7 +191,7 @@ private struct HelpTipsCard: View {
                 } icon: {
                     Image(systemName: "lightbulb")
                 }
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
             }
         }
@@ -252,7 +252,7 @@ private struct AboutLine: View {
                 .foregroundStyle(ShellTheme.textPrimary)
                 .environment(\.layoutDirection, .leftToRight)
         }
-        .font(.body)
+        .font(.shell(.body))
         .accessibilityElement(children: .combine)
     }
 }

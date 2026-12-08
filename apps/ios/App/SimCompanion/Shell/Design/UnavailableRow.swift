@@ -43,7 +43,7 @@ struct UnavailableRow: View {
                 } icon: {
                     Image(systemName: "info.circle")
                 }
-                .font(.subheadline)
+                .font(.shell(.subheadline))
                 .foregroundStyle(ShellTheme.textSecondary)
             }
         }

@@ -52,7 +52,7 @@ private struct LiveCallPresenter: ViewModifier {
                         } icon: {
                             Image(systemName: "phone.fill")
                         }
-                        .font(.footnote.weight(.semibold))
+                        .font(.shell(.footnote, weight: .semibold))
                         .foregroundStyle(ShellTheme.callBannerText)
                         .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin)
                         .background(ShellTheme.callBannerBackground)

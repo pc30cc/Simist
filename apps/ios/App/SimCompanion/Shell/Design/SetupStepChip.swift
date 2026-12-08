@@ -12,7 +12,7 @@ struct SetupStepChip: View {
     var body: some View {
         let text = ShellKey.setupChip.localizedFormat(step, total)
         let chip = Text(verbatim: text)
-            .font(.footnote.weight(.semibold))
+            .font(.shell(.footnote, weight: .semibold))
             .foregroundStyle(ShellTheme.textSecondary)
             .padding(.horizontal, ShellMetrics.grid * 3)
             .padding(.vertical, ShellMetrics.grid * 1.5)

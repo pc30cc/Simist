@@ -91,7 +91,7 @@ struct RecoveryView: View {
                         .accessibilityAddTraits(.isHeader)
                     if let detail = status.detail {
                         Text(shell: detail)
-                            .font(.subheadline)
+                            .font(.shell(.subheadline))
                             .foregroundStyle(ShellTheme.textSecondary)
                     }
                     ForEach(status.tips, id: \.self) { tip in
@@ -100,12 +100,12 @@ struct RecoveryView: View {
                         } icon: {
                             Image(systemName: "checkmark.circle")
                         }
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                     }
                     if let note = action?.note(status) {
                         Text(shell: note)
-                            .font(.subheadline)
+                            .font(.shell(.subheadline))
                             .foregroundStyle(ShellTheme.textSecondary)
                     }
                 }

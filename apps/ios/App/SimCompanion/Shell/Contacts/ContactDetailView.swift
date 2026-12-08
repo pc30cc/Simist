@@ -102,12 +102,12 @@ private struct ShellDetailList: View {
             ShellAvatar(initials: detail.initials, large: true)
             VStack(spacing: ShellMetrics.grid) {
                 Text(verbatim: detail.title)
-                    .font(.title.weight(.semibold))
+                    .font(.shell(.title, weight: .semibold))
                     .foregroundStyle(ShellTheme.textPrimary)
                     .multilineTextAlignment(.center)
                 if let organization = detail.organization {
                     Text(verbatim: organization)
-                        .font(.subheadline)
+                        .font(.shell(.subheadline))
                         .foregroundStyle(ShellTheme.textSecondary)
                         .multilineTextAlignment(.center)
                 }
@@ -166,11 +166,11 @@ private struct ShellNumberRow: View {
         VStack(alignment: .leading, spacing: ShellMetrics.grid / 2) {
             if showsType {
                 Text(verbatim: ShellFormat.phoneType(row.type))
-                    .font(.subheadline)
+                    .font(.shell(.subheadline))
                     .foregroundStyle(ShellTheme.textPrimary)
             }
             Text(verbatim: row.display)
-                .font(.body)
+                .font(.shell(.body))
                 .foregroundStyle(numberColour)
         }
         .frame(maxWidth: .infinity, minHeight: ShellMetrics.touchMin, alignment: .leading)
@@ -273,7 +273,7 @@ private struct ShellRoundActionLabel: View {
                 .background(ShellTheme.cell, in: Circle())
                 .accessibilityHidden(true)
             Text(shell: title)
-                .font(.caption.weight(.medium))
+                .font(.shell(.caption, weight: .medium))
                 .foregroundStyle(ShellTheme.accent)
                 .multilineTextAlignment(.center)
         }
