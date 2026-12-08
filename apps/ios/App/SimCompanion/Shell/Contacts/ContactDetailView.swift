@@ -23,7 +23,8 @@ struct ShellNumberDestination: View {
     let number: String
 
     var body: some View {
-        if let contact = ContactsPresenter.contact(matching: number, in: model.source.store.contactList) {
+        if let contact = ContactsPresenter.contact(matching: number, in: model.source.store.contactList,
+                                                   region: ShellFormat.region) {
             ShellContactDetailView(model: model, contactID: contact.id)
         } else {
             ShellNumberDetailView(model: model, number: number)

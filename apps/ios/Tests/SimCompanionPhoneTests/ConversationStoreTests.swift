@@ -313,11 +313,14 @@ private final class ClientWorld {
 
     @Test func namesResolveAcrossNotationsAndPauses() {
         let s = ConversationStore()
-        s.observe(contactsPage([contact(1, "Example Person", ["+1 000 000 0001"]), contact(2, "Office Example", ["0000000002,123"])]),
+        // Ten national digits are a NANP number in a NANP region (ContactNumberMatchTests: every notation); numbers in
+        // the +1 202 555-01xx range kept for fiction (a national number never starts with 00, an international prefix).
+        s.numberRegion = "us"
+        s.observe(contactsPage([contact(1, "Example Person", ["+1 202 555 0101"]), contact(2, "Office Example", ["2025550102,123"])]),
                   authenticated: true)
-        #expect(s.name(for: "0000000001") == "Example Person")
-        #expect(s.name(for: "+10000000002") == "Office Example")
-        #expect(s.name(for: "+10000000009") == nil)
+        #expect(s.name(for: "2025550101") == "Example Person")
+        #expect(s.name(for: "+12025550102") == "Office Example")
+        #expect(s.name(for: "+12025550109") == nil)
         #expect(s.name(for: "") == nil)
     }
 

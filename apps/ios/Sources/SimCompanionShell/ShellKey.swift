@@ -418,6 +418,13 @@ public enum ShellKey: String, Sendable, CaseIterable {
     case generalNotificationsOff = "general.notifications.off" // Off
     case generalNotificationsNotAsked = "general.notifications.not_asked" // Not asked yet
     case generalNotificationsNote = "general.notifications.note" // Message notifications come from this app. Change them in the Settings app.
+    // Names from this iPhone's own Contacts (spec §18; `ContactNamesSetting`): off until the person turns it on
+    case generalContactNames = "general.contact_names" // Names from Contacts
+    case generalContactNamesToggle = "general.contact_names.toggle" // Use names from this iPhone's Contacts
+    case generalContactNamesNote = "general.contact_names.note" // A number from your Android phone that has no name there gets the name it has in this iPhone's Contacts app. The names stay on this iPhone: nothing is copied or sent.
+    case generalContactNamesDenied = "general.contact_names.denied" // This app can't read your contacts. Allow Contacts on this app's page in the Settings app.
+    case generalContactNamesRestricted = "general.contact_names.restricted" // Contacts can't be read: access is restricted on this iPhone.
+    case generalContactNamesLimited = "general.contact_names.limited" // Only the contacts you chose for this app give names. You can choose more in the Settings app.
     case helpCheckTitle = "help.check.title" // Connection check
     case helpCheckRoundTrip = "help.check.round_trip" // Last round trip
     case helpCheckNext = "help.check.next" // Next step

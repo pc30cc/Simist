@@ -413,6 +413,12 @@
 "general.notifications.off" = "خاموش";
 "general.notifications.not_asked" = "هنوز پرسیده نشده";
 "general.notifications.note" = "اعلان‌های پیام از این برنامه می‌آیند. آن‌ها را در برنامهٔ تنظیمات تغییر دهید.";
+"general.contact_names" = "نام‌ها از مخاطبان";
+"general.contact_names.toggle" = "استفاده از نام‌های مخاطبان این iPhone";
+"general.contact_names.note" = "شماره‌ای از گوشی Android شما که آنجا نامی ندارد، نامی را می‌گیرد که در برنامهٔ مخاطبان این iPhone دارد. نام‌ها روی همین iPhone می‌مانند: چیزی کپی یا ارسال نمی‌شود.";
+"general.contact_names.denied" = "این برنامه نمی‌تواند مخاطبان شما را بخواند. در برنامهٔ تنظیمات، در صفحهٔ این برنامه، دسترسی به مخاطبان را مجاز کنید.";
+"general.contact_names.restricted" = "مخاطبان خوانده نمی‌شوند: دسترسی روی این iPhone محدود شده است.";
+"general.contact_names.limited" = "فقط مخاطبانی که برای این برنامه انتخاب کرده‌اید نام می‌دهند. می‌توانید در برنامهٔ تنظیمات موارد بیشتری انتخاب کنید.";
 "help.check.title" = "بررسی پیوند";
 "help.check.round_trip" = "آخرین رفت‌وبرگشت";
 "help.check.next" = "گام بعدی";

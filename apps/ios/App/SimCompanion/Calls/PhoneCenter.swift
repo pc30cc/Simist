@@ -97,6 +97,9 @@ final class PhoneCenter {
     /// Switch 3 (D22): the Android phone's contacts as a list in the Contacts app (off unless turned on; iOS 18+, and only
     /// in a build from `project-contacts.yml`). Its own state is observed by the view.
     @ObservationIgnored let contactsProvider: ContactsProviderSwitch
+    /// Names from this iPhone's own Contacts for numbers the Android phone has no name for (spec §18; off unless turned
+    /// on on the shell's General page). Its own state is observed by the view.
+    @ObservationIgnored let contactNames: ContactNamesSwitch
     /// Diagnostic lines: kinds, states and counts only (never a number, a text, a name or a digit).
     @ObservationIgnored var onLog: ((String) -> Void)?
     @ObservationIgnored private var wasConnected = false
@@ -259,6 +262,7 @@ final class PhoneCenter {
         callKit = CallController(recents: false)
         // Switch 3 is kept in the same settings (C23); the switch decides only once protected data is available.
         contactsProvider = ContactsProviderSwitch(client: commands, settings: integrations)
+        contactNames = ContactNamesSwitch(settings: integrations)
         callKit.onAction = { [weak self] action, uuid in self?.perform(action, uuid) ?? false }
         callKit.onAnswered = { [weak self] uuid in self?.answered(uuid) }
         callKit.onReportRefused = { [weak self] uuid, refusal in self?.reportRefused(uuid, refusal) }
@@ -285,6 +289,22 @@ final class PhoneCenter {
         notifier.onLog = { [weak self] l in self?.onLog?(l) }
         notifier.onAuthorized = { [weak self] in self?.badgeAllowed() } // NF-3
         contactsProvider.onLog = { [weak self] l in self?.onLog?(l) }
+        // The Android phone's names are matched under this iPhone's region too (the protocol carries no SIM country).
+        store.numberRegion = region
+        contactNames.onLog = { [weak self] l in self?.onLog?(l) }
+        contactNames.onNames = { [weak self] index in
+            guard let self else { return }
+            self.store.setLocalNames(index)
+            self.version += 1
+        }
+        NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.store.numberRegion = self.region
+                self.version += 1
+            }
+        }
         // A tap on a call notification opens the app's call screen.
         NotificationCenter.default.addObserver(forName: CallNoticeTap.name, object: nil, queue: .main) { [weak self] n in
             let ref = n.userInfo?[CallNoticeTap.callRefKey] as? String

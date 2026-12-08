@@ -10,6 +10,10 @@
 //   copy, private message previews. Left-out features have no row and no text (D17-UI-PLAN.md section 10).
 // - Language is chosen in iOS Settings (the app's own page lists the four localizations, D34); the shell never overrides
 //   it in the app.
+// - General also holds "Names from Contacts" (`ContactNamesSetting`, live phone only): names from this iPhone's own
+//   Contacts for numbers the Android phone's contacts do not name (spec §18), off until the person turns it on.
+
+import SimCompanionPhone
 
 /// A page or action of Settings.
 public enum SettingsPage: String, Hashable, Sendable, CaseIterable {
@@ -133,6 +137,31 @@ public enum NotificationAccess: String, Sendable, CaseIterable {
         case .off: return .warning
         }
     }
+}
+
+/// "Names from Contacts" on the General page (spec §18, `ContactNamesPolicy`): the switch for names from this iPhone's
+/// own Contacts, off until the person turns it on (iOS asks for Contacts access then), and what stops or limits it.
+/// Live phone only: the sample phone never reads this iPhone's contacts and shows no such card.
+public struct ContactNamesSetting: Equatable, Sendable {
+    public let isOn: Bool
+    /// Why names cannot be read now, or what limits them; nil when there is nothing to say. Each is changed in this
+    /// app's page of the Settings app (the page's "Open Settings").
+    public let issue: ShellKey?
+
+    public init(on: Bool, access: LocalContactsAccess) {
+        isOn = on
+        switch access {
+        case _ where !on: issue = nil
+        case .denied: issue = .generalContactNamesDenied
+        case .restricted: issue = .generalContactNamesRestricted
+        case .limited: issue = .generalContactNamesLimited
+        case .allowed, .notAsked: issue = nil
+        }
+    }
+
+    public var title: ShellKey { .generalContactNames }
+    public var toggle: ShellKey { .generalContactNamesToggle }
+    public var note: ShellKey { .generalContactNamesNote }
 }
 
 /// The four languages of the shell (owner decision D34: English, Arabic, Persian and Turkish; Simplified Chinese,

@@ -411,6 +411,12 @@
 "general.notifications.off" = "Kapalı";
 "general.notifications.not_asked" = "Henüz sorulmadı";
 "general.notifications.note" = "Mesaj bildirimleri bu uygulamadan gelir. Bunları Ayarlar uygulamasından değiştirin.";
+"general.contact_names" = "Kişiler'den adlar";
+"general.contact_names.toggle" = "Bu iPhone'un Kişiler uygulamasındaki adları kullan";
+"general.contact_names.note" = "Android telefonunuzdan gelen ve orada adı olmayan bir numara, bu iPhone'un Kişiler uygulamasındaki adını alır. Adlar bu iPhone'da kalır: hiçbir şey kopyalanmaz veya gönderilmez.";
+"general.contact_names.denied" = "Bu uygulama kişilerinizi okuyamıyor. Ayarlar uygulamasında bu uygulamanın sayfasından Kişiler'e izin verin.";
+"general.contact_names.restricted" = "Kişiler okunamıyor: bu iPhone'da erişim kısıtlanmış.";
+"general.contact_names.limited" = "Yalnızca bu uygulama için seçtiğiniz kişiler ad verir. Ayarlar uygulamasından daha fazlasını seçebilirsiniz.";
 "help.check.title" = "Bağlantı kontrolü";
 "help.check.round_trip" = "Son gidiş-dönüş süresi";
 "help.check.next" = "Sonraki adım";

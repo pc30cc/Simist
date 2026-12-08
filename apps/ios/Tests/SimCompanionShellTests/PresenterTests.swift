@@ -482,12 +482,16 @@ private func context(_ s: ConversationStore, features: FeatureContext = .live(li
         #expect(ContactsPresenter.reasons([]) == [])
     }
 
-    @Test func aRowsInfoButtonFindsTheContactByItsLastTenDigits() {
+    @Test func aRowsInfoButtonFindsTheContactWithTheSameNumber() {
         let contacts = [person(1, "Maya", ["+1 (202) 555-0101"]), person(2, "Omar", [n2])]
-        #expect(ContactsPresenter.contact(matching: "2025550101", in: contacts)?.id == 1)
+        #expect(ContactsPresenter.contact(matching: "2025550101", in: contacts, region: "US")?.id == 1)
         #expect(ContactsPresenter.contact(matching: "+1 202 555 0102", in: contacts)?.id == 2)
         #expect(ContactsPresenter.contact(matching: n3, in: contacts) == nil)
         #expect(ContactsPresenter.contact(matching: "", in: contacts) == nil)
+        // Ten national digits are a NANP number only in a NANP region; the same ten digits after another country code
+        // are another number (the earlier last-ten-digits key joined them).
+        #expect(ContactsPresenter.contact(matching: "2025550101", in: contacts, region: "TR") == nil)
+        #expect(ContactsPresenter.contact(matching: "+90 202 555 0101", in: contacts) == nil)
     }
 
     @Test func withoutContactsSyncTheListSaysWhy() {

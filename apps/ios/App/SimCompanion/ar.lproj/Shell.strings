@@ -413,6 +413,12 @@
 "general.notifications.off" = "متوقفة";
 "general.notifications.not_asked" = "لم يُطلب الإذن بعد";
 "general.notifications.note" = "تأتي إشعارات الرسائل من هذا التطبيق. غيّرها من تطبيق الإعدادات.";
+"general.contact_names" = "أسماء من جهات الاتصال";
+"general.contact_names.toggle" = "استخدام الأسماء من جهات الاتصال على جهاز iPhone هذا";
+"general.contact_names.note" = "الرقم الوارد من هاتف Android بلا اسم هناك يأخذ اسمه المحفوظ في تطبيق جهات الاتصال على جهاز iPhone هذا. تبقى الأسماء على جهاز iPhone هذا: لا يُنسخ أي شيء ولا يُرسل.";
+"general.contact_names.denied" = "لا يمكن لهذا التطبيق قراءة جهات الاتصال. اسمح بالوصول إلى جهات الاتصال في صفحة هذا التطبيق في تطبيق الإعدادات.";
+"general.contact_names.restricted" = "لا يمكن قراءة جهات الاتصال: الوصول مقيّد على جهاز iPhone هذا.";
+"general.contact_names.limited" = "جهات الاتصال التي اخترتها لهذا التطبيق هي وحدها التي تعطي الأسماء. يمكنك اختيار المزيد من تطبيق الإعدادات.";
 "help.check.title" = "فحص الربط";
 "help.check.round_trip" = "زمن آخر ذهاب وإياب";
 "help.check.next" = "الخطوة التالية";

@@ -80,4 +80,7 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: "The camera scans the pairing code shown on your Android phone."
         # Asked when the first call's audio starts on this iPhone (WS-G; the engine taps the microphone during a call only).
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "The microphone carries your voice in calls made through your Android phone."
+        # Asked only when the person turns on "Use names from this iPhone's Contacts" (shell, Settings > General; spec
+        # §18, ContactNamesSwitch); English only until a copy review localizes it (InfoPlist.strings stays two keys).
+        INFOPLIST_KEY_NSContactsUsageDescription: "Names from your contacts are shown for the numbers of messages and calls from your Android phone. They stay on this iPhone."
         CODE_SIGN_STYLE: Automatic
