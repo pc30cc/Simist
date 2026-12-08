@@ -203,6 +203,13 @@ is promised (several touch platform limits), and calling features stay under G2/
   sign-in in the gateway's development debug build (`claude/android-signin`, ADR-0013 PROPOSED), not merged until
   the owner agrees (kb-fa 04 row 17).
 - **Help and troubleshooting.** The tour, a full guide, connection tests; the app version.
+- **Owner requests of 2026-12-08 (handover day; kb-fa/14).** Done on main and installed in place (TR #250–#264): the
+  Android in-app language list (Persian without region names; the system's per-app page still lists regions), the
+  Vazirmatn font for Persian on both apps (OFL notice in THIRD_PARTY_NOTICES), "Legal notices" in place of "Open-source
+  licences", and on the iPhone names from its own Contacts (opt-in, off by default; country-aware matching). Not yet
+  seen on a phone by anyone: all four. Open with the owner: whether "no open source" also means making the GitHub
+  repository private (a remote change that also affects the CI quota), whether the iPhone's language page also shows
+  regions, and which screens need a design pass.
 
 ## Blocked tasks and the exact unblocking input
 | Task | Blocker | Input needed |

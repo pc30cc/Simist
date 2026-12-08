@@ -131,6 +131,11 @@
       branch `claude/android-signin` (05a31ee, ADR-0013 PROPOSED: INTERNET only in the development debug build, in an
       `:account` module, checked by `scripts/check-network-isolation.sh`), under independent review; **merging it needs
       the owner's agreement** because it adds INTERNET to the gateway's debug build.
+    - Handover day (2026-12-08, kb-fa/14): both apps of main e911cfbd installed in place with the owner (TR #260; the
+      gateway's session started by itself after the update), then the iPhone only to 32f35b1d (TR #264; it reconnected
+      over the stored pairing). Owner requests done on main, not yet seen on a phone by anyone: Persian without region
+      names in the Android in-app language list, Vazirmatn for Persian on both apps, "Legal notices", and iPhone names
+      from its own Contacts (opt-in). Debug builds only (D21).
 - **Spec:** `docs/MASTER_SPEC.txt`, sha256 `7c63619712f32d53c9436d5e35bece4dc4a231e8fad31e24eb503598b22eea1a`.
 - **Last verified commit:** see `git log`.
   - Host evidence: `evidence/host/2026-12-03-5c989f2/` (TEST_RESULTS 2026-12-03 #17–#29). It contains:
