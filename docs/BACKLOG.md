@@ -226,13 +226,17 @@ is promised (several touch platform limits), and calling features stay under G2/
   `docs/lab/CALL-AUDIO-2-product-route.md` (architecture, components, honest states, open owner decisions) and
   **ADR-0011 Revision 1** (R9 adopted as the product route; the old "lab-only / no shipping flavour" verdict
   superseded for the gateway app; the honest limits — G2-MEDIA still BLOCKED, no server audio, OEM variance, consent
-  law, Play declaration — kept). Next: **S2** on-device ADB pairing + client (mDNS/QR, aes-128-gcm, host-tested);
-  **S3+S4** product helper (from labhelper) + lifecycle/reconnect/reboot service + audio path into the existing
+  law, Play declaration — kept). **S2 DONE on the host** (a73c1130, TR #271–#273): `apps/android/selfadb` (SPAKE2
+  port, AOSP pairing session, adb key/cert, TLS 1.3 client, adb connect client); the real `adb pair` paired with it, the
+  real `adb connect` works against its fake adbd, SA1–SA11 caught; device-only checks listed in CALL-AUDIO-2 §11 go to
+  S7. Next: **S3+S4** product helper (from labhelper) + lifecycle/reconnect/reboot service + audio path into the existing
   Opus/MediaSendQueue/LK1 MEDIA plumbing; **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,
   debug scaffolding out of shipping variants) + flavour packaging + release-clean rule; **S7** device runs with the
   owner, then store-prep drafts up to the owner-only boundary (accounts, signing, final IDs/D01, Play SMS/Call-Log
-  declaration + privacy policy, submission). Open owner decisions carried from CALL-AUDIO-2 §9: reboot re-enable
-  (prompt vs auto+WRITE_SECURE_SETTINGS, default prompt); distribution channel per brand; supported-phone list; consent law.
+  declaration + privacy policy, submission). Open owner decisions carried from CALL-AUDIO-2 §9: distribution channel
+  per brand; supported-phone list; consent law. (Reboot re-enable RESOLVED 2026-12-08: automatic, like iTell, with an
+  off switch.) S3+S4 also: the Android adapters (NsdManager discovery, the Conscrypt exporter, adb key storage under a
+  Keystore-wrapped key) and an R8 rule for EdDSA-Java's unused `EdDSAEngine` (`sun.security.x509`).
 
 ## Blocked tasks and the exact unblocking input
 | Task | Blocker | Input needed |

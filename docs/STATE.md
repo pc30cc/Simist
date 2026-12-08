@@ -244,15 +244,21 @@ S1 and C3 passed only on a second attempt); not in the background, locked or aft
 
 **WS-SELFADB (D39, started 2026-12-08) — the product call-audio route + the full-product push.** S1 design DONE:
 `docs/lab/CALL-AUDIO-2-product-route.md` and ADR-0011 Revision 1 (R9 adopted as the product route; honest limits kept
-— G2-MEDIA still BLOCKED, no server audio, OEM variance, consent law, Play declaration). Building next, host-first:
-S2 on-device ADB pairing + client; S3+S4 product helper + lifecycle/reboot + audio path; S5+S6 iTell-style onboarding
+— G2-MEDIA still BLOCKED, no server audio, OEM variance, consent law, Play declaration). **S2 DONE on the host
+(a73c1130, TR #271–#273; CALL-AUDIO-2 §11):** new pure-JVM module `apps/android/selfadb` — BoringSSL's SPAKE2 ported
+(Apache-2.0) over EdDSA-Java, the AOSP pairing session/packets/PeerInfo/AES-GCM, the adb key + certificate, a TLS 1.3
+client and the adb connect client. AUTOMATED_TEST_VERIFIED: 28 unit tests; the **real platform-tools `adb pair` paired
+with our pairing session** ("Successfully paired …"), adb's key files match our encoder, a wrong code fails both
+sides; the real `adb connect`/exec-out/shell work against our fake adbd; the SPAKE2 vector is reproduced by an
+independent Python reference; mutation SA1–SA11 all caught. Not yet on a phone: Conscrypt exporter label, local ports,
+NsdManager, Settings accepting our QR, our client against the real adbd (S7). Building next, host-first:
+S3+S4 product helper + lifecycle/reboot + audio path; S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
-side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):** reboot
-re-enable (prompt vs auto+WRITE_SECURE_SETTINGS; default prompt), distribution channel per brand, supported-phone list,
-consent/recording law per market. **Reboot re-enable RESOLVED (owner, 2026-12-08): automatic, like iTell** (app
+side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):**
+distribution channel per brand, supported-phone list, consent/recording law per market. **Reboot re-enable RESOLVED (owner, 2026-12-08): automatic, like iTell** (app
 re-enables Wireless debugging via WRITE_SECURE_SETTINGS after a reboot; first enablement still by the user; off switch
 kept).
 
