@@ -7,8 +7,9 @@
 //   counted by the same `ShownScreens` as the development views, so a thread open in the shell and in a tapped notice's
 //   sheet, or in two of the shell's views, is neither counted twice nor released early: a view's appearance is told
 //   once, however often SwiftUI repeats it, and its disappearance only after its appearance was told.
-// - The sample phone (`DemoShellSource`) has no command path and no `PhoneCenter`: it notes the report and changes
-//   nothing, not even its own made-up store.
+// - The sample phone (`DemoShellSource`) has no command path and no `PhoneCenter`: it notes the report, and a screen
+//   that appears reads its made-up store by the same rule (`ConversationStore.refreshReadState`), in memory only;
+//   nothing reaches the live phone's read state, its notices or the app icon badge.
 // - The shell's own sheets and overlays (the keypad, a composer, the pair step, the link details, the guided tour) cover
 //   the screens under them, as a sheet of the development screens does: while one is open the screens count as gone,
 //   and they are told again once the last one has closed. The call screen and a Phone-app call's SIM choice are
@@ -22,7 +23,7 @@ import Foundation
 import SimCompanionPhone
 
 /// Where the shell's screen reports go (`ShellReadScreens`): the read state of the live Android phone's store
-/// (`LiveShellSource` → `PhoneCenter`), or nowhere (the sample phone notes them and changes nothing).
+/// (`LiveShellSource` → `PhoneCenter`), or the sample phone's made-up store, in memory only (`DemoShellSource`).
 @MainActor
 public protocol ShellReadSink: AnyObject {
     /// [screen] is on display now ([shown]), or no longer (gone, or covered by the shell's own sheet).

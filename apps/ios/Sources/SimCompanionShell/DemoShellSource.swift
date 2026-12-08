@@ -3,13 +3,20 @@
 // the sample phone (`DemoShellSource`, here).
 //
 // The sample phone has no command path (section 4, rule 6; COPY-RULES.md section 6):
-// - Its initializer takes only a time and a text lookup: no `CommandClient`, no `PhoneCenter`, no CallKit, no
-//   notifier, no link. Its data is `DemoDataset` in a separate memory-only `ConversationStore`.
+// - Its initializer takes only a time, a text lookup and how the app's views see its store change
+//   (`SampleStoreChanges`): no `CommandClient`, no `PhoneCenter`, no CallKit, no notifier, no link. Its data is
+//   `DemoDataset` in a separate memory-only `ConversationStore`.
 // - Every action that would call, send, delete or forget does nothing and says so ("Sample phone: nothing was sent").
 //   The store is never changed by an action.
 // - Everything it shows is flagged as sample (`isSample`): rows, the feature context and the banner.
-// - NF-3 (owner decision D38): the reports of its thread and Recents screens (`ShellReadScreens`) are noted and change
-//   nothing: it has no read state of the live phone to reach, and its made-up store keeps its unread texts.
+// - NF-3 (owner decision D38): its thread and Recents screens read and see as the live phone's do, in its own made-up
+//   store and in memory only. A screen's report as it appears (`ShellReadScreens`) goes to the same
+//   `ConversationStore.refreshReadState` that the live phone's `PhoneCenter` calls: a thread shown reads its
+//   conversation's made-up texts (the row's unread count, the Unread filter and the Messages tab's badge follow), and
+//   the call log's Recents shown sees the made-up missed call its sync listed. Nothing is stored (memory-only read
+//   marks), and nothing reaches the live phone's read state, its notices or the app icon badge (the live phone's
+//   only). The read state lasts as long as this source: a new sample phone (switching back to it, a relaunch) starts
+//   from the made-up store's unread texts and missed call again.
 // - An emergency number goes to this iPhone's own Phone app in both modes, before any source sees it.
 //
 // The live link keeps running underneath the sample phone, so a real call can come in. A live call leaves the sample
@@ -54,7 +61,8 @@ public enum ShellActionOutcome: Equatable, Sendable {
 
 /// The data and actions behind the shell's screens. `@MainActor`: the live source reads `PhoneCenter` and
 /// `LinkSessionModel`, which are main-actor state. Every source takes the NF-3 reports of the shell's screens
-/// (`ShellReadSink`): the live phone's read state follows them; the sample phone notes them and changes nothing.
+/// (`ShellReadSink`): the live phone's read state follows them; the sample phone's made-up store follows them by the
+/// same rule, in memory only.
 @MainActor
 public protocol ShellSource: ShellReadSink {
     /// The sample phone (made-up data, no command path).
@@ -126,17 +134,38 @@ extension ShellSource {
     }
 }
 
+/// How the app's views see the sample phone's made-up store change (NF-3: a text read, a missed call seen). The app's is
+/// an observable counter (Observation stays in App/SimCompanion/Shell), read with the store and bumped after a change,
+/// as `LiveShellSource.store` reads `PhoneCenter.version`; tests count.
+@MainActor
+public protocol SampleStoreChanges: AnyObject {
+    /// A view reads the store: it is drawn again after the next `changed()`.
+    func read()
+    /// The store's read state changed.
+    func changed()
+}
+
 /// The sample phone.
 @MainActor
 public final class DemoShellSource: ShellSource {
     public let isSample = true
     public let dataset: DemoDataset
-    public let store: ConversationStore
+    /// The made-up store (`DemoDataset.makeStore`), memory only; its read state follows the screens shown (NF-3).
+    private let madeUpStore: ConversationStore
+    private let changes: (any SampleStoreChanges)?
 
-    /// [nowMs]: the wall clock when the sample phone opens (ms since 1970); [text]: the Shell table lookup.
-    public init(nowMs: UInt64, text: (ShellKey) -> String) {
+    /// [nowMs]: the wall clock when the sample phone opens (ms since 1970); [text]: the Shell table lookup; [changes]: how
+    /// the app's views see the store change (nil: nobody is told).
+    public init(nowMs: UInt64, text: (ShellKey) -> String, changes: (any SampleStoreChanges)? = nil) {
         dataset = DemoDataset(nowMs: nowMs, text: text)
-        store = dataset.makeStore()
+        madeUpStore = dataset.makeStore()
+        self.changes = changes
+    }
+
+    /// The made-up store. A view that reads it is drawn again once its read state has changed (`changes`).
+    public var store: ConversationStore {
+        changes?.read()
+        return madeUpStore
     }
 
     public var deviceStatus: SCv1_DeviceStatus? { dataset.deviceStatus }
@@ -153,14 +182,27 @@ public final class DemoShellSource: ShellSource {
 
     /// The reports of the shell's screens kept at most (the newest).
     public static let maxReadReports = 64
-    /// The NF-3 reports of the shell's thread and Recents screens (`ShellReadScreens`), the newest last: noted only.
+    /// The NF-3 reports of the shell's thread and Recents screens (`ShellReadScreens`), the newest last.
     public private(set) var readReports: [ShellReadReport] = []
 
-    /// Notes the report and changes nothing: the sample phone has no read state of the live phone to reach, and its
-    /// made-up store keeps its unread texts and missed calls (no action changes it).
+    /// Notes the report and, for a screen that appears ([shown]), follows the live phone's rule in the made-up store:
+    /// `ConversationStore.refreshReadState`, which `PhoneCenter` calls when a screen appears. A thread reads every
+    /// made-up text of its conversation and no other; a list of missed calls sees the calls it shows (the call log's:
+    /// those its sync listed; the list of their own: every one, owner decision D38 item 3). A screen going reads
+    /// nothing, and a screen under one of the shell's sheets is told gone (`ShellReadScreens`). The badge the refresh
+    /// returns is never set: the app icon badge is the live phone's. Unlike `PhoneCenter`, it does not ask whether the
+    /// app is in front: nothing comes into the made-up store later, so what a screen shows is read as it appears.
     public func readScreen(_ screen: ReadScreen, shown: Bool) {
         readReports.append(ShellReadReport(screen: screen, shown: shown))
         if readReports.count > Self.maxReadReports { readReports.removeFirst(readReports.count - Self.maxReadReports) }
+        guard shown else { return } // read as it appears, as the live phone reads
+        let before = madeUpStore.badgeCounts
+        let after: BadgeCounts
+        switch screen {
+        case .thread(let id, _): after = madeUpStore.refreshReadState(visible: [id], missedLists: []).counts
+        case .missedCalls(let list): after = madeUpStore.refreshReadState(visible: [], missedLists: [list]).counts
+        }
+        if after != before { changes?.changed() } // the rows, the filters and the tab badge are drawn again
     }
 
     public func perform(_ action: ShellAction) -> ShellActionOutcome {

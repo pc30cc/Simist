@@ -1,9 +1,11 @@
 // Host tests of NF-3 in the product shell (owner decision D38; docs/workstreams/WS-NF3.md section 11): the shell's
 // screen reports (`ShellReadScreens`: told once per view, released only after told, hidden under the shell's own
 // sheets, a Recents mode change as the old list going), the same `ShownScreens` counts as the development views when
-// the live source passes them on, the sample phone noting them and changing nothing, and D38 item 3 (`RecentsMode`,
-// the list of missed calls of their own: its rows, its earlier line and empty states, and that it shows every missed
-// call not seen). Synthetic data only; numbers in +1 NPA 555-0100…0199.
+// the live source passes them on, the sample phone reading its own made-up store by the live phone's rule in memory
+// only (a thread shown reads its texts, Recents sees the missed call, a new sample phone starts unread again, nothing
+// reaches a live store), and D38 item 3 (`RecentsMode`, the list of missed calls of their own: its rows, its earlier
+// line and empty states, and that it shows every missed call not seen). Synthetic data only; numbers in
+// +1 NPA 555-0100…0199.
 
 import Foundation
 import SimCompanionPhone
@@ -141,26 +143,167 @@ private let ownList = ReadScreen.missedCalls(.missedCalls)
         #expect(live.screens == ShownScreens(), "nothing left over")
     }
 
-    /// The sample phone notes the reports and changes nothing: no read state of the live phone, and its own made-up
-    /// unread texts and missed calls stay.
-    @MainActor @Test func theSamplePhoneNotesTheReportsAndChangesNothing() throws {
-        let src = DemoShellSource(nowMs: 2_000_000_000_000, text: try shellText("en"))
-        let before = (src.store.badgeCounts, src.store.conversations.map(\.unread), src.store.readState.unseenCallRefs)
+    /// The sample phone notes every report, the newest kept (what it reads: `SampleReadTests`).
+    @MainActor @Test func theSamplePhoneNotesTheReports() throws {
+        let src = DemoShellSource(nowMs: sampleNow, text: try shellText("en"))
         let screens = ShellReadScreens(sink: src)
         let view = UUID(), recents = UUID()
+        let first = src.store.conversations[0].address
         for c in src.store.conversations { screens.show(ShellReadScreens.thread(c.address), by: view) }
         screens.show(callLog, by: recents)
         screens.update(ownList, by: recents)
         screens.hide(view)
         screens.hide(recents)
-        #expect(src.readReports.first == shown(ShellReadScreens.thread(src.store.conversations[0].address)))
+        #expect(src.readReports.first == shown(ShellReadScreens.thread(first)))
         #expect(src.readReports.last == gone(ownList))
-        let after = (src.store.badgeCounts, src.store.conversations.map(\.unread), src.store.readState.unseenCallRefs)
-        #expect(before.0 == after.0 && before.1 == after.1 && before.2 == after.2)
-        #expect(src.store.badgeCounts.unreadTexts > 0, "the made-up unread texts stay")
         // Bounded: the newest kept.
         for _ in 0..<(DemoShellSource.maxReadReports + 5) { src.readScreen(callLog, shown: true) }
         #expect(src.readReports.count == DemoShellSource.maxReadReports && src.readReports.last == shown(callLog))
+    }
+}
+
+// MARK: - The sample phone reads its made-up store (in memory only)
+
+private let sampleNow: UInt64 = 2_000_000_000_000
+
+/// Counts what the sample phone tells the app's views, as the app's observable counter (`DemoStoreChanges`) is told.
+@MainActor
+private final class StoreChanges: SampleStoreChanges {
+    var reads = 0
+    var changes = 0
+    func read() { reads += 1 }
+    func changed() { changes += 1 }
+}
+
+@MainActor
+private func unread(_ s: ConversationStore, _ id: String) -> Int? { s.conversations.first { $0.id == id }?.unread }
+
+@Suite struct SampleReadTests {
+    /// A sample thread on display reads its made-up texts as the live phone's thread does: its row's count, the Unread
+    /// filter and the Messages tab's badge drop, the other threads keep theirs, and the views are told to draw again.
+    @MainActor @Test func aSampleThreadShownIsReadAndTheCountsDrop() throws {
+        let changes = StoreChanges()
+        let src = DemoShellSource(nowMs: sampleNow, text: try shellText("en"), changes: changes)
+        let store = src.store
+        #expect(changes.reads == 1, "a view that reads the store is told of its changes")
+        #expect(store.badgeCounts == BadgeCounts(unreadTexts: 3, unseenMissedCalls: 1))
+        let lina = try #require(store.conversations.first { $0.unread == 2 })
+        let code = try #require(store.conversations.first { $0.unread == 1 })
+        let context = src.listContext(region: nil)
+        #expect(ThreadListPresenter(filter: .unread).list(store, context: context).rows.count == 2)
+        let screens = ShellReadScreens(sink: src)
+        let view = UUID(), sheet = UUID()
+        // Read only on display: a view that appears under one of the shell's sheets reads nothing until it closes.
+        screens.coverShown(sheet)
+        screens.show(ShellReadScreens.thread(lina.address), by: view)
+        #expect(ThreadListPresenter.unreadCount(store) == 3 && changes.changes == 0)
+        // A report of a screen going reads nothing either.
+        src.readScreen(ShellReadScreens.thread(code.address), shown: false)
+        #expect(unread(store, code.id) == 1 && changes.changes == 0)
+        screens.coverHidden(sheet) // on display now
+        #expect(unread(store, lina.id) == 0, "the thread shown is read")
+        #expect(unread(store, code.id) == 1, "only the thread shown")
+        #expect(ThreadListPresenter.unreadCount(store) == 1, "the Messages tab's badge drops")
+        #expect(ThreadListPresenter(filter: .unread).list(store, context: context).rows.map(\.id) == [code.id])
+        #expect(store.badgeCounts == BadgeCounts(unreadTexts: 1, unseenMissedCalls: 1), "a thread sees no missed call")
+        #expect(changes.changes == 1, "the views are drawn again")
+        // Gone and shown again, or a second view of it: nothing more to read, nothing to draw again.
+        screens.hide(view)
+        screens.show(ShellReadScreens.thread(lina.address), by: view)
+        screens.show(ShellReadScreens.thread(lina.address), by: UUID())
+        #expect(ThreadListPresenter.unreadCount(store) == 1 && changes.changes == 1)
+        // The last unread thread: none left.
+        screens.show(ShellReadScreens.thread(code.address), by: UUID())
+        #expect(ThreadListPresenter.unreadCount(store) == 0 && changes.changes == 2)
+        #expect(ThreadListPresenter(filter: .unread).list(store, context: context).rows.isEmpty)
+        // Reading changes nothing else: the same conversations and calls.
+        let made = src.dataset.makeStore()
+        #expect(store.conversations.map(\.id) == made.conversations.map(\.id) && store.recents == made.recents)
+    }
+
+    /// The sample phone's Recents (the call log's list: the sample phone always shows it) sees its missed call, as the
+    /// live call log's Recents sees the calls its sync listed; the list of their own sees every one (D38 item 3).
+    @MainActor @Test func theSampleRecentsSeesItsMissedCall() throws {
+        let changes = StoreChanges()
+        let src = DemoShellSource(nowMs: sampleNow, text: try shellText("en"), changes: changes)
+        let mode = RecentsMode.of(src.featureContext)
+        #expect(mode == .callLog)
+        #expect(src.dataset.missedCallRefs.count == 1)
+        #expect(src.store.readState.unseenCallRefs == src.dataset.missedCallRefs, "not seen yet")
+        let screens = ShellReadScreens(sink: src)
+        let recents = UUID()
+        screens.show(mode.screen, by: recents)
+        #expect(src.store.badgeCounts == BadgeCounts(unreadTexts: 3, unseenMissedCalls: 0), "seen; the texts stay unread")
+        #expect(src.store.readState.unseenCallRefs.isEmpty && changes.changes == 1)
+        // A missed call seen is still a missed call in Recents.
+        #expect(RecentsPresenter(filter: .missed).list(src.store, context: src.listContext(region: nil)).rows.count == 1)
+        screens.hide(recents)
+        screens.show(mode.screen, by: recents)
+        #expect(changes.changes == 1, "nothing more to see")
+        // The list of their own sees it too.
+        let other = DemoShellSource(nowMs: sampleNow, text: try shellText("en"))
+        other.readScreen(ownList, shown: true)
+        #expect(other.store.badgeCounts == BadgeCounts(unreadTexts: 3, unseenMissedCalls: 0))
+        // A list going sees nothing.
+        let third = DemoShellSource(nowMs: sampleNow, text: try shellText("en"))
+        third.readScreen(callLog, shown: false)
+        #expect(third.store.badgeCounts.unseenMissedCalls == 1)
+    }
+
+    /// The read state lives as long as the sample phone's source: a new one (switching back to the sample phone, a
+    /// relaunch) starts from the made-up unread texts and missed call again; two never share it.
+    @MainActor @Test func aNewSamplePhoneStartsUnreadAgain() throws {
+        let text = try shellText("en")
+        let first = DemoShellSource(nowMs: sampleNow, text: text)
+        let unreadAtStart = first.store.conversations.map(\.unread)
+        let screens = ShellReadScreens(sink: first)
+        for c in first.store.conversations { screens.show(ShellReadScreens.thread(c.address), by: UUID()) }
+        screens.show(callLog, by: UUID())
+        #expect(first.store.badgeCounts == .zero && ThreadListPresenter.unreadCount(first.store) == 0)
+        let second = DemoShellSource(nowMs: sampleNow, text: text)
+        #expect(second.store.badgeCounts == BadgeCounts(unreadTexts: 3, unseenMissedCalls: 1))
+        #expect(ThreadListPresenter.unreadCount(second.store) == 3)
+        #expect(second.store.conversations.map(\.unread) == unreadAtStart)
+        #expect(first.store.badgeCounts == .zero, "the first keeps what it read while it lives")
+        #expect(first.store !== second.store)
+    }
+
+    /// Nothing the sample phone reads reaches a live phone's store (here one with an unread text in a conversation of
+    /// the same number and a missed call not seen, as `PhoneCenter.store` would hold them), and its read marks are in
+    /// memory only: it has no file, no `PhoneCenter`, no notifier and no app badge to set.
+    @MainActor @Test func nothingReachesTheLivePhone() throws {
+        let marks = MemoryReadMarksStore()
+        let live = ConversationStore(noticeMarks: MemorySmsNoticeMarkStore(), readMarks: marks, nowMs: { sampleNow })
+        var ev = SCv1_SmsEvent()
+        ev.kind = .received
+        ev.eventSeq = 1
+        ev.message.id = 9_001
+        ev.message.threadID = 4
+        ev.message.address = n3
+        ev.message.body = "Synthetic test text"
+        ev.message.box = .inbox
+        ev.message.timestampMs = sampleNow - 60_000
+        live.observe(envelope { $0.smsEvent = ev }, authenticated: true)
+        live.observe(envelope { $0.missedCall = call(5, n3, at: sampleNow - 120_000) }, authenticated: true)
+        live.readState.textsSettled()
+        let before = (live.badgeCounts, live.conversations.map(\.unread), marks.saves, marks.marks)
+        #expect(before.0 == BadgeCounts(unreadTexts: 1, unseenMissedCalls: 1))
+
+        let src = DemoShellSource(nowMs: sampleNow, text: try shellText("en"))
+        #expect(src.store.conversations.contains { $0.id == PhoneFormat.matchKey(n3) }, "the same conversation key")
+        let screens = ShellReadScreens(sink: src)
+        for c in src.store.conversations { screens.show(ShellReadScreens.thread(c.address), by: UUID()) }
+        let recents = UUID()
+        screens.show(callLog, by: recents)
+        screens.update(ownList, by: recents)
+        #expect(src.store.badgeCounts == .zero)
+        #expect(live.badgeCounts == before.0 && live.conversations.map(\.unread) == before.1)
+        #expect(marks.saves == before.2 && marks.marks == before.3, "the live marks are not written")
+
+        // The sample phone's marks: in memory, never a file.
+        let stored = Mirror(reflecting: src.store.readState).children.first { $0.label == "store" }?.value
+        let memory = try #require(stored as? MemoryReadMarksStore)
+        #expect(memory.marks?.threads.isEmpty == false && memory.marks?.unseenCalls.isEmpty == true)
     }
 }
 
