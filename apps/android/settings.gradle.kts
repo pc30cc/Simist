@@ -45,6 +45,9 @@ if (sdkDir != null && file(sdkDir).isDirectory) {
     // WS-SELFADB S3 (D39): the PRODUCT call-audio helper, started by the app over its own paired adb connection and
     // speaking :selfadb's HelperWire on stdin/stdout. Packed only into the product flavour chosen in S5.
     include(":prodhelper")
+    // WS-SELFADB S7 device probe: a debug-only test app (never shipped, not part of :app) that runs :selfadb and
+    // :prodhelper on the gateway under `am instrument` from USB adb (docs/lab/CALL-AUDIO-2-product-route.md §13).
+    include(":selfadbprobe")
 } else {
     logger.warn("ANDROID SDK NOT FOUND: ':app' is excluded from this build (Android app build BLOCKED).")
 }

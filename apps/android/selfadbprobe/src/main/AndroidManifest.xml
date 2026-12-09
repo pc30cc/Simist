@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WS-SELFADB S7 device probe: debug-only test app (see build.gradle.kts). No activity, no launcher icon: it runs only
+     under `am instrument` from USB adb. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The adb sockets (pairing and connect ports of this phone's own adbd). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 local-network rule: the probe records what works without it and with it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Granted only through the probe's own adb connection (`pm grant`), as the product will; used to turn Wireless
+         debugging back on after the system turned it off. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <application
+        android:allowBackup="false"
+        android:label="SC self-adb probe"
+        tools:ignore="MissingApplicationIcon" />
+
+    <instrumentation
+        android:name=".ProbeInstrumentation"
+        android:label="SC self-adb probe"
+        android:targetPackage="com.example.simcompanion.selfadbprobe" />
+</manifest>
