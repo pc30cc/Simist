@@ -110,7 +110,13 @@ ADR-0011's R9 "forbidden" list was written when R9 was lab-only. D39 moves R9 in
   with a switch. The first enablement stays the user's. S3 applies the same rule, under the same switch, when Android
   itself turned Wireless debugging off because the phone left Wi-Fi (it does that on every network loss); when the
   **user** turns it off in Settings with Wi-Fi up, the app leaves it off (§12, `CallAudioLifecycle`). *Owner to confirm
-  the Wi-Fi case (it is the reboot decision applied to the other system-caused "off").*
+  the Wi-Fi case (it is the reboot decision applied to the other system-caused "off").* **Device note (S7, §13,
+  EV-SELFADB-PROBE-1):** on the gateway tested (SM-A185N, Android 17), `adb_wifi_enabled` was **not** cleared by a
+  Wi-Fi drop *or* by a reboot — it stayed on through both. So on this phone the Wi-Fi-loss re-enable looks unnecessary
+  and the reboot-re-enable is the setting surviving rather than the app turning it back on; but the app must still keep
+  the re-enable for phones/builds that clear it, and after a reboot it can only run after the owner's first unlock (the
+  app is not direct-boot aware). The re-enable code is kept and gated as before; it is simply a no-op where the setting
+  persisted.
 - **Supported-phone honesty.** The supported set is enumerated (spec §30); an unsupported phone gets a clear state.
 
 ### Still forbidden (unchanged from ADR-0011 and CLAUDE.md)
@@ -269,6 +275,49 @@ work). Planted bugs SA12–SA22 all caught. The S2 interop with the real platfor
 **Only the device can prove (S7):** that `app_process` starts from the app's own `base.apk` over the self-paired
 connection as the shell uid; that the routes open there as they did over USB in LAB-001 (H2–H4); end-to-end latency of
 the adb stream on the phone; reconnect after a real restart and a real Wi-Fi loss, and the order Android reports them in.
+
+## 13. S7 device result (2026-12-09) — the transport and the helper, proven on the gateway
+
+Run with the owner present on the gateway (SM-A185N, Android 17), over USB adb, by a debug-only test app
+`:selfadbprobe` (release disabled, never shipped, not part of `:app`) that drives the real `:selfadb` S2 code and the
+real `:prodhelper` S3 helper. Evidence: `EV-SELFADB-PROBE-1`; TR #278–#279. **No call was placed — this proves the
+self-ADB transport and the helper lifecycle, not call audio** (that is LAB-001 H2–H4 / G2-MEDIA, unchanged; G2-MEDIA
+stays BLOCKED).
+
+Proven on the device (the S2/S3 "only the device can prove" list of §11/§12, now answered):
+
+- **Conscrypt exporter.** The gateway's `SSLSockets.exportKeyingMaterial` returns 64 bytes over the real pairing TLS
+  1.3 session, and the trailing NUL in `adb-label\0` **changes** the output — so adb's label reaches BoringSSL
+  byte-for-byte and the derived password matches adbd's. Pairing with the phone's own adbd succeeded; adbd returned
+  its GUID.
+- **Our client against the real adbd, as shell.** CNXN/STLS/TLS/CNXN then `exec:id → uid=2000(shell)
+  context=u:r:shell:s0`, over both `127.0.0.1` and the phone's own IPv4.
+- **`app_process` from our own `base.apk`.** `export CLASSPATH='<base.apk>'; exec app_process … ProductHelperMain 1`
+  started the product helper as uid 2000; HELLO (protocol 1, sdk 37), five PING round trips 2.8–6.6 ms, one process
+  owned by shell, gone within 1 s on BYE and on stream EOF. The capture/inject method lists it advertises match
+  LAB-001; whether they carry audio needs a live call (unchanged).
+- **NsdManager + Android 17 local-network rule.** Without `ACCESS_LOCAL_NETWORK` discovery silently returns nothing;
+  with it the connect service is found. **S5 must declare `ACCESS_LOCAL_NETWORK` in the product flavour** and request
+  it in onboarding (alongside `INTERNET` for the loopback socket and `WRITE_SECURE_SETTINGS` via `pm grant`).
+- **Self-grant of `WRITE_SECURE_SETTINGS`.** The app granted itself the permission over its own paired adb connection
+  (`pm grant`), so onboarding needs no computer for it.
+- **Re-enable.** With Wireless debugging off the connect service disappears; the app put `adb_wifi_enabled=1` and
+  reconnected as shell ~1.2 s later.
+
+Two findings that change the design:
+
+- **adbd uses a different certificate on the connect port than on the pairing port** (`same as at pairing=false` on
+  every connect). So `AdbTls.ServerTrust.Pinned` must pin the **connect-port** certificate recorded on the first
+  successful connect, never the pairing certificate. (CALL-AUDIO-2 §3 updated in intent; the S5 storage pins the
+  connect cert.)
+- **On this phone, `adb_wifi_enabled` survived both a Wi-Fi drop and a reboot** (see §5 device note). The reboot
+  re-enable is therefore mostly the setting persisting; the app still keeps the re-enable for phones that clear it, and
+  can only act after the owner's **first unlock** (not direct-boot aware — the probe could not even start while the
+  just-booted phone was locked). The after-reboot connect-as-shell check is deferred to a first-unlock.
+
+Still only the device can prove (owner, later): the routes carrying real call audio over the self-paired connection
+(LAB-001 H2–H4 equivalent in the product path) and end-to-end latency during a live call; the after-reboot-then-unlock
+reconnect; the same on more phone models.
 
 ## Appendix A — iTell's iOS app, read from the device (2026-12-08)
 

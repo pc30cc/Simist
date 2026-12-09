@@ -259,8 +259,20 @@ call bridge (`HelperCallBridge`: best route first, fallback, honest "injection o
 lifecycle (`service/CallAudioLifecycle`: ACTIVE only on the helper's answer, backoff to 60 s, re-enable only on a
 system-caused "off" with the user's switch and grant); Android part `apps/android/prodhelper` BUILD_VERIFIED (not yet
 packed into any variant). AUTOMATED_TEST_VERIFIED: 52 `:selfadb` tests (5 clean runs), real-adb interop 4/4, SA12–SA22
-caught. Not yet on a phone (S7): `app_process` from our APK over the self-paired connection, the routes as in LAB-001,
-latency, real restart/Wi-Fi-loss order. Building next, host-first: S5+S6 iTell-style onboarding
+caught. **S7 transport proven on the gateway with the owner (2026-12-09, a60cd6c2 on `claude/selfadb-probe`;
+EV-SELFADB-PROBE-1, TR #278–#279; CALL-AUDIO-2 §13)** by a debug-only test app `:selfadbprobe` (release disabled,
+not part of `:app`) running the real `:selfadb`/`:prodhelper` code on the phone: Conscrypt's exporter returns 64 B and
+the `adb-label\0` NUL changes the output (so pairing works); pairing with the phone's own adbd succeeds (GUID
+returned); connect over loopback and own IPv4 gives `exec:id → uid=2000(shell)`; the product helper started by
+`app_process` from the app's own `base.apk` says HELLO (uid 2000, sdk 37), answers 5 PINGs at 2.8–6.6 ms and exits on
+BYE and on stream EOF; the app self-grants `WRITE_SECURE_SETTINGS` over its own connection and re-enables
+`adb_wifi_enabled` then reconnects. **No call placed — transport/helper only, not call audio; G2-MEDIA stays BLOCKED.**
+Two design findings: adbd uses a **different certificate on the connect port than on pairing** (so S5 pins the
+connect-port cert, not the pairing one); and on this phone `adb_wifi_enabled` **survived a Wi-Fi drop and a reboot**
+(the reboot re-enable is kept for phones that clear it, and can only act after the owner's first unlock — not
+direct-boot aware). Android 17 needs `ACCESS_LOCAL_NETWORK` for NsdManager to see the service (S5 declares it).
+Still only the device can prove (with the owner, later): real call audio over the self-paired connection and latency;
+after-reboot-then-unlock reconnect; more phone models. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual

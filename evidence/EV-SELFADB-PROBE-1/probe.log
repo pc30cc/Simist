@@ -1,0 +1,118 @@
+== A1-info (07:29:10Z) cmd=info
+cmd=info sdk=37
+target=37
+perm INTERNET=true
+perm ACCESS_LOCAL_NETWORK=false
+perm WRITE_SECURE_SETTINGS=false
+adb_wifi_enabled=1 adb_enabled=1
+wifi=connected
+apk path /data/app/~~R/com.example.simcompanion.selfadbprobe-R/base.apk HelperLaunch.checkApkPath=OK
+key stored=false pairing record=false
+VERDICT OK
+RESULT OK
+== A2-discover-noLNP (07:29:17Z) cmd=discover seconds 6
+cmd=discover sdk=37
+nsd pairing found=0 self=0 families=[] error=null
+nsd connect found=0 self=0 families=[] error=null
+VERDICT NOT_FOUND
+RESULT NOT_FOUND
+== A3-discover-LNP (07:29:37Z) cmd=discover seconds 6
+cmd=discover sdk=37
+nsd pairing found=0 self=0 families=[] error=null
+nsd connect found=1 self=1 families=[v4, v6] error=null
+VERDICT FOUND
+RESULT FOUND
+== B1-pair-loopback (07:30:14Z) cmd=pair code NNNNNN -e host loopback
+cmd=pair sdk=37
+key created (RSA-2048)
+pairing service found in 122 ms
+(the probe crashed here on the first attempt — a shut-down NSD callback executor; fixed at a60cd6c2, rebuilt, retried as B1b)
+== B1b-pair-loopback (07:31:40Z) cmd=pair code NNNNNN -e host loopback
+cmd=pair sdk=37
+pairing service found in 131 ms
+pairing TLS TLSv1.3 TLS_AES_128_GCM_SHA256 conscrypt=true
+exporter: 64 bytes=true NUL changes output=true
+PAIRED in 542 ms; adbd sent peer type 1 (GUID, 22 chars)
+VERDICT PAIRED
+RESULT PAIRED
+== C1-connect-loopback (07:31:46Z) cmd=connect host loopback
+cmd=connect sdk=37
+key loaded
+connect service found in 131 ms
+connected over loopback in 444 ms; adbd certificate key same as at pairing=false
+device banner device=true features=22 (abb,abb_exec,apex,app_info,cmd,delayed_ack,devicetracker_proto_format,devraw,fixed_push_mkdir,fixed_push_symlink_timestamp,ls_v2,remount_shell,sendrecv_v2,sendrecv_v2_brotli,sendrecv_v2_dry_run_send,sendrecv_v2_lz4,sendrecv_v2_zstd,server_status,shell_v2,stat_v2,track_app,track_mdns)
+exec:id -> uid=2000(shell) context=u:r:shell:s0
+VERDICT SHELL
+RESULT SHELL
+== C2-connect-ownip (07:31:47Z) cmd=connect host resolved
+cmd=connect sdk=37
+key loaded
+connect service found in 136 ms
+connected over own-ipv4 in 252 ms; adbd certificate key same as at pairing=false
+device banner device=true features=22 (abb,abb_exec,apex,app_info,cmd,delayed_ack,devicetracker_proto_format,devraw,fixed_push_mkdir,fixed_push_symlink_timestamp,ls_v2,remount_shell,sendrecv_v2,sendrecv_v2_brotli,sendrecv_v2_dry_run_send,sendrecv_v2_lz4,sendrecv_v2_zstd,server_status,shell_v2,stat_v2,track_app,track_mdns)
+exec:id -> uid=2000(shell) context=u:r:shell:s0
+VERDICT SHELL
+RESULT SHELL
+== D1-helper-bye (07:32:32Z) cmd=helper end bye
+cmd=helper sdk=37
+key loaded
+connect service found in 235 ms
+connected over loopback in 349 ms; adbd certificate key same as at pairing=false
+helper command: export CLASSPATH='/data/app/~~R/com.example.simcompanion.selfadbprobe-R/base.apk'; exec app_process / --nice-name=simcompanion-callaudio com.example.simcompanion.prodhelper.ProductHelperMain 1 2>/dev/null
+HELLO in 588 ms: protocol=1 sdk=37 uid=2000 capture=[INTERCEPT, VOICE_DOWNLINK, TELEPHONY_RX, VOICE_CALL] inject=[INTERCEPT, TELEPHONY_TX]
+PING x5 round trip ms min=3.3 median=4.8 max=6.1
+while running: 1 helper process(es), users=[shell]
+link closed by bye: fault=null error=null
+1 s after bye: 0 helper process(es)
+VERDICT HELPER_OK
+RESULT HELPER_OK
+== D2-helper-eof (07:32:49Z) cmd=helper end eof
+cmd=helper sdk=37
+key loaded
+connect service found in 234 ms
+connected over loopback in 343 ms; adbd certificate key same as at pairing=false
+helper command: export CLASSPATH='/data/app/~~R/com.example.simcompanion.selfadbprobe-R/base.apk'; exec app_process / --nice-name=simcompanion-callaudio com.example.simcompanion.prodhelper.ProductHelperMain 1 2>/dev/null
+HELLO in 535 ms: protocol=1 sdk=37 uid=2000 capture=[INTERCEPT, VOICE_DOWNLINK, TELEPHONY_RX, VOICE_CALL] inject=[INTERCEPT, TELEPHONY_TX]
+PING x5 round trip ms min=2.8 median=3.1 max=6.6
+while running: 1 helper process(es), users=[shell]
+link closed by eof: fault=null error=null
+1 s after eof: 0 helper process(es)
+VERDICT HELPER_OK
+RESULT HELPER_OK
+== E1-grant (07:32:52Z) cmd=grant
+cmd=grant sdk=37
+key loaded
+connect service found in 134 ms
+connected over loopback in 246 ms; adbd certificate key same as at pairing=false
+WRITE_SECURE_SETTINGS before=false after=true pm output=''
+VERDICT GRANTED
+RESULT GRANTED
+== F1-discover-off (07:33:18Z) cmd=discover seconds 5   (after `settings put global adb_wifi_enabled 0` over USB adb)
+cmd=discover sdk=37
+nsd pairing found=0 self=0 families=[] error=null
+nsd connect found=0 self=0 families=[] error=null
+VERDICT NOT_FOUND
+RESULT NOT_FOUND
+== F2-reenable (07:33:36Z) cmd=reenable
+cmd=reenable sdk=37
+key loaded
+put adb_wifi_enabled=1 (was 0), now 1
+connect service found in 1042 ms
+connected over loopback in 1154 ms; adbd certificate key same as at pairing=false
+connected 1211 ms after the put; exec:id -> uid=2000(shell)
+VERDICT REENABLED_SHELL
+RESULT REENABLED_SHELL
+== G1-watch-wifi-order (07:33:52Z) cmd=watch seconds 30 -e reenable false   (Wi-Fi disabled ~t+13s, enabled ~t+23s via `svc wifi` over USB adb)
+cmd=watch sdk=37
+t+18ms start adb_wifi_enabled=1 wifi=connected reenable=false
+t+48ms wifi network available
+t+13235ms wifi network lost
+t+29365ms wifi network available
+t+30047ms end adb_wifi_enabled=1 wifi=connected re-enabled=0
+VERDICT WATCHED
+RESULT WATCHED
+== H1-discover-after-reboot (07:35:58Z) cmd=discover seconds 8
+(no RESULT: `adb reboot` was issued; on the freshly-booted phone user 0 is not yet unlocked — unlocked=false,
+ deviceLocked=1 — and the probe, not directBootAware, cannot start under instrumentation until the first unlock,
+ so the call blocked and was terminated. adb_wifi_enabled read 1 after the reboot; the WRITE_SECURE_SETTINGS and
+ ACCESS_LOCAL_NETWORK grants both persisted. The after-reboot connect check waits for the owner's first unlock.)

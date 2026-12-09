@@ -231,11 +231,21 @@ is promised (several touch platform limits), and calling features stay under G2/
   real `adb connect` works against its fake adbd, SA1–SA11 caught; device-only checks listed in CALL-AUDIO-2 §11 go to
   S7. **S3+S4 DONE on the host** (TR #274–#276, CALL-AUDIO-2 §12): helper on the app's own adb stream (no socket),
   `HelperWire`/`HelperLaunch`/`HelperSession`/`HelperLink`/`HelperCallBridge`, `CallAudioLifecycle`, `:prodhelper`
-  built (not packed yet); SA12–SA22 caught. Left for S5 with the product flavour: the Android service that runs the
-  lifecycle (NsdManager connect discovery, the Conscrypt exporter lambda, adb key storage under a Keystore-wrapped key,
-  the settings/Wi-Fi observers, BOOT_COMPLETED), the ten-line `CallAudioPort` adapter over `HelperCallBridge`, and
-  packing `:selfadb` + `:prodhelper` into the product variant only (they carry `app_process`, which the
-  lab-isolation check keeps out of `development`). Owner to confirm: the Wi-Fi-loss re-enable (CALL-AUDIO-2 §5). Next:
+  built (not packed yet); SA12–SA22 caught. **S7 transport proven on the gateway with the owner** (2026-12-09,
+  `claude/selfadb-probe` a60cd6c2; EV-SELFADB-PROBE-1, TR #278–#279, CALL-AUDIO-2 §13) by a debug-only `:selfadbprobe`
+  test app (never shipped, not part of `:app`): Conscrypt exporter + NUL label correct; pairing with the phone's own
+  adbd; connect loopback/own-IPv4 → `exec:id`=shell; the product helper started by `app_process` from the app's own
+  `base.apk` (HELLO uid 2000, 5 PINGs 2.8–6.6 ms, exits on BYE and EOF); self-grant of `WRITE_SECURE_SETTINGS` and
+  re-enable + reconnect. No call placed (transport/helper only, not audio; G2-MEDIA BLOCKED). Design findings for S5:
+  **pin the connect-port certificate, not the pairing one** (adbd differs per port); declare `ACCESS_LOCAL_NETWORK`
+  (Android 17 needs it for NsdManager); the reboot re-enable runs only after first unlock (not direct-boot aware) and
+  on this phone the setting survived both a Wi-Fi drop and a reboot. Left for S5 with the product flavour: the Android
+  service that runs the lifecycle (NsdManager connect discovery, the Conscrypt exporter lambda, adb key storage under a
+  Keystore-wrapped key, the settings/Wi-Fi observers, BOOT_COMPLETED), the ten-line `CallAudioPort` adapter over
+  `HelperCallBridge`, and packing `:selfadb` + `:prodhelper` into the product variant only (they carry `app_process`,
+  which the lab-isolation check keeps out of `development`). Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
+  a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
+  blocking. Next:
   **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,
   debug scaffolding out of shipping variants) + flavour packaging + release-clean rule; **S7** device runs with the
   owner, then store-prep drafts up to the owner-only boundary (accounts, signing, final IDs/D01, Play SMS/Call-Log
