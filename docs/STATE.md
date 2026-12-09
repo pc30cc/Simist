@@ -277,7 +277,9 @@ connected over loopback to `exec:id → uid=2000(shell)` in 555 ms — the self-
 once the phone is unlocked once (EV-SELFADB-PROBE-1 `probe-postreboot.log`). Cleanup left the phone clean (probe
 uninstalled, both stale paired entries forgotten, `adb_wifi_enabled`=1, shipping apps untouched).
 Still only the device can prove (with the owner, later): real call audio over the self-paired connection and latency;
-more phone models. Building next, host-first: S5+S6 iTell-style onboarding
+more phone models. **S5 started (host, 2026-12-09):** the connect-port "adb proof" from the S7 finding is implemented
+as `:selfadb` `client/AdbConnectProof` — trust-on-first-use for the connect port then a pin, so the TLS handshake
+refuses a changed connect cert; 5 new tests (`:selfadb` 52→57), mutation SA23–SA25. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual

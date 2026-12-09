@@ -242,7 +242,9 @@ is promised (several touch platform limits), and calling features stay under G2/
   on this phone the setting survived both a Wi-Fi drop and a reboot. **After-reboot-then-unlock confirmed** (2026-12-09,
   «قفلش باز کردم تست کن»; `probe-postreboot.log`): once the owner rebooted and unlocked, a fresh pair + loopback connect
   gave `exec:id`=shell again (paired 451 ms, connected 555 ms); the phone was then left clean (probe uninstalled, stale
-  paired entries forgotten, `adb_wifi_enabled`=1, shipping apps untouched). Left for S5 with the product flavour: the Android
+  paired entries forgotten, `adb_wifi_enabled`=1, shipping apps untouched). **S5 started (host, 2026-12-09):** the
+connect-port "adb proof" is implemented as `:selfadb` `client/AdbConnectProof` (trust-on-first-use for the connect
+port, then a pin the TLS handshake enforces; RECORDED/CONFIRMED/MISMATCH + forget; 5 tests, SA23–SA25). Left for S5 with the product flavour: the Android
   service that runs the lifecycle (NsdManager connect discovery, the Conscrypt exporter lambda, adb key storage under a
   Keystore-wrapped key, the settings/Wi-Fi observers, BOOT_COMPLETED), the ten-line `CallAudioPort` adapter over
   `HelperCallBridge`, and packing `:selfadb` + `:prodhelper` into the product variant only (they carry `app_process`,

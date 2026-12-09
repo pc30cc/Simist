@@ -204,7 +204,8 @@ No state ever claims audio is flowing unless the helper confirms it is.
   `AdbQrCode` parses), `AdbMdns` service types.
 - `key/` — `AdbPublicKey` (the 524-byte `android_pubkey` struct + `base64 label` line), `SelfSignedCertificate` (the
   AOSP `x509_generator` certificate, built with a small DER writer: Android has no public certificate builder).
-- `tls/` — `AdbTls` (TLS 1.3 only, always present our one key, accept any adbd certificate or one pinned at pairing),
+- `tls/` — `AdbTls` (TLS 1.3 only, always present our one key, accept any adbd certificate or the connect-port one
+  recorded on the first connect — `client/AdbConnectProof`, the "adb proof"),
   `SslSocketPairingChannel` (JSSE socket + injected exporter; on Android `SSLSockets.exportKeyingMaterial`).
 - `client/` — `AdbMessage` (24-byte header codec), `AdbConnection`/`AdbStream` (CNXN → A_STLS → TLS → device CNXN;
   `exec:` streams with OKAY flow control; legacy AUTH refused as "not paired").
@@ -308,8 +309,12 @@ Two findings that change the design:
 
 - **adbd uses a different certificate on the connect port than on the pairing port** (`same as at pairing=false` on
   every connect). So `AdbTls.ServerTrust.Pinned` must pin the **connect-port** certificate recorded on the first
-  successful connect, never the pairing certificate. (CALL-AUDIO-2 §3 updated in intent; the S5 storage pins the
-  connect cert.)
+  successful connect, never the pairing certificate. **Implemented (2026-12-09, host-tested):** `:selfadb`
+  `client/AdbConnectProof` is the "adb proof" policy — trust-on-first-use for the connect port (`ServerTrust.Any` on
+  the first connect, record the leaf's SPKI-SHA-256), then `ServerTrust.Pinned` on every later connect so the TLS
+  handshake itself refuses a changed connect cert; `recordOrConfirm` returns RECORDED / CONFIRMED / MISMATCH, `forget`
+  clears it on unpair. 5 unit + integration tests (two adbd identities standing in for the two ports), mutation
+  SA23–SA25. The Android app's `Store` keeps the pin beside the adb key in Keystore-wrapped storage (wired in S5).
 - **On this phone, `adb_wifi_enabled` survived both a Wi-Fi drop and a reboot** (see §5 device note). The reboot
   re-enable is therefore mostly the setting persisting; the app still keeps the re-enable for phones that clear it, and
   can only act after the owner's **first unlock** (not direct-boot aware — the probe could not even start while the

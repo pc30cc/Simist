@@ -17,9 +17,10 @@ import javax.net.ssl.X509ExtendedTrustManager
  * TLS settings both adb TLS connections need (AOSP tls_connection.cpp): TLS 1.3 only; we always present our adb key's
  * certificate whatever CA names adbd sends (it lists the keys it knows; we have exactly one); and the server's
  * certificate is accepted as adb does — during pairing any certificate (the SPAKE2 exchange, bound to this TLS session
- * by the exporter, is what authenticates), and on the connect port either any or the one recorded at pairing
- * ([ServerTrust.Pinned], the "adb proof" of CALL-AUDIO-2 §3; whether adbd uses the same certificate on both ports is
- * checked on the device in S7).
+ * by the exporter, is what authenticates), and on the connect port either any (the first connect) or the one recorded
+ * on the first successful connect ([ServerTrust.Pinned], the "adb proof" of CALL-AUDIO-2 §3, driven by
+ * [com.example.simcompanion.selfadb.client.AdbConnectProof]). The pin is the CONNECT-port certificate, not the pairing
+ * one: on the device (S7, EV-SELFADB-PROBE-1) adbd presented a different certificate on the two ports.
  */
 object AdbTls {
     const val PROTOCOL = "TLSv1.3"
@@ -29,7 +30,8 @@ object AdbTls {
         /** Accept any server certificate (pairing; adb's own host also does this on connect). */
         data object Any : ServerTrust
 
-        /** Accept only a server whose certificate's public key has this SHA-256 (SubjectPublicKeyInfo DER). */
+        /** Accept only a server whose certificate's public key has this SHA-256 (SubjectPublicKeyInfo DER): the
+         *  connect-port key recorded on the first successful connect (see [AdbConnectProof]). */
         class Pinned(val spkiSha256: ByteArray) : ServerTrust
     }
 
@@ -72,7 +74,7 @@ object AdbTls {
             when (trust) {
                 ServerTrust.Any -> Unit
                 is ServerTrust.Pinned -> if (!MessageDigest.isEqual(spkiSha256(leaf), trust.spkiSha256)) {
-                    throw CertificateException("adbd certificate key is not the one recorded at pairing")
+                    throw CertificateException("adbd certificate key is not the one recorded on the first connect")
                 }
             }
         }

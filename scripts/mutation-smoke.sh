@@ -2324,6 +2324,12 @@ MUTATIONS=(
   "SA20|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|Pending.GRACE -> settle(m.copy(offCause = OffCause.USER, pending = Pending.NONE))|Pending.GRACE -> settle(m.copy(offCause = OffCause.SYSTEM, pending = Pending.NONE))|selfadb_suite"
   "SA21|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|if (!(m.autoReEnable && m.canWriteSecureSettings)|if (!(m.canWriteSecureSettings)|selfadb_suite"
   "SA22|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioLifecycle.kt|return minOf(RETRY_BASE_MILLIS shl shift, RETRY_MAX_MILLIS)|return RETRY_BASE_MILLIS shl shift|selfadb_suite"
+  # WS-SELFADB S5 (connect-port "adb proof", AdbConnectProof): the device showed adbd's connect-port certificate differs
+  # from the pairing one, so the proof is trust-on-first-use for the connect port, then a pin. A first connect that does
+  # not record the pin (so it is never enforced); a mismatch reported as a confirmation; a trust that never pins.
+  "SA23|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnectProof.kt|                store.saveConnectPin(observed)||selfadb_suite"
+  "SA24|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnectProof.kt|            else -> Outcome.MISMATCH|            else -> Outcome.CONFIRMED|selfadb_suite"
+  "SA25|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnectProof.kt|        store.loadConnectPin()?.let { AdbTls.ServerTrust.Pinned(it) } ?: AdbTls.ServerTrust.Any|        AdbTls.ServerTrust.Any|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
