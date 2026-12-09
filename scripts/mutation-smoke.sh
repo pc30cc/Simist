@@ -2330,6 +2330,13 @@ MUTATIONS=(
   "SA23|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnectProof.kt|                store.saveConnectPin(observed)||selfadb_suite"
   "SA24|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnectProof.kt|            else -> Outcome.MISMATCH|            else -> Outcome.CONFIRMED|selfadb_suite"
   "SA25|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnectProof.kt|        store.loadConnectPin()?.let { AdbTls.ServerTrust.Pinned(it) } ?: AdbTls.ServerTrust.Any|        AdbTls.ServerTrust.Any|selfadb_suite"
+  # WS-SELFADB S5 (per-phone capability, CallAudioCapability/CapabilityProbe, owner D41 — no model list): two-way only
+  # when a routed uplink is confirmed; a call that opened no capture carries no evidence; the verdict never downgrades;
+  # an offer with no capture route is unsupported.
+  "SA26|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|started.inject == Opened.OPEN && started.routedToCall == true -> Working|started.inject == Opened.OPEN -> Working|selfadb_suite"
+  "SA27|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|started.capture != Opened.OPEN|started.capture == Opened.OPEN|selfadb_suite"
+  "SA28|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|                if (confirmed != CallAudioCapability.Working) confirmed = CallAudioCapability.DownlinkOnly|                confirmed = CallAudioCapability.DownlinkOnly|selfadb_suite"
+  "SA29|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|                offered!!.captureMethods.isEmpty() ->|                offered!!.captureMethods.isNotEmpty() ->|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

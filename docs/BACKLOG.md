@@ -244,7 +244,11 @@ is promised (several touch platform limits), and calling features stay under G2/
   gave `exec:id`=shell again (paired 451 ms, connected 555 ms); the phone was then left clean (probe uninstalled, stale
   paired entries forgotten, `adb_wifi_enabled`=1, shipping apps untouched). **S5 started (host, 2026-12-09):** the
 connect-port "adb proof" is implemented as `:selfadb` `client/AdbConnectProof` (trust-on-first-use for the connect
-port, then a pin the TLS handshake enforces; RECORDED/CONFIRMED/MISMATCH + forget; 5 tests, SA23–SA25). Left for S5 with the product flavour: the Android
+port, then a pin the TLS handshake enforces; RECORDED/CONFIRMED/MISMATCH + forget; 5 tests, SA23–SA25). **D41 per-phone
+capability** (owner 2026-12-09: no model list) implemented as `:selfadb` `service/CallAudioCapability` + `CapabilityProbe`
+(verdict from the helper's HELLO + a real call's `Started`; Unknown→Offered→Working/DownlinkOnly/Unsupported, upgrade-only;
+11 tests, SA26–SA29). **D40** (owner 2026-12-09): ship on all three channels, capability as a per-channel flag; Google
+Play rejection risk is the owner's to carry. `:selfadb` 52→68. Left for S5 with the product flavour: the Android
   service that runs the lifecycle (NsdManager connect discovery, the Conscrypt exporter lambda, adb key storage under a
   Keystore-wrapped key, the settings/Wi-Fi observers, BOOT_COMPLETED), the ten-line `CallAudioPort` adapter over
   `HelperCallBridge`, and packing `:selfadb` + `:prodhelper` into the product variant only (they carry `app_process`,

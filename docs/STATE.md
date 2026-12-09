@@ -279,13 +279,24 @@ uninstalled, both stale paired entries forgotten, `adb_wifi_enabled`=1, shipping
 Still only the device can prove (with the owner, later): real call audio over the self-paired connection and latency;
 more phone models. **S5 started (host, 2026-12-09):** the connect-port "adb proof" from the S7 finding is implemented
 as `:selfadb` `client/AdbConnectProof` — trust-on-first-use for the connect port then a pin, so the TLS handshake
-refuses a changed connect cert; 5 new tests (`:selfadb` 52→57), mutation SA23–SA25. Building next, host-first: S5+S6 iTell-style onboarding
+refuses a changed connect cert (5 tests, SA23–SA25). And **D41's per-phone capability detection** as `:selfadb`
+`service/CallAudioCapability` + `CapabilityProbe` — the verdict (Unknown→Offered→Working/DownlinkOnly/Unsupported) is
+read from the helper's HELLO + a real call's `Started`, never a model list; only good outcomes upgrade it; UNSUPPORTED_SDK
+or an empty capture offer marks Unsupported (11 tests, SA26–SA29). `:selfadb` 52→**68**. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
 side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):**
-distribution channel per brand, supported-phone list, consent/recording law per market. **Reboot re-enable RESOLVED (owner, 2026-12-08): automatic, like iTell** (app
+consent/recording law per market (§9 item 4); final app IDs/D01 (§9 item 5). **D40 RESOLVED (owner, 2026-12-09):
+ship on all three channels — `direct` APK, Google Play, Cafe Bazaar/Myket** — so the capability is a per-channel build
+flag (easy to drop from a channel whose review refuses it). **Honest risk, owner-boundary:** Google Play policy is
+very likely to reject this self-ADB / Wireless-debugging + `WRITE_SECURE_SETTINGS` + `app_process` pattern (possible app
+or account removal), and it needs the SMS/Call-Log declaration + privacy policy + data-safety form; Cafe Bazaar/Myket
+policy for the pattern is UNKNOWN — the owner owns the submissions and consequences. **D41 RESOLVED (owner, 2026-12-09):
+no supported-phone list — the app decides per phone, automatically, from what the helper offers and what a real call
+opens (`:selfadb` `service/CallAudioCapability` + `CapabilityProbe`, host-tested); "supported" means a route opened on
+*that* phone.** **Reboot re-enable RESOLVED (owner, 2026-12-08): automatic, like iTell** (app
 re-enables Wireless debugging via WRITE_SECURE_SETTINGS after a reboot; first enablement still by the user; off switch
 kept).
 

@@ -150,9 +150,13 @@ A single state machine drives the card; every state has copy that tells the trut
 | `ACTIVE` | helper serving, audio path up | "صدای تماس فعال است" (only here) |
 | `DEGRADED` | helper/link reconnecting | "اتصال موقتاً قطع شد، در حال تلاش دوباره" |
 | `DISCONNECTED_AFTER_REBOOT` | adb off after a restart, re-enable needed | "بعد از روشن شدن گوشی باید دوباره فعال کنید" |
-| `NOT_SUPPORTED` | capture/inject unavailable on this phone | "این گوشی از صدای تماس پشتیبانی نمی‌کند" |
+| `DOWNLINK_ONLY` | a real call opened downlink capture but no routed uplink (capability `DownlinkOnly`) | "صدای طرف مقابل شنیده می‌شود؛ هنوز نتوانستیم صدای شما را روی تماس بفرستیم" |
+| `NOT_SUPPORTED` | the helper offered **no** capture route on this phone, or reported an unsupported Android version (capability `Unsupported`) | "این گوشی از صدای تماس پشتیبانی نمی‌کند" |
 
-No state ever claims audio is flowing unless the helper confirms it is.
+No state ever claims audio is flowing unless the helper confirms it is. **No phone is judged by its model (D41):** the
+capability verdict is `Unknown` → `Offered` (helper connected, routes exposed, not yet confirmed on a call) →
+`Working` / `DownlinkOnly` / `Unsupported`, decided only from what the helper offers and what actually opens in a real
+call. "Supported" means a route opened on *this* phone, never that the model is on a list.
 
 ## 8. Testing plan
 
@@ -171,10 +175,21 @@ No state ever claims audio is flowing unless the helper confirms it is.
    Wireless debugging itself via `WRITE_SECURE_SETTINGS` (which the user granted once, over adb, during setup) and
    reconnects, with a clear disclosure in onboarding/help and a switch to turn it off. The app still never performs the
    *first* enablement in code — the user does that. (The build keeps the off switch; the default is now "on/auto".)
-2. **Distribution channel per brand:** `direct` APK first; Google Play requires the SMS/Call-Log **permissions
-   declaration** + a **privacy policy** + the data-safety form (owner's Play Console). Cafe Bazaar / Myket policy for
-   this pattern is UNKNOWN.
-3. **Supported-phone list:** which phones we claim to support (enumerated honestly; grows as device runs pass).
+2. **Distribution channel per brand: RESOLVED (owner, D40, 2026-12-09) — all three: `direct` APK, Google Play, and
+   Cafe Bazaar/Myket.** The build must be packageable for each. **Honest risk, owner-boundary (not a code decision):**
+   this self-ADB route guides the user to turn on Wireless debugging and uses `WRITE_SECURE_SETTINGS` + `app_process`
+   as the shell user — a pattern **Google Play Developer Program Policy is very likely to reject** (device-/debug-abuse
+   and the SMS/Call-Log sensitive-permissions review), with possible app or account removal. Google Play also needs the
+   SMS/Call-Log **permissions declaration** + a **privacy policy** + the data-safety form. Cafe Bazaar / Myket policy
+   for this pattern is **UNKNOWN** and must be checked before publishing there. So the capability presence is a
+   per-channel build flag (component 8): shippable in all three as the owner asked, but easy to drop from a channel if
+   that store's review requires it. The owner owns the submission and the policy consequences; the code does not decide
+   this.
+3. **Supported-phone list: RESOLVED (owner, D41, 2026-12-09) — no list.** The app must work out, automatically and per
+   phone, whether call audio works, from what the helper offers (HELLO routes) and what actually opens in a real call
+   (`Started`), never from an enumerated model allowlist. A phone is "supported" only once a route actually opened on
+   *it*; the honest card states come from that live verdict (§7), not from a name. (Host model: `:selfadb`
+   `service/CallAudioCapability` + `CapabilityProbe`.)
 4. **Consent / recording law** per target market (owner + counsel; ADR-0011 owner decision 8).
 5. **Final app IDs (D01):** still `com.example.simcompanion.*` placeholders until the owner decides.
 
