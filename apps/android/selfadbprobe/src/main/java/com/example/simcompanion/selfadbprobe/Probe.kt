@@ -78,6 +78,9 @@ import javax.net.ssl.SSLSocket
  */
 class Probe(private val ctx: Context, private val args: Bundle, private val out: (String) -> Unit) {
     private val cr get() = ctx.contentResolver
+    // Never shut down: NsdManager still posts unregister callbacks to it after discovery stops (a shut-down executor
+    // rejects them and the rejection kills the process on NsdManager's thread).
+    private val nsdExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "probe-nsd").apply { isDaemon = true } }
     private val ownAddresses: Set<InetAddress> by lazy {
         NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }.toSet()
     }
@@ -441,7 +444,7 @@ class Probe(private val ctx: Context, private val args: Bundle, private val out:
         val nsd = ctx.getSystemService(NsdManager::class.java)
         val found = CopyOnWriteArrayList<Found>()
         val error = AtomicReference<String?>(null)
-        val executor = Executors.newSingleThreadExecutor()
+        val executor = nsdExecutor
         val callbacks = CopyOnWriteArrayList<NsdManager.ServiceInfoCallback>()
         val started = CountDownLatch(1)
         val listener = object : NsdManager.DiscoveryListener {
@@ -478,7 +481,6 @@ class Probe(private val ctx: Context, private val args: Bundle, private val out:
         try {
             nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (e: RuntimeException) {
-            executor.shutdown()
             return NsdResult(emptyList(), "discoverServices ${e.javaClass.simpleName}: ${safe(e.message)}")
         }
         started.await(5, TimeUnit.SECONDS)
@@ -486,7 +488,6 @@ class Probe(private val ctx: Context, private val args: Bundle, private val out:
         while (SystemClock.elapsedRealtime() < deadline && !stopWhen(found)) Thread.sleep(100)
         callbacks.forEach { runCatching { nsd.unregisterServiceInfoCallback(it) } }
         runCatching { nsd.stopServiceDiscovery(listener) }
-        executor.shutdown()
         return NsdResult(found.toList(), error.get())
     }
 
