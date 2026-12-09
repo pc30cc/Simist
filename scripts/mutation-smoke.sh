@@ -2337,6 +2337,10 @@ MUTATIONS=(
   "SA27|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|started.capture != Opened.OPEN|started.capture == Opened.OPEN|selfadb_suite"
   "SA28|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|                if (confirmed != CallAudioCapability.Working) confirmed = CallAudioCapability.DownlinkOnly|                confirmed = CallAudioCapability.DownlinkOnly|selfadb_suite"
   "SA29|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|                offered!!.captureMethods.isEmpty() ->|                offered!!.captureMethods.isNotEmpty() ->|selfadb_suite"
+  # WS-SELFADB S5 (honest status card, CallAudioCard §7): an unsupported phone's verdict must override the connection
+  # state; while serving, a one-way (downlink-only) phone must not show the two-way "active" card.
+  "SA30|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCard.kt|            if (capability is CallAudioCapability.Unsupported) return NotSupported(capability.reason)|            if (false) return NotSupported(capability.reason)|selfadb_suite"
+  "SA31|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCard.kt|                CallAudioState.ACTIVE -> if (capability is CallAudioCapability.DownlinkOnly) DownlinkOnly else Active|                CallAudioState.ACTIVE -> Active|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

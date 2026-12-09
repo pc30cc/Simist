@@ -282,7 +282,10 @@ as `:selfadb` `client/AdbConnectProof` — trust-on-first-use for the connect po
 refuses a changed connect cert (5 tests, SA23–SA25). And **D41's per-phone capability detection** as `:selfadb`
 `service/CallAudioCapability` + `CapabilityProbe` — the verdict (Unknown→Offered→Working/DownlinkOnly/Unsupported) is
 read from the helper's HELLO + a real call's `Started`, never a model list; only good outcomes upgrade it; UNSUPPORTED_SDK
-or an empty capture offer marks Unsupported (11 tests, SA26–SA29). `:selfadb` 52→**68**. Building next, host-first: S5+S6 iTell-style onboarding
+or an empty capture offer marks Unsupported (11 tests, SA26–SA29). And the **honest status card** (§7 component 7) as
+`:selfadb` `service/CallAudioCard` — composes the connection `CallAudioState` with the capability verdict into one card:
+an Unsupported phone overrides the connection state (with its reason), and a serving-but-one-way phone shows
+`DownlinkOnly`, never two-way `Active` (6 tests, SA30–SA31). `:selfadb` 52→**74**. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
