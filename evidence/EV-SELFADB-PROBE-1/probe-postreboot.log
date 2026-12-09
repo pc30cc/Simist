@@ -1,0 +1,35 @@
+# EV-SELFADB-PROBE-1 — after-reboot + first-unlock session (2026-12-09)
+# Owner rebooted the gateway, then unlocked it and asked for the check
+# («قفلش باز کردم تست کن»). Probe a60cd6c2 reinstalled (its key was wiped on
+# the earlier uninstall), ACCESS_LOCAL_NETWORK re-granted. Lines are the probe's
+# own sanitized output; the six-digit pairing code is scrubbed to NNNNNN.
+# Unlock state verified before the run: dumpsys user -> RUNNING_UNLOCKED;
+# dumpsys trust -> deviceLocked=0 strongAuthRequired=0x0.
+
+== H2-discover-postreboot (07:55Z) cmd=discover seconds 8
+cmd=discover sdk=37
+connect service FOUND (families v4,v6) in ~0.2 s
+
+== B-pair-postreboot (07:57:58Z) cmd=pair host loopback
+cmd=pair sdk=37
+key created (RSA-2048)
+pairing service found in 128 ms
+pairing TLS TLSv1.3 TLS_AES_128_GCM_SHA256 conscrypt=true
+exporter: 64 bytes=true NUL changes output=true
+PAIRED in 451 ms; adbd sent peer type 1 (GUID, 22 chars)
+VERDICT PAIRED
+RESULT PAIRED
+
+== C-connect-postreboot (07:58:09Z) cmd=connect host loopback
+cmd=connect sdk=37
+key loaded
+connect service found in 228 ms
+connected over loopback in 555 ms; adbd certificate key same as at pairing=false
+device banner device=true features=22 (abb,abb_exec,apex,app_info,cmd,delayed_ack,devicetracker_proto_format,devraw,fixed_push_mkdir,fixed_push_symlink_timestamp,ls_v2,remount_shell,sendrecv_v2,sendrecv_v2_brotli,sendrecv_v2_dry_run_send,sendrecv_v2_lz4,sendrecv_v2_zstd,server_status,shell_v2,stat_v2,track_app,track_mdns)
+exec:id -> uid=2000(shell) context=u:r:shell:s0
+VERDICT SHELL
+RESULT SHELL
+
+# Cleanup after this session: probe uninstalled (adb_wifi_enabled still 1),
+# both stale 'simcompanion-probe@gateway' paired-device entries forgotten in
+# Settings > Wireless debugging > Paired devices; shipping apps untouched.

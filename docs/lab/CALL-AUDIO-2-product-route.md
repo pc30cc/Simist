@@ -313,11 +313,17 @@ Two findings that change the design:
 - **On this phone, `adb_wifi_enabled` survived both a Wi-Fi drop and a reboot** (see §5 device note). The reboot
   re-enable is therefore mostly the setting persisting; the app still keeps the re-enable for phones that clear it, and
   can only act after the owner's **first unlock** (not direct-boot aware — the probe could not even start while the
-  just-booted phone was locked). The after-reboot connect-as-shell check is deferred to a first-unlock.
+  just-booted phone was locked).
+- **After-reboot-then-unlock, now confirmed (2026-12-09, «قفلش باز کردم تست کن»):** once the owner rebooted and then
+  unlocked the phone, a second probe session (the probe had been uninstalled, so its key was gone and a fresh pairing
+  was needed) found the connect service again (~0.2 s), paired in 451 ms and connected over loopback to **shell**
+  (`exec:id → uid=2000(shell)`, 555 ms); the connect port again presented a different cert than the pairing port. So
+  the self-ADB path gives shell again after a reboot once the phone has been unlocked once. (EV-SELFADB-PROBE-1,
+  `probe-postreboot.log`.)
 
 Still only the device can prove (owner, later): the routes carrying real call audio over the self-paired connection
-(LAB-001 H2–H4 equivalent in the product path) and end-to-end latency during a live call; the after-reboot-then-unlock
-reconnect; the same on more phone models.
+(LAB-001 H2–H4 equivalent in the product path) and end-to-end latency during a live call; the same on more phone
+models.
 
 ## Appendix A — iTell's iOS app, read from the device (2026-12-08)
 

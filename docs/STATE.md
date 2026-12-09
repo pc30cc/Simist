@@ -271,8 +271,13 @@ Two design findings: adbd uses a **different certificate on the connect port tha
 connect-port cert, not the pairing one); and on this phone `adb_wifi_enabled` **survived a Wi-Fi drop and a reboot**
 (the reboot re-enable is kept for phones that clear it, and can only act after the owner's first unlock — not
 direct-boot aware). Android 17 needs `ACCESS_LOCAL_NETWORK` for NsdManager to see the service (S5 declares it).
+**After-reboot-then-unlock confirmed (2026-12-09, «قفلش باز کردم تست کن»):** after the owner rebooted and unlocked the
+phone, a second probe session (reinstalled, so a fresh pairing) found the connect service again, paired in 451 ms and
+connected over loopback to `exec:id → uid=2000(shell)` in 555 ms — the self-ADB path gives shell again after a reboot
+once the phone is unlocked once (EV-SELFADB-PROBE-1 `probe-postreboot.log`). Cleanup left the phone clean (probe
+uninstalled, both stale paired entries forgotten, `adb_wifi_enabled`=1, shipping apps untouched).
 Still only the device can prove (with the owner, later): real call audio over the self-paired connection and latency;
-after-reboot-then-unlock reconnect; more phone models. Building next, host-first: S5+S6 iTell-style onboarding
+more phone models. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
