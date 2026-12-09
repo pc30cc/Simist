@@ -88,6 +88,13 @@ SIM-phone app, our own code):
 only the thin Android adapters (NsdManager discovery, the Conscrypt exporter lambda for `SslSocketPairingChannel`,
 key storage) live in `:app` under `gateway/selfadb/…`, added with the product flavour in S5.
 
+**S5 placement (host, 2026-12-09):** component 1's host part (the enablement state machine, its Settings-intent targets
+and the iTell-style checklist) is `:selfadb` `enable/EnableGuide` (pure JVM); component 4's "adb proof" is
+`client/AdbConnectProof` (connect-port trust-on-first-use then a pin); component 7's capability verdict is
+`service/CallAudioCapability` + `CapabilityProbe` and the card is `service/CallAudioCard`. Only the thin Android
+adapters (building the real Intent, reading `Settings.Global`, Keystore-wrapped pin storage) wait for the `:app`
+product flavour.
+
 The product helper is a **rename and hardening** of the existing `apps/android/labhelper` (`HelperMain`, `CallAudio`,
 `ToneDetector`, `Frames`, `HelperAuth`, `PeerUid`, `CaptureBacklogGuard`). The lab keeps its copy and its USB-only
 entry point; the product gets its own entry point, its own nice-name, and a framed PCM/control protocol to the app (the

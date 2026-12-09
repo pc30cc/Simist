@@ -285,7 +285,12 @@ read from the helper's HELLO + a real call's `Started`, never a model list; only
 or an empty capture offer marks Unsupported (11 tests, SA26–SA29). And the **honest status card** (§7 component 7) as
 `:selfadb` `service/CallAudioCard` — composes the connection `CallAudioState` with the capability verdict into one card:
 an Unsupported phone overrides the connection state (with its reason), and a serving-but-one-way phone shows
-`DownlinkOnly`, never two-way `Active` (6 tests, SA30–SA31). `:selfadb` 52→**74**. Building next, host-first: S5+S6 iTell-style onboarding
+`DownlinkOnly`, never two-way `Active` (6 tests, SA30–SA31). And the **enablement guide** (§4 component 1) as `:selfadb`
+`enable/EnableGuide` — a pure state machine that, from what the app reads of the phone's own setup (developer options,
+Wireless debugging, paired, a running handshake), picks the one next step and the Settings page to open, plus an
+iTell-style checklist; it never flips a switch itself (the first enablement is the user's, ADR-0011 R9), a stored
+pairing ends setup (`READY`, lifecycle takes over), and an unreadable switch never skips a step (10 tests, SA32–SA34).
+`:selfadb` 52→**84**. Building next, host-first: S5+S6 iTell-style onboarding
 + the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
 runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual

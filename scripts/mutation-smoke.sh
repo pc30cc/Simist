@@ -2341,6 +2341,12 @@ MUTATIONS=(
   # state; while serving, a one-way (downlink-only) phone must not show the two-way "active" card.
   "SA30|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCard.kt|            if (capability is CallAudioCapability.Unsupported) return NotSupported(capability.reason)|            if (false) return NotSupported(capability.reason)|selfadb_suite"
   "SA31|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCard.kt|                CallAudioState.ACTIVE -> if (capability is CallAudioCapability.DownlinkOnly) DownlinkOnly else Active|                CallAudioState.ACTIVE -> Active|selfadb_suite"
+  # WS-SELFADB S5 (enablement guide, EnableGuide §4 item 1): a stored pairing must end setup even if the switches read
+  # off; wireless debugging must count as not-on unless ON (so an unknown read never skips the page); the checklist must
+  # infer developer-options-done from a later milestone.
+  "SA32|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        f.paired -> SetupStep.READY|        false -> SetupStep.READY|selfadb_suite"
+  "SA33|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        f.wirelessDebugging != Flag.ON -> SetupStep.ENABLE_WIRELESS_DEBUGGING|        f.wirelessDebugging == Flag.ON -> SetupStep.ENABLE_WIRELESS_DEBUGGING|selfadb_suite"
+  "SA34|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        val devDone = f.developerOptions == Flag.ON || f.wirelessDebugging == Flag.ON || f.paired|        val devDone = f.developerOptions == Flag.ON|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

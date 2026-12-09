@@ -249,8 +249,11 @@ capability** (owner 2026-12-09: no model list) implemented as `:selfadb` `servic
 (verdict from the helper's HELLO + a real call's `Started`; Unknown→Offered→Working/DownlinkOnly/Unsupported, upgrade-only;
 11 tests, SA26–SA29). The **honest status card** (§7) is `:selfadb` `service/CallAudioCard` — composes the connection
 state with the capability verdict (Unsupported overrides; serving-but-one-way shows DownlinkOnly, never Active; 6 tests,
-SA30–SA31). **D40** (owner 2026-12-09): ship on all three channels, capability as a per-channel flag; Google
-Play rejection risk is the owner's to carry. `:selfadb` 52→74. Left for S5 with the product flavour: the Android
+SA30–SA31). The **enablement guide** (§4 component 1) is `:selfadb` `enable/EnableGuide` — a pure state machine that
+picks the next setup step + the Settings page to open from the phone's own state (developer options, Wireless debugging,
+paired, handshake), with an iTell-style checklist; never flips a switch itself (ADR-0011 R9), a stored pairing ends setup
+(10 tests, SA32–SA34). **D40** (owner 2026-12-09): ship on all three channels, capability as a per-channel flag; Google
+Play rejection risk is the owner's to carry. `:selfadb` 52→84. Left for S5 with the product flavour: the Android
   service that runs the lifecycle (NsdManager connect discovery, the Conscrypt exporter lambda, adb key storage under a
   Keystore-wrapped key, the settings/Wi-Fi observers, BOOT_COMPLETED), the ten-line `CallAudioPort` adapter over
   `HelperCallBridge`, and packing `:selfadb` + `:prodhelper` into the product variant only (they carry `app_process`,
