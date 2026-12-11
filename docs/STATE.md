@@ -315,7 +315,8 @@ exported; SA48–SA54 all caught. **S6 done (host, 2026-12-11, TR #289):** the s
 (its alias the only launcher; `MainActivity` removed from the product manifest and dropped by R8; no Developer
 section; the link service, boot receiver and language list declared), the licences asset in every product build, the
 Keystore sealer opens the Keystore on first use; release-clean and isolation checks extended; SA55–SA60 all caught. CI
-noise on the S5-d push recorded (TR #290: a transient plugin download, one adb interop connect). Next: S7 device runs
+on the S5-d/S6 pushes (TR #290): a plugin download and a Maven rate limit (transient), one adb interop connect
+(diagnostics added), and a race in the late-close test (fixed, test-only); CI green on 642cb236. Next: S7 device runs
 with the owner (nothing installed yet), then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
