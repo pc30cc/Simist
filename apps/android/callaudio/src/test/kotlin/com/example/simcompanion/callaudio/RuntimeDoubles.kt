@@ -89,9 +89,13 @@ class FakeHelperChannel(hello: HelperMessage.Hello = HELLO) : HelperChannel {
     /**
      * When set, the reader sees nothing at all, not even a timeout, until [deliverEnd]: the link's reader stays inside
      * [read] (so it never looks at its own closed flag either) and reports the link's end only after the test says so
-     * (a late close report, at a moment the test chooses).
+     * (a late close report, at a moment the test chooses). It holds only a reader already inside [read]: one between
+     * two reads still looks at its closed flag, so wait for [held] before closing the link.
      */
     @Volatile var deferEnd = false
+
+    /** True once the reader is inside [read] with [deferEnd] set; it then stays there until [deliverEnd]. */
+    @Volatile var held = false
 
     init {
         incoming += HelperWire.encode(hello)
@@ -113,6 +117,7 @@ class FakeHelperChannel(hello: HelperMessage.Hello = HELLO) : HelperChannel {
 
     override fun read(timeoutMillis: Long): ByteArray? {
         while (true) {
+            if (deferEnd) held = true
             val b = incoming.poll(timeoutMillis, TimeUnit.MILLISECONDS)
             if (b != null) return if (b === END) null else b
             if (deferEnd) continue

@@ -131,6 +131,8 @@ class CallAudioRuntimeTest {
         active()
         val old = ops.channels[0]
         old.deferEnd = true
+        // A reader between two reads would still see its link closed and report it at once: close only once it is held.
+        waitUntil("the old link's reader held inside read") { old.held }
         runtime.onWifiChanged(false)
         runtime.onWifiChanged(true)
         ops.outcomes += ops.ready()
