@@ -32,7 +32,10 @@ import javax.xml.parsers.DocumentBuilderFactory
  * no intent filter there but stays exported, so every run script's explicit `am start -n …/MainActivity` still lands on
  * the development screens. ShellActivity itself is not exported, has no intent filter, is portrait and lives in its own
  * task; the alias carries the static shortcut to MainActivity, and the application names its languages
- * (android:localeConfig). Every other variant keeps MainActivity as its only LAUNCHER and has no shell. Read from the manifest Robolectric runs with (the variant's
+ * (android:localeConfig). In every product channel build (WS-SELFADB S6, owner D42) the shell is the app: the alias
+ * (no shortcut) is the only LAUNCHER, MainActivity is not in the manifest at all, the shell has the app's own task, and
+ * the link service and boot receiver are declared. The lab build keeps MainActivity as its LAUNCHER and has no shell.
+ * Read from the manifest Robolectric runs with (the variant's
  * merged manifest, as AGP's test config names it) and through Robolectric's PackageManager.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -42,6 +45,7 @@ class ShellLauncherTest {
     private val shell = ShellActivity::class.java.name
     private val alias = "com.example.simcompanion.gateway.shell.ShellLauncher"
     private val development get() = BuildConfig.FLAVOR == "development" && BuildConfig.DEBUG
+    private val product get() = BuildConfig.PRODUCT
 
     /** The merged manifest of the variant under test (AGP's test_config.properties, relative to the module). */
     private val manifest: Element by lazy {
@@ -73,7 +77,7 @@ class ShellLauncherTest {
     fun theLaunchIntentOpensTheShellInDevelopmentDebugAndMainActivityElsewhere() {
         val launch = pm.getLaunchIntentForPackage(app.packageName)
         assertNotNull("getLaunchIntentForPackage", launch)
-        if (development) {
+        if (development || product) {
             assertTrue("the launcher alias or its target: ${launch!!.component}", launch.component?.className in setOf(alias, shell))
         } else {
             assertEquals(MainActivity::class.java.name, launch!!.component?.className)
@@ -82,6 +86,7 @@ class ShellLauncherTest {
 
     @Test
     fun theRunScriptsStillLandOnMainActivity() {
+        assumeTrue("a product build has no MainActivity", !product)
         // The run scripts' launch forms: an explicit start, and one into the running activity with extras.
         for (intent in listOf(
             Intent().setClassName(app.packageName, MainActivity::class.java.name),
@@ -99,7 +104,8 @@ class ShellLauncherTest {
      */
     @Test
     fun openDevelopmentScreensReordersTheRunningMainActivity() {
-        val intent = developmentScreensIntent(app)
+        assertNull("a product build has no development screens", developmentScreensIntent(app, product = true))
+        val intent = developmentScreensIntent(app, product = false)
         assertNotNull("an intent for the development screens", intent)
         assertEquals(MainActivity::class.java.name, intent!!.component?.className)
         val flags = intent.flags
@@ -169,7 +175,7 @@ class ShellLauncherTest {
 
     @Test
     fun theApplicationNamesItsLanguages() {
-        assumeTrue(development)
+        assumeTrue(development || product)
         val application = manifest.children("application").single()
         assertEquals("@xml/locales_config", application.android("localeConfig"))
         val locales = mutableListOf<String>()
@@ -184,20 +190,62 @@ class ShellLauncherTest {
 
     @Test
     fun theLicencesPageHasTheNotices() {
-        assumeTrue(development)
+        assumeTrue(development || product)
         val text = app.assets.open(LICENCES_ASSET).bufferedReader().use { it.readText() }
         assertTrue(text.startsWith("THIRD-PARTY NOTICES"))
     }
 
     @Test
     fun otherFlavorsHaveNoShell() {
-        assumeTrue(!development)
+        assumeTrue(!development && !product)
         assertNull("ShellActivity in ${BuildConfig.FLAVOR}", activity(shell))
         assertNull("the shell's launcher alias in ${BuildConfig.FLAVOR}", activity(alias))
         // MainActivity keeps its LAUNCHER filter (the lab flavor adds its own LabActivity entry next to it).
         assertTrue("MainActivity among ${launchers()}", MainActivity::class.java.name in launchers())
         assertTrue(activity(MainActivity::class.java.name)!!.children("meta-data").none { it.android("name") == "android.app.shortcuts" })
         assertNull(manifest.children("application").single().android("localeConfig"))
+    }
+
+    @Test
+    fun theShellRunsInProductBuildsAndDevelopmentDebugOnly() {
+        for (debug in listOf(true, false)) for (linkTest in listOf(true, false)) {
+            for (channel in listOf("direct", "googleplay", "bazaar", "myket")) {
+                assertTrue("$channel debug=$debug", shellRuns(product = true, debug = debug, flavor = channel, linkTest = linkTest))
+            }
+            assertFalse("lab debug=$debug", shellRuns(product = false, debug = debug, flavor = "lab", linkTest = linkTest))
+        }
+        assertTrue(shellRuns(product = false, debug = true, flavor = "development", linkTest = true))
+        assertFalse("development release", shellRuns(product = false, debug = false, flavor = "development", linkTest = true))
+        assertFalse("no link test", shellRuns(product = false, debug = true, flavor = "development", linkTest = false))
+    }
+
+    /**
+     * A product build is the shell (WS-SELFADB S6): the alias is its only LAUNCHER and has no shortcut; MainActivity (the
+     * development screens and their launch extras) is not declared, so no intent reaches it; the shell is not exported,
+     * portrait, in the app's own task; the paired link's service and boot receiver are declared and not exported; no lab
+     * screen.
+     */
+    @Test
+    fun aProductBuildIsTheShellWithoutTheDevelopmentScreens() {
+        assumeTrue(product)
+        assertEquals(listOf(alias), launchers())
+        val element = activity(alias)!!
+        assertEquals(shell, element.android("targetActivity"))
+        assertTrue(element.children("meta-data").none { it.android("name") == "android.app.shortcuts" })
+        assertNull("MainActivity in ${BuildConfig.FLAVOR}", activity(MainActivity::class.java.name))
+        assertNull(pm.resolveActivity(Intent().setClassName(app.packageName, MainActivity::class.java.name), 0))
+        assertNull(activity("com.example.simcompanion.gateway.lab.LabActivity"))
+        val info = pm.getActivityInfo(ComponentName(app, ShellActivity::class.java), 0)
+        assertFalse("exported", info.exported)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
+        assertEquals("the app's own task", app.packageName, info.taskAffinity)
+        assertEquals(R.style.Theme_SimCompanion_Shell, info.themeResource)
+        assertNull(developmentScreensIntent(app))
+        val service = manifest.children("service").single { it.android("name") == "com.example.simcompanion.gateway.link.LinkTestService" }
+        assertEquals("connectedDevice", service.android("foregroundServiceType"))
+        assertEquals("false", service.android("exported"))
+        val boot = manifest.children("receiver").single { it.android("name") == "com.example.simcompanion.gateway.link.BootReceiver" }
+        assertEquals("false", boot.android("exported"))
     }
 
     private companion object {

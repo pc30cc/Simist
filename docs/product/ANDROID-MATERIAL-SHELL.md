@@ -3,7 +3,8 @@
 - **Status:** implemented on branch `claude/d37-android-material`; checked by JVM and Robolectric tests and the CI
   Android job only. No device run: nothing here is DEVICE_VERIFIED, and no statement below is about a real phone.
 - **Decision:** owner decision D37, «برای اپ اندروید هم دقیق مثل اندروید باشه» ("for the Android app too, it should be
-  exactly like Android"). The gateway's Compose shell (`ShellActivity`, development debug builds only) drops the D21
+  exactly like Android"). The gateway's Compose shell (`ShellActivity`, development debug builds at the time; since WS-SELFADB S6,
+  owner D42, also every product channel build, where it is the app) drops the D21
   "Nightglass" look and uses standard Material 3, the way Android's own apps and setup screens use it.
 - **Scope:** `gateway/shell/**`, `gateway/ui/components/**`, `gateway/ui/theme/Shell{Theme,Type}.kt`, the shell's
   window theme (`res/values/themes.xml`, `res/values-night/themes.xml`) and `ShellActivity`'s edge-to-edge call.

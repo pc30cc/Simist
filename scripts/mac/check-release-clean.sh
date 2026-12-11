@@ -20,6 +20,11 @@
 #   The timed series (owner decision D26) lives in src/debug and :synthrun; main's one hand-off
 #   (LinkTestController.sendOneSyntheticEvent, GatewayLinkSession.sendOneSyntheticEvent, SyntheticEventSender.sendOne)
 #   returns at once in a release build (BuildConfig.DEBUG), so R8 drops it.
+# Product channels (WS-SELFADB S6, owner D42: the shell is the app, the development screens are out of shipping builds):
+#   each channel's release manifest has exactly one LAUNCHER, the shell's alias shell.ShellLauncher, and declares
+#   neither MainActivity (the development screens and their launch extras) nor the lab's LabActivity, and its dex holds
+#   no MainActivity class (R8 drops it: nothing reachable names it); developmentRelease, whose LAUNCHER is MainActivity
+#   and whose dex holds that class, is the positive control of the manifest reader and of that dex scan.
 # iPhone (Mac only): with --ios-binary PATH (the Release build's executable), neither `sc-synth-history` nor `LK1 HIST`
 #   may be in it (this also shows the package's `#if DEBUG` is off in Release). Without it: not checked, and said so.
 #
@@ -71,6 +76,18 @@ receiver_exported() {
     inrecv && /:name\(0x01010003\)=/ && index($0, want "\"") > 0 { found = 1 }
     inrecv && /:exported\(0x01010010\)=/ { v = $0; sub(/.*:exported\(0x01010010\)=/, "", v); sub(/[ (].*/, "", v); exported = v }
     END { if (!done && inrecv && found) print exported }
+  ' <<EOF
+$1
+EOF
+}
+
+# launchers XMLTREE: the android:name of every <activity> or <activity-alias> that holds a LAUNCHER category, one a line.
+launchers() {
+  awk '
+    /E: (activity|activity-alias) / { pending = 1; cur = ""; next }
+    /E: (service|receiver|provider|application|uses-permission|uses-feature) / { pending = 0; cur = ""; next }
+    pending && /:name\(0x01010003\)="/ { v = $0; sub(/.*:name\(0x01010003\)="/, "", v); sub(/".*/, "", v); cur = v; pending = 0; next }
+    /"android.intent.category.LAUNCHER"/ { if (cur != "") print cur }
   ' <<EOF
 $1
 EOF
@@ -139,6 +156,30 @@ if [ "$GATEWAY" -eq 1 ]; then
       if [ $rc -eq 0 ]; then echo "  FAIL [${f}Release]: dex holds '$s'"; fail=1; fi
       if [ $rc -eq 2 ]; then fail=1; fi
     done
+    tree="$("$AAPT2" dump xmltree --file AndroidManifest.xml "$REL" 2>/dev/null)"
+    found="$(launchers "$tree" | tr '\n' ' ' | sed 's/ $//')"
+    if [ "$f" = development ]; then
+      # Positive control of the manifest reader: the development release still opens the development screens.
+      if [ "$found" = "com.example.simcompanion.gateway.MainActivity" ]; then
+        echo "  ${f}Release: LAUNCHER MainActivity (positive control)"
+      else
+        echo "  FAIL [${f}Release]: positive control: LAUNCHER entries '$found', not MainActivity (the reader reads nothing)"; fail=1
+      fi
+      dex_has "$REL" 'Lcom/example/simcompanion/gateway/MainActivity;'; rc=$?
+      if [ $rc -ne 0 ]; then echo "  FAIL [${f}Release]: positive control: dex lacks the MainActivity class (the scan reads nothing)"; fail=1; fi
+      continue
+    fi
+    if [ "$found" = "com.example.simcompanion.gateway.shell.ShellLauncher" ]; then
+      echo "  ${f}Release: the only LAUNCHER is the shell's alias"
+    else
+      echo "  FAIL [${f}Release]: LAUNCHER entries '$found' (want only com.example.simcompanion.gateway.shell.ShellLauncher)"; fail=1
+    fi
+    for a in com.example.simcompanion.gateway.MainActivity com.example.simcompanion.gateway.lab.LabActivity; do
+      if printf '%s\n' "$tree" | grep -Fq "\"$a\""; then echo "  FAIL [${f}Release]: the manifest declares $a"; fail=1; fi
+    done
+    dex_has "$REL" 'Lcom/example/simcompanion/gateway/MainActivity;'; rc=$?
+    if [ $rc -eq 0 ]; then echo "  FAIL [${f}Release]: dex holds the MainActivity class"; fail=1; fi
+    if [ $rc -eq 2 ]; then fail=1; fi
   done
   echo "debug (positive control): $(basename "$DBG")"
   for s in "${CONTROL_DEX[@]}"; do
@@ -177,5 +218,5 @@ if [ "$fail" -ne 0 ]; then
   echo "RELEASE CLEAN: FAIL"
   exit 1
 fi
-echo "RELEASE CLEAN: OK (no BAT-1 tooling in the release builds$( [ "$GATEWAY" -eq 1 ] && echo ": ${RELEASES[*]/%/Release} APKs"; [ -n "$IOS_BIN" ] && echo ", iPhone Release binary"); debug APK holds it)"
+echo "RELEASE CLEAN: OK (no BAT-1 tooling in the release builds$( [ "$GATEWAY" -eq 1 ] && echo ": ${RELEASES[*]/%/Release} APKs"; [ -n "$IOS_BIN" ] && echo ", iPhone Release binary"); debug APK holds it$( [ "$GATEWAY" -eq 1 ] && [ ${#CHANNELS[@]} -gt 0 ] && echo "; product channels: the shell is the only launcher, no MainActivity"))"
 exit 0

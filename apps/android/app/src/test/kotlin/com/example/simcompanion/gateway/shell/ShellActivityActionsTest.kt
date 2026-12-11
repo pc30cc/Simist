@@ -59,10 +59,7 @@ class ShellActivityActionsTest {
 
     @Before
     fun setUp() {
-        assumeTrue(
-            "the shell exists in development debug builds only",
-            BuildConfig.FLAVOR == "development" && BuildConfig.DEBUG && BuildConfig.LINK_TEST_ENABLED,
-        )
+        assumeTrue("the shell runs in this build", shellRuns(BuildConfig.PRODUCT, BuildConfig.DEBUG, BuildConfig.FLAVOR, BuildConfig.LINK_TEST_ENABLED))
         newProcess()
         shadowOf(app).grantPermissions(*LinkTestController.REQUIRED_PERMISSIONS)
         shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)

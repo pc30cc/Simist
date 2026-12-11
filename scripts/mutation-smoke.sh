@@ -196,11 +196,13 @@ callaudio_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :callaudio:testDebugUnitTest >/dev/null 2>&1 )
 }
-# WS-SELFADB S5-c/S5-d: the product channels' port over the route and the route's setup screens and pairing
-# notification (`src/productSelfadb`, their host tests in the direct channel's unit tests). BLOCKED without the SDK.
+# WS-SELFADB S5-c/S5-d/S6: the product channels' port over the route, the route's setup screens and pairing
+# notification (`src/productSelfadb`), and the shell as the product app (src/product manifest, the shell's rule, no
+# Developer row); their host tests in the direct channel's unit tests. BLOCKED without the SDK.
 product_suite() {
   [[ -n "$SDK" ]] || return 3
-  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDirectDebugUnitTest --tests '*HelperMediaPortTest*' --tests '*CallAudio*' >/dev/null 2>&1 )
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDirectDebugUnitTest --tests '*HelperMediaPortTest*' --tests '*CallAudio*' \
+      --tests '*ShellLauncherTest*' --tests '*ShellPagesSemanticsTest*' --tests '*ShellSystemBarsTest*' >/dev/null 2>&1 )
 }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
@@ -2384,6 +2386,14 @@ MUTATIONS=(
   "SA52|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingNotice.kt|        val code = CallAudioSetupPresenter.code(typed)|        val code = typed?.toString()|product_suite"
   "SA53|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|    val pill: Int = R.string.callaudio_pill_in_testing|    val pill: Int = R.string.shell_pill_works|product_suite"
   "SA54|apps/android/app/src/productSelfadb/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|product_suite"
+  # WS-SELFADB S6 (the shell is the product app): the shell finished in product builds; the development screens' intent
+  # given in a product build; Settings' Developer section shown without development screens; MainActivity kept in the
+  # product manifest; the legal notices left out of product builds.
+  "SA55|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|    if (product) return true|    if (false) return true|product_suite"
+  "SA56|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/ShellActivity.kt|    if (product) {|    if (false) {|product_suite"
+  "SA57|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/SettingsScreen.kt|        if (facts.developmentScreens) {|        if (true) {|product_suite"
+  "SA58|apps/android/app/src/product/AndroidManifest.xml|tools:node=\"remove\" />|tools:node=\"merge\" />|product_suite"
+  "SA59|apps/android/app/build.gradle.kts|            val product = flavor in productChannels.keys|            val product = false|product_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

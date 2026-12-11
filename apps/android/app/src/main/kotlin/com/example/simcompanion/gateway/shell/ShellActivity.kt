@@ -47,7 +47,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The gateway shell (D17 development preview, D21; docs/design/D17-UI-PLAN.md): setup, Home status board and Settings
- * over the same process-wide link controller and pairing as the development screens. Declared only in the
+ * over the same process-wide link controller and pairing as the development screens. Since WS-SELFADB S6 (owner D42)
+ * it is the app in every product channel ([shellRuns]; src/product/AndroidManifest.xml: the alias is the only
+ * launcher, MainActivity is removed, Settings has no Developer row). In development it is declared only in the
  * developmentDebug manifest: not exported itself, its own task. Since the owner's handover (2026-12-08: "why is Android
  * still in developer mode") the app's icon opens it, through the exported launcher alias `shell.ShellLauncher` that the
  * same manifest declares (MainActivity loses its LAUNCHER filter there and only there); the development screens open
@@ -82,9 +84,23 @@ import kotlinx.coroutines.flow.StateFlow
  * MainActivity on top (Diagnostics tab, none of the running test's screen state). With it the existing MainActivity is
  * moved to the front and gets onNewIntent with no extras, which acts on nothing and keeps its tab. Not seen on a device.
  */
-internal fun developmentScreensIntent(context: Context): Intent? =
-    Intent().setClassName(context, MainActivity::class.java.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+internal fun developmentScreensIntent(context: Context, product: Boolean = BuildConfig.PRODUCT): Intent? =
+    if (product) {
+        null // A product build has no development screens (WS-SELFADB S6: MainActivity is not in its manifest).
+    } else {
+        Intent().setClassName(context, MainActivity::class.java.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+    }
+
+/**
+ * Whether this build runs the shell (otherwise it finishes at once): every product channel build (WS-SELFADB S6, owner
+ * D42), and development debug builds with the link test (the D17 preview, D21). Not lab builds (a debug build with the
+ * link test on; review A4), not development release builds. Parameters, so the rule is host-tested for every build.
+ */
+internal fun shellRuns(product: Boolean, debug: Boolean, flavor: String, linkTest: Boolean): Boolean {
+    if (product) return true
+    return debug && flavor == "development" && linkTest
+}
 
 /**
  * Whether the shell turns the link on by itself (owner handover 2026-12-08): only from [GatewayStatus.LINK_OFF], the
@@ -138,7 +154,7 @@ class ShellActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!BuildConfig.DEBUG || BuildConfig.FLAVOR != "development" || !BuildConfig.LINK_TEST_ENABLED) {
+        if (!shellRuns(BuildConfig.PRODUCT, BuildConfig.DEBUG, BuildConfig.FLAVOR, BuildConfig.LINK_TEST_ENABLED)) {
             finish()
             return
         }
@@ -169,6 +185,7 @@ class ShellActivity : ComponentActivity() {
                 versionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE,
                 callAudio = FlavorCallAudioPorts.setupUi,
+                developmentScreens = !BuildConfig.PRODUCT,
             )
             ShellTheme {
                 ShellApp(facts, actions) {

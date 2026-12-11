@@ -92,10 +92,12 @@ android {
 
     // Product source sets: src/product for every channel; src/productSelfadb (the route's glue to :callaudio, its
     // screens and strings) or src/productPlain (no route) by the channel's flag. Exactly one FlavorCallAudioPorts per
-    // variant. A source set has one manifest, so the route's manifest (the pairing-code receiver) goes on the channel's
-    // debug and release source sets, and the channel's own (src/product, the product shell; S6) stays free for them all.
+    // variant. A source set has one manifest: the channel's own is src/product's (the shell as the app, MainActivity
+    // removed, the link service; WS-SELFADB S6), so the route's manifest (the pairing-code receiver) goes on the
+    // channel's debug and release source sets.
     for ((channel, selfAdb) in productChannels) {
         sourceSets.getByName(channel) {
+            manifest.srcFile("src/product/AndroidManifest.xml")
             kotlin.srcDir("src/product/kotlin")
             res.srcDir("src/product/res")
             kotlin.srcDir(if (selfAdb) "src/productSelfadb/kotlin" else "src/productPlain/kotlin")
@@ -118,9 +120,13 @@ android {
                 variant.enable = false
             }
         }
-        // The gateway shell's "Open-source licences" page (D17 preview, developmentDebug only, like the shell): the
-        // repository's THIRD_PARTY_NOTICES, copied as is into generated assets (licences/THIRD_PARTY_NOTICES.txt).
-        onVariants(selector().withFlavor("channel" to "development").withBuildType("debug")) { variant ->
+        // The gateway shell's "Legal notices" page, wherever the shell is (developmentDebug and every product channel
+        // build, WS-SELFADB S6): the repository's THIRD_PARTY_NOTICES, copied as is into generated assets
+        // (licences/THIRD_PARTY_NOTICES.txt).
+        onVariants(selector().all()) { variant ->
+            val flavor = variant.productFlavors.single().second
+            val product = flavor in productChannels.keys
+            if (!product && !(flavor == "development" && variant.buildType == "debug")) return@onVariants
             val copy = project.tasks.register<ThirdPartyNoticesAsset>("${variant.name}ThirdPartyNoticesAsset") {
                 notices.set(rootProject.layout.projectDirectory.file("../../THIRD_PARTY_NOTICES"))
             }

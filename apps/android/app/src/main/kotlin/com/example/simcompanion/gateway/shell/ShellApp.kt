@@ -60,6 +60,8 @@ data class ShellFacts(
      * route, where Welcome and Home keep the "Not yet" call-audio row.
      */
     val callAudio: CallAudioSetupUi? = null,
+    /** Whether the build has the development screens (MainActivity): false in a product build, which has no Developer row. */
+    val developmentScreens: Boolean = true,
 ) {
     val nearbyGranted: Boolean get() = PermissionChecklist.requiredGranted(PermissionChecklist.Step.NEARBY, permissions.granted)
 

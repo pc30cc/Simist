@@ -67,7 +67,7 @@ class ShellActivityExtrasTest {
 
     @Before
     fun setUp() {
-        assumeTrue("the shell exists in development debug builds only", BuildConfig.FLAVOR == "development" && BuildConfig.DEBUG)
+        assumeTrue("the shell runs in this build", shellRuns(BuildConfig.PRODUCT, BuildConfig.DEBUG, BuildConfig.FLAVOR, BuildConfig.LINK_TEST_ENABLED))
         noProcess()
         controller.cancelPairingForLaunch = { cancels++ }
         controller.unpairForLaunch = { unpairs++ }

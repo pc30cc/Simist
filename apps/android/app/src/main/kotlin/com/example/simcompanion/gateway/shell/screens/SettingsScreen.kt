@@ -17,8 +17,9 @@ import com.example.simcompanion.gateway.ui.components.ShellRow
  * Settings (D17-UI-PLAN.md section 9; D37: Material 3 list rows, as Android's own Settings): Language (the app's own
  * list, [LanguageDialog]: the four languages with no region, owner 2026-12-08; the row names the app's own language, or
  * "Same as the phone"), Diagnostics (the existing development facts, embedded), Legal notices (the third-party notices;
- * no "open-source" wording, owner 2026-12-08), About (version; not a button), and a Developer section whose one row
- * opens the development screens (MainActivity). Only a language chosen in the dialog changes anything (the app's
+ * no "open-source" wording, owner 2026-12-08), About (version; not a button), and, in a build with the development
+ * screens only ([ShellFacts.developmentScreens]: not a product build, WS-SELFADB S6), a Developer section whose one row
+ * opens them (MainActivity). Only a language chosen in the dialog changes anything (the app's
  * language); nothing here changes the link or the pairing.
  */
 @Composable
@@ -70,15 +71,17 @@ fun SettingsScreen(
                 )
             }
         }
-        SectionHeader(stringResource(R.string.shell_settings_developer))
-        ShellGroup(1) { _, shapes ->
-            ShellRow(
-                title = stringResource(R.string.shell_settings_open_dev),
-                shapes = shapes,
-                icon = R.drawable.ic_shell_link,
-                supporting = stringResource(R.string.shell_settings_dev_note),
-                onClick = actions.openDevelopmentScreens,
-            )
+        if (facts.developmentScreens) {
+            SectionHeader(stringResource(R.string.shell_settings_developer))
+            ShellGroup(1) { _, shapes ->
+                ShellRow(
+                    title = stringResource(R.string.shell_settings_open_dev),
+                    shapes = shapes,
+                    icon = R.drawable.ic_shell_link,
+                    supporting = stringResource(R.string.shell_settings_dev_note),
+                    onClick = actions.openDevelopmentScreens,
+                )
+            }
         }
     }
 }

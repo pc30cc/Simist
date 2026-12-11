@@ -18,6 +18,7 @@ import com.example.simcompanion.gateway.shell.screens.PairedStep
 import com.example.simcompanion.gateway.shell.screens.SettingsScreen
 import com.example.simcompanion.gateway.shell.screens.WelcomeScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +94,23 @@ class ShellPagesSemanticsTest {
                 assertTrue("${s(page.title)}: role $role", role != Role.Switch && role != Role.Checkbox && role != Role.RadioButton)
             }
         }
+    }
+
+    /** A product build has no development screens: Settings shows no Developer section and no row that opens them. */
+    @Test
+    fun settingsInAProductBuildHasNoDeveloperSection() {
+        var opened = 0
+        val r = ShellRender {
+            SettingsScreen(fresh.copy(developmentScreens = false), ShellActions(openDevelopmentScreens = { opened++ }),
+                onBack = {}, onLicences = {}, onDiagnostics = {})
+        }
+        val texts = r.nodes(merged = false).flatMap { it.texts() }
+        assertFalse(s(R.string.shell_settings_developer) in texts)
+        assertFalse(s(R.string.shell_settings_open_dev) in texts)
+        for (id in listOf(R.string.shell_settings_language, R.string.shell_settings_diagnostics, R.string.shell_settings_licences)) {
+            assertTrue(s(id), r.clickables().any { s(id) in it.texts() })
+        }
+        assertEquals(0, opened)
     }
 
     /** Settings' rows are buttons themselves (Language, Diagnostics, Licences, Open development screens); About is not. */

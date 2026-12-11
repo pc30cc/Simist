@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every product channel (direct, googleplay, bazaar, myket; app/channels.properties, owner decisions D40 + D42), debug
+  and release: the gateway shell is the app (WS-SELFADB S6, docs/lab/CALL-AUDIO-2-product-route.md section 10).
+  - ShellActivity: not exported, portrait, the shell theme; the app's own task (no taskAffinity: there is no
+    development task beside it). The exported alias ShellLauncher is the only LAUNCHER entry, as in developmentDebug,
+    without the "Developer" shortcut.
+  - MainActivity (the development screens, their launch extras and test tabs) is removed (tools:node="remove"):
+    nothing in a product build can open it, and the shell's Developer row and its "open development screens" intent
+    are off (ShellFacts.developmentScreens, developmentScreensIntent). The lab's LabActivity is never in a product build.
+  - The paired link: LinkTestService (the LK1 session; the class name is historical) as a connectedDevice foreground
+    service, and BootReceiver (after a restart or an update of this app, only with a stored pairing and the Bluetooth
+    permissions), as in the development flavor (ADR-0009 decision 9). POST_NOTIFICATIONS is in src/main.
+  - The app's languages for the system's per-app language page (res/xml/locales_config.xml).
+  The self-ADB route's own manifest (the pairing-code receiver) is src/productSelfadb/AndroidManifest.xml, on the
+  selfadb channels' debug and release source sets. scripts/mac/check-release-clean.sh checks each channel's release
+  APK against this file: the alias is the only launcher, MainActivity is not declared.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application android:localeConfig="@xml/locales_config">
+        <activity
+            android:name="com.example.simcompanion.gateway.shell.ShellActivity"
+            android:exported="false"
+            android:label="@string/shell_app_name"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SimCompanion.Shell" />
+
+        <activity-alias
+            android:name="com.example.simcompanion.gateway.shell.ShellLauncher"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity="com.example.simcompanion.gateway.shell.ShellActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name="com.example.simcompanion.gateway.MainActivity"
+            tools:node="remove" />
+
+        <service
+            android:name="com.example.simcompanion.gateway.link.LinkTestService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <receiver
+            android:name="com.example.simcompanion.gateway.link.BootReceiver"
+            android:exported="false"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
