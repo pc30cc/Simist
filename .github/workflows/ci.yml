@@ -155,10 +155,10 @@ jobs:
         run: |
           cd apps/android
           ./gradlew --max-workers=2 :labhelper:test :app:testLabDebugUnitTest --tests 'com.example.simcompanion.gateway.lab.*' --tests 'com.example.simcompanion.gateway.media.*' --tests 'com.example.simcompanion.gateway.shell.ShellLauncherTest' :app:assembleLabDebug
-      - name: WS-SELFADB S2-S5 pairing, connect client, product helper protocol, lifecycle, call bridge (unit tests, interop with the real platform-tools adb, product helper build + lint, app unit tests in the direct product channel)
+      - name: WS-SELFADB S2-S5 pairing, connect client, product helper protocol, lifecycle, call bridge (unit tests, interop with the real platform-tools adb, product helper build + lint, the route's Android adapters (:callaudio tests + lint), app unit tests in the direct product channel)
         run: |
           cd apps/android
-          ./gradlew --max-workers=2 :selfadb:test :selfadb:interopTest :prodhelper:assembleDebug :prodhelper:lintDebug :app:testDirectDebugUnitTest
+          ./gradlew --max-workers=2 :selfadb:test :selfadb:interopTest :prodhelper:assembleDebug :prodhelper:lintDebug :callaudio:testDebugUnitTest :callaudio:lintDebug :app:testDirectDebugUnitTest
           python3 -I ../../scripts/selfadb/spake2_reference.py --check
       - name: LAB-001 + D40 isolation check (no lab/route symbols in the development variants; the route and no lab in the product channels; route-off toggle clean)
         run: scripts/check-lab-isolation.sh

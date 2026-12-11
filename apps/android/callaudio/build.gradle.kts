@@ -35,6 +35,8 @@ android {
 
 dependencies {
     api(project(":selfadb"))
+    // RecordSealer / BlobStore: the app's Keystore sealer and no-backup file store are passed in by the product flavour.
+    api(project(":protocol"))
     // The helper's classes must be in the app's dex: app_process loads ProductHelperMain off base.apk as the shell uid.
     implementation(project(":prodhelper"))
     implementation(libs.androidx.core.ktx)
