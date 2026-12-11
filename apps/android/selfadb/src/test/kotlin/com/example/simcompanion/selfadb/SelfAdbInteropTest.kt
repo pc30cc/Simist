@@ -164,7 +164,7 @@ class SelfAdbInteropTest {
         FakeAdbd(AdbIdentity.generate(), listOf(pub)).use { fake ->
             val target = "127.0.0.1:${fake.port}"
             val (_, out) = run("connect", target)
-            assertTrue(out.contains("connected to $target"), out)
+            assertTrue(out.contains("connected to $target"), "$out\nfake adbd events: ${fake.events}")
             val (e1, o1) = run("-s", target, "exec-out", "echo", "sc-interop-ok")
             assertEquals(0, e1, o1)
             assertEquals("sc-interop-ok\n", o1)
