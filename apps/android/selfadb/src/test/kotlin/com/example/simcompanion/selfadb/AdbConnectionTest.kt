@@ -4,10 +4,12 @@ import com.example.simcompanion.selfadb.client.AdbConnection
 import com.example.simcompanion.selfadb.client.AdbMessage
 import com.example.simcompanion.selfadb.client.AdbNotAuthorizedException
 import com.example.simcompanion.selfadb.client.AdbProtocolException
+import com.example.simcompanion.selfadb.client.AdbStream
 import com.example.simcompanion.selfadb.client.TlsUpgrade
 import com.example.simcompanion.selfadb.tls.AdbTls
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -82,6 +84,25 @@ class AdbConnectionTest {
                 assertTrue(c.isAlive)
             }
             assertTrue(adbd.events.contains("authorized"))
+        }
+    }
+
+    @Test
+    fun `a stream that opened and ended before the opener looked still counts as opened, with its output`() {
+        // The race CI hit (exec:echo: OKAY, WRTE and CLSE all read before open() woke up): decided by adbd's OKAY.
+        FakeAdbd(adbdIdentity, listOf(gateway.keyPair.public)).use { adbd ->
+            connect(adbd).use { c ->
+                val quick = AdbStream(c, 9_001)
+                quick.onOkay(77)
+                quick.onData("done\n".toByteArray())
+                quick.onClose()
+                assertTrue(quick.awaitOpened(0))
+                assertEquals("done\n", String(quick.readAll(1_000)))
+                // A refusal is a CLSE without an OKAY.
+                val refused = AdbStream(c, 9_002)
+                refused.onClose()
+                assertFalse(refused.awaitOpened(0))
+            }
         }
     }
 

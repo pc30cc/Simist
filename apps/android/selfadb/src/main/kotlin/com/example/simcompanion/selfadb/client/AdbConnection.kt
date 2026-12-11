@@ -160,7 +160,12 @@ class AdbStream internal constructor(private val connection: AdbConnection, val 
     @Volatile var isClosed = false
         private set
 
-    internal fun awaitOpened(timeoutMillis: Long): Boolean = opened.await(timeoutMillis, TimeUnit.MILLISECONDS) && !isClosed
+    /**
+     * True once adbd accepted the stream (its OKAY), even if the stream has already ended: a short command (an `echo`,
+     * `pm grant`, a helper that answers FAULT and exits) can open, write and close before the opener looks, and its
+     * output must still be read. A refusal is a CLSE without an OKAY.
+     */
+    internal fun awaitOpened(timeoutMillis: Long): Boolean = opened.await(timeoutMillis, TimeUnit.MILLISECONDS) && remoteId != 0
 
     internal fun onOkay(remote: Int) {
         if (remoteId == 0) {

@@ -2352,7 +2352,7 @@ MUTATIONS=(
   # infer developer-options-done from a later milestone.
   "SA32|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        f.paired -> SetupStep.READY|        false -> SetupStep.READY|selfadb_suite"
   "SA33|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        f.wirelessDebugging != Flag.ON -> SetupStep.ENABLE_WIRELESS_DEBUGGING|        f.wirelessDebugging == Flag.ON -> SetupStep.ENABLE_WIRELESS_DEBUGGING|selfadb_suite"
-  "SA34|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        val devDone = f.developerOptions == Flag.ON || f.wirelessDebugging == Flag.ON || f.paired|        val devDone = f.developerOptions == Flag.ON|selfadb_suite"
+  "SA34|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/enable/EnableGuide.kt|        val devDone = f.developerOptions == Flag.ON|        val devDone = f.developerOptions == Flag.ON; val droppedInference = false|selfadb_suite"
   # WS-SELFADB S5-b (:callaudio): an unpaired key used to connect; a re-pairing that keeps the old connect pin; another
   # phone's adbd picked; a connect-port MISMATCH that got past TLS accepted; an unreadable switch guessed as on.
   "SA35|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/AdbIdentityStore.kt|    fun pairedIdentity(): Identity? = (load() as? Loaded.Ok)?.takeIf { it.paired }?.identity|    fun pairedIdentity(): Identity? = (load() as? Loaded.Ok)?.identity|callaudio_suite"
@@ -2360,6 +2360,7 @@ MUTATIONS=(
   "SA37|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/OwnAdbService.kt|r.port in 1..65_535 && r.hosts.any { it in own }|r.port in 1..65_535|callaudio_suite"
   "SA38|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/SelfAdbClient.kt|                ConnectResult.ProofMismatch|                ConnectResult.Connected(connected.connection, outcome)|callaudio_suite"
   "SA39|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/PhoneSetup.kt|            else -> EnableGuide.Flag.UNKNOWN|            else -> EnableGuide.Flag.ON|callaudio_suite"
+  "SA47|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnection.kt|TimeUnit.MILLISECONDS) && remoteId != 0|TimeUnit.MILLISECONDS) && !isClosed|selfadb_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of
