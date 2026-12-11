@@ -268,7 +268,12 @@ product `FlavorCallAudioPorts` + `HelperMediaPort`; SA34, SA40–SA47 caught; CI
 2026-12-11, TR #288):** `CallAudioSetupUi` port (main) + `CallAudioSetupPresenter`, `CallAudioPage`/row,
 `CallAudioPairingNotice` + unexported `CallAudioPairingReceiver` (`src/productSelfadb`), en + fa strings, COPY-RULES
 section 11; SA48–SA54 caught. Follow-ups: native review of the Persian strings; ar/tr call-audio strings (English
-fallback today); the page on a phone with large text and TalkBack (S7). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
+fallback today); the page on a phone with large text and TalkBack (S7). **S6 done (host, 2026-12-11, TR #289):** `src/product/AndroidManifest.xml` (shell alias the only launcher,
+`MainActivity` removed, link service + boot receiver + language list), `shellRuns` (every product build), no
+Developer section, licences asset in product builds, `KeystoreSealer` lazy Keystore, release-clean (only launcher, no
+`MainActivity` in manifest or dex) and `:app:lintDirectDebug` in CI; SA55–SA60 caught. Follow-ups (store prep, owner
+boundary): the shell's "Development preview" note and "development dial pad" wording stay until the final UI and
+store text; signing, final ids (D01). Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
   blocking. Next:
   **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,

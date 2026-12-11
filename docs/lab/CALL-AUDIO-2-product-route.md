@@ -171,8 +171,7 @@ adb; any custom cryptographic handshake. Telling users to disable Play Protect: 
   A classpath report that does not even list `:core` fails the check instead of passing it silently.
   `scripts/mac/check-release-clean.sh` (CI) now scans every channel's release build for BAT-1 tooling, not only
   `developmentRelease`.
-- Not done yet (S6): the product channels still open the development `MainActivity` as their launcher; the shell
-  becomes their launcher, and the debug scaffolding leaves them, in S6.
+- Done in S6 (below): the shell is the product channels' launcher and the development screens are out of them.
 
 **S5-b as built (2026-12-11, host).** The route's Android adapters, in `:callaudio`
 (`com.example.simcompanion.callaudio`), each behind a seam the host tests replace:
@@ -232,8 +231,7 @@ adb; any custom cryptographic handshake. Telling users to disable Play Protect: 
 - **The product port.** `src/productSelfadb` builds the one route of the process (adb key sealed by the Keystore under
   its own alias `sc_adbkey_wrap_v1`, in a no-backup file), offers `HelperMediaPort` (the app's `CallAudioPort` over the
   helper's call bridge) only while the helper serves, and tells the media controller only when a port appears or goes.
-- Still not on a product build: the link service itself is declared only in the development and lab manifests, so in
-  the product channels nothing holds the route yet; the product manifest (S6) declares it.
+- On a product build since S6: the product manifest declares the link service, so the route is held there too.
 
 **S5-d as built (2026-12-11, host).** The route's setup screens, in `src/productSelfadb` (`gateway/callaudio`), reached
 from the shell through a main-side port (`CallAudioPortSource.setupUi` → `CallAudioSetupUi`: a Home/Welcome row and a
@@ -263,8 +261,44 @@ row:
 - **Strings**: English and Persian (`strings_callaudio.xml`, 70 keys each, parity checked); the Persian is
   machine-drafted and needs native review; Arabic and Turkish fall back to English (follow-up). These files are outside
   `check-l10n.py`'s scope (main shell tables only); the shell-UI lint (`check-shell-ui.sh`) now covers these screens.
-- Still not on a product build: the product channels still open the development `MainActivity`, so this page is
-  reachable only where the shell runs (S6 makes the shell the product launcher and declares the link service).
+- On a product build since S6: the shell is the product channels' launcher, so this page is what a user of a
+  `selfadb` channel reaches.
+
+**S6 as built (2026-12-11, host; owner D42).** The shell is the app in every product channel, and the development
+screens are out of them:
+
+- **Manifest.** `src/product/AndroidManifest.xml` is the channel source set's own manifest (every product channel,
+  debug and release): `ShellActivity` (not exported, portrait, the shell theme, the app's own task) and its exported
+  alias `shell.ShellLauncher` as the only LAUNCHER (no "Developer" shortcut); `MainActivity` removed
+  (`tools:node="remove"`): no intent reaches the development screens, their tabs or their launch extras in a product
+  build; the paired link's `LinkTestService` (connectedDevice foreground service; the class name is historical, it runs
+  the LK1 session) and `BootReceiver`, with `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and
+  `RECEIVE_BOOT_COMPLETED`; the per-app language list. This also closes the product lint error of S5-a (the service
+  `startForeground` called without a declaration).
+- **Code.** `shellRuns(product, debug, flavor, linkTest)`: the shell runs in every product build and in development
+  debug builds with the link test; it still finishes at once in lab and development release builds.
+  `developmentScreensIntent` is null in a product build and `ShellFacts.developmentScreens` is false, so Settings has
+  no Developer section. In a release build nothing reachable names `MainActivity`, and R8 drops the class.
+- **Legal notices.** The licences asset (the repository's `THIRD_PARTY_NOTICES`) is packed wherever the shell runs:
+  development debug and every product build.
+- **Checks.** `ShellLauncherTest` asserts the product manifest (only launcher the alias, no MainActivity, no lab screen,
+  the service and receiver), the shell's rule for every build kind, the languages and notices in product builds;
+  `ShellPagesSemanticsTest` asserts Settings without a Developer section; the shell activity tests now run in the
+  product channel too. `scripts/mac/check-release-clean.sh` reads each channel's release APK: the alias is the only
+  LAUNCHER, neither `MainActivity` nor `LabActivity` is declared, and the dex holds no `MainActivity` class
+  (developmentRelease, whose launcher is `MainActivity`, is the reader's positive control). CI runs
+  `:app:lintDirectDebug` now.
+- **Still as before (owner boundary, store prep).** The shell's "Development preview. Not the final design." note and
+  the "development dial pad" wording stay in product builds: the final UI and store text are behind their gate (D21
+  item 2, spec §07 Phase F), and they are true of these builds; replacing them is a store-prep item for the owner.
+  The release APKs stay unsigned (no signing identity), on the placeholder application id (D01); nothing is installed
+  or uploaded.
+- **The Keystore on first use.** The product shell builds the call-audio route, and its Keystore sealer, while it
+  draws Home on the main thread. `KeystoreSealer` used to open the Keystore when it was made; it now opens it on first
+  use, so only the route's own thread reads the key (found when a shell test run alone failed with "AndroidKeyStore not
+  found"; `KeystoreSealerTest`, mutation SA60). The link's trust store uses the same sealer and is unchanged otherwise.
+- **Verified (host, TR #289).** App unit tests in development, direct and lab debug builds, lint with no error in
+  development and direct, the release-clean and isolation checks, SA55–SA60 all caught. Not on a phone: S7.
 
 ## 7. Honest status states (the home "call audio" card)
 
@@ -332,7 +366,7 @@ call. "Supported" means a route opened on *this* phone, never that the model is 
 - **S5 — onboarding flow** matching iTell's steps (enablement guide, QR/code pairing, SMS/call-log grants, honest
   states) + flavour packaging + the release-clean rule.
 - **S6 — the product UI becomes the default** (D21 lift): the shell is the app, the debug/developer scaffolding is out
-  of the shipping variants.
+  of the shipping variants. *Done on the host — S6 as built, §6.*
 - **S7 — device runs with the owner** (D19); then store-prep up to the owner-only boundary (§9 items 2–5).
 
 ## 11. S2 result (2026-12-08) — what is proven and what only the device can prove
