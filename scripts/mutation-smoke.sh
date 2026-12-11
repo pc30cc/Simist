@@ -196,11 +196,17 @@ callaudio_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :callaudio:testDebugUnitTest >/dev/null 2>&1 )
 }
+# WS-SELFADB S5-c: the product channels' port over the route (`src/productSelfadb`, its host test in the direct
+# channel's unit tests). BLOCKED without the Android SDK.
+product_suite() {
+  [[ -n "$SDK" ]] || return 3
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDirectDebugUnitTest --tests '*HelperMediaPortTest*' >/dev/null 2>&1 )
+}
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
   case "$1" in
     lab_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
-    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|ui_suite|shell_suite|battery_app_suite|callaudio_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
+    app_suite|media_suite|link_suite|reader_suite|privacy_suite|gate_suite|ui_suite|shell_suite|battery_app_suite|callaudio_suite|product_suite) [[ -n "$SDK" ]] || echo "no Android SDK" ;;
     secure_suite) [[ -n "$CARGO_BIN" ]] || echo "no cargo" ;;
     sim_cases_suite|zsh_suite) [[ -n "$ZSH_BIN" ]] || echo "no zsh" ;;
   esac
@@ -2360,6 +2366,13 @@ MUTATIONS=(
   "SA37|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/OwnAdbService.kt|r.port in 1..65_535 && r.hosts.any { it in own }|r.port in 1..65_535|callaudio_suite"
   "SA38|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/SelfAdbClient.kt|                ConnectResult.ProofMismatch|                ConnectResult.Connected(connected.connection, outcome)|callaudio_suite"
   "SA39|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/PhoneSetup.kt|            else -> EnableGuide.Flag.UNKNOWN|            else -> EnableGuide.Flag.ON|callaudio_suite"
+  "SA40|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/CallAudioRuntime.kt|mine != attempt|false|callaudio_suite"
+  "SA41|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/CallAudioRuntime.kt|        val grant = model.autoReEnable && !model.canWriteSecureSettings|        val grant = !model.canWriteSecureSettings|callaudio_suite"
+  "SA42|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/CallAudioRuntime.kt|                    probe.onStarted(started)|                    Unit|callaudio_suite"
+  "SA43|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/CallAudioRuntime.kt|        if (session !== s) return|        if (session == null) return|callaudio_suite"
+  "SA44|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/CallAudioRoute.kt|                afterBoot = bootCount >= 0 && prefs.getInt(KEY_LINKED_BOOT, -1) != bootCount,|                afterBoot = bootCount >= 0,|callaudio_suite"
+  "SA45|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|DownlinkOnly -> if (confirmed != CallAudioCapability.Working) confirmed|DownlinkOnly -> if (true) confirmed|selfadb_suite"
+  "SA46|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/media/HelperMediaPort.kt|        override fun onFailed(reason: String) = sink.onPortFailed(reason)|        override fun onFailed(reason: String) = Unit|product_suite"
   "SA47|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnection.kt|TimeUnit.MILLISECONDS) && remoteId != 0|TimeUnit.MILLISECONDS) && !isClosed|selfadb_suite"
 )
 
@@ -2370,7 +2383,7 @@ if [[ -n "$dup_ids" ]]; then say "duplicate mutation ids (one entry each): $(tr 
 
 say "== Baseline (unmutated worktree at ${head:0:12})"
 baseline_ok=true
-for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite brand_suite selfadb_suite callaudio_suite; do
+for s in kotlin_suite swift_suite vector_check report_suite contract_suite l10n_suite shell_ui_suite sim_report_suite sim_cases_suite zsh_suite app_suite media_suite link_suite reader_suite privacy_suite gate_suite ui_suite shell_suite secure_suite core_media_suite media_vector_suite lab_suite lab_report_suite synthrun_suite battery_app_suite battery_report_suite brand_suite selfadb_suite callaudio_suite product_suite; do
   why=$(blocked_reason "$s")
   if [[ -n "$why" ]]; then say "   $s: BLOCKED ($why)"; continue; fi
   if $s; then say "   $s: pass"; else say "   $s: FAIL"; baseline_ok=false; fi

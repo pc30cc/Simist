@@ -98,6 +98,8 @@ android {
             res.srcDir("src/product/res")
             kotlin.srcDir(if (selfAdb) "src/productSelfadb/kotlin" else "src/productPlain/kotlin")
         }
+        // Host tests of that glue run in the channel's unit tests (CI: testDirectDebugUnitTest).
+        if (selfAdb) sourceSets.getByName("test${channel.replaceFirstChar { it.uppercase() }}").kotlin.srcDir("src/testProductSelfadb/kotlin")
     }
 
     // The `lab` flavor is debug-only: refuse to produce any release variant of it (LAB-001 Isolation: never a store

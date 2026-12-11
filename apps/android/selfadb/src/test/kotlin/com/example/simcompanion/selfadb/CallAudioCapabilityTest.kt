@@ -104,11 +104,32 @@ class CallAudioCapabilityTest {
         assertEquals(CallAudioCapability.Working, p.capability)
     }
 
+    @Test fun `a kept outcome comes back after a restart and only ever upgrades`() {
+        val first = CapabilityProbe()
+        first.onStarted(started(capture = Opened.OPEN, inject = Opened.FAILED))
+        assertEquals(CallAudioCapability.DownlinkOnly, first.confirmedOutcome)
+        // The app restarts: a new probe told what was kept shows one-way, not "two-way" from the helper's offer alone.
+        val next = CapabilityProbe()
+        next.restore(first.confirmedOutcome)
+        next.onHello(hello(setOf(CaptureMethod.INTERCEPT), setOf(InjectMethod.INTERCEPT)))
+        assertEquals(CallAudioCapability.DownlinkOnly, next.capability)
+        // Restoring never downgrades, and only a real-call outcome is taken back.
+        next.onStarted(started(capture = Opened.OPEN, inject = Opened.OPEN, routedToCall = true))
+        next.restore(CallAudioCapability.DownlinkOnly)
+        assertEquals(CallAudioCapability.Working, next.capability)
+        val other = CapabilityProbe()
+        other.restore(CallAudioCapability.Unsupported(CallAudioCapability.Reason.UNSUPPORTED_SDK))
+        other.restore(null)
+        assertNull(other.confirmedOutcome)
+        assertEquals(CallAudioCapability.Unknown, other.capability)
+    }
+
     @Test fun `reset forgets everything learned`() {
         val p = CapabilityProbe()
         p.onHello(hello(setOf(CaptureMethod.INTERCEPT)))
         p.onStarted(started(capture = Opened.OPEN, inject = Opened.OPEN, routedToCall = true))
         p.reset()
         assertEquals(CallAudioCapability.Unknown, p.capability)
+        assertNull(p.confirmedOutcome)
     }
 }

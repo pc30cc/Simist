@@ -69,7 +69,7 @@
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt",
-      "sha256": "5a27241e3e22d802ca8e39fa534fbd3c7c7e6e83ecff98489f7210b88da8e13c"
+      "sha256": "ea4f6e14154460d746c22660e5715901647e8f92b15af6cb56bd75ac90a8477b"
     },
     {
       "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/ui/DiagnosticsScreen.kt",
@@ -1866,6 +1866,13 @@
       "to": "db044cbda6360470b879c45760f21f6fdf121caaf5e4baed47d6be96c1b75718",
       "reason": "Owner 2026-12-08: the in-call screen takes the shell's type scale (Vazirmatn and taller lines in Persian); no run text quotes the changed lines",
       "date": "2026-12-08"
+    },
+    {
+      "path": "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/LinkTestService.kt",
+      "from": "5a27241e3e22d802ca8e39fa534fbd3c7c7e6e83ecff98489f7210b88da8e13c",
+      "to": "ea4f6e14154460d746c22660e5715901647e8f92b15af6cb56bd75ac90a8477b",
+      "reason": "WS-SELFADB S5-c: the link service holds the flavour's call-audio route (FlavorCallAudioPorts.attach, a no-op in development and lab) while it runs; no log line, notification text or launch extra changed",
+      "date": "2026-12-11"
     }
   ]
 }

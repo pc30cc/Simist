@@ -85,6 +85,22 @@ class CapabilityProbe {
         if (fault == FaultCode.UNSUPPORTED_SDK) sdkUnsupported = true
     }
 
+    /**
+     * The best real-call outcome seen ([CallAudioCapability.Working] or [CallAudioCapability.DownlinkOnly]), or null:
+     * what the app keeps across restarts, so a phone that only ever carried one-way audio is not shown as two-way
+     * again after an app restart.
+     */
+    val confirmedOutcome: CallAudioCapability? get() = confirmed
+
+    /** Takes back a kept [confirmedOutcome] (anything else is ignored); like [onStarted], it only ever upgrades. */
+    fun restore(outcome: CallAudioCapability?) {
+        when (outcome) {
+            CallAudioCapability.Working -> confirmed = CallAudioCapability.Working
+            CallAudioCapability.DownlinkOnly -> if (confirmed != CallAudioCapability.Working) confirmed = CallAudioCapability.DownlinkOnly
+            else -> Unit
+        }
+    }
+
     /** Forget everything learned (on unpair, or when the user re-pairs after a factory reset). */
     fun reset() {
         offered = null

@@ -14,6 +14,7 @@ import androidx.annotation.StringRes
 import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.link.LinkTestController.Auth
 import com.example.simcompanion.gateway.link.LinkTestController.Mode
+import com.example.simcompanion.gateway.media.FlavorCallAudioPorts
 import com.example.simcompanion.protocol.PairingState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +110,9 @@ class LinkTestService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watching: Job? = null
 
+    /** The flavor's call-audio route, held while this service runs (nothing in development and lab builds). */
+    private var callAudio: AutoCloseable? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val controller = LinkTestController.get(this)
         val mode = intent?.getStringExtra(EXTRA_MODE)
@@ -133,6 +137,7 @@ class LinkTestService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        if (callAudio == null) callAudio = FlavorCallAudioPorts.attach(applicationContext)
         if (watching == null) {
             // From the state now on: also corrects the text above if the start chose otherwise.
             watching = scope.launch {
@@ -144,6 +149,8 @@ class LinkTestService : Service() {
     }
 
     override fun onDestroy() {
+        callAudio?.close()
+        callAudio = null
         scope.cancel()
         LinkTestController.get(this).stop()
         super.onDestroy()

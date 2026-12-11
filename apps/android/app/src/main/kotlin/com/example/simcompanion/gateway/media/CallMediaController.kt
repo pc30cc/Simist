@@ -1,5 +1,6 @@
 package com.example.simcompanion.gateway.media
 
+import android.content.Context
 import com.example.simcompanion.core.media.MediaSendQueue
 import com.example.simcompanion.core.media.MediaWarmup
 import com.example.simcompanion.gateway.telephony.calls.CallSnapshot
@@ -22,6 +23,12 @@ fun interface CallAudioPortSource {
      * U2: the lab bridge connected or went). The development provider never changes, so by default nothing is called.
      */
     fun observe(listener: () -> Unit): AutoCloseable = AutoCloseable {}
+
+    /**
+     * Runs the flavor's call-audio route while the gateway's link service runs (WS-SELFADB S5-c: the product route
+     * connects to its helper only while held); closing the handle releases it. Nothing to run in development or lab.
+     */
+    fun attach(context: Context): AutoCloseable = AutoCloseable {}
 }
 
 /** Offers one MEDIA channel on the current control session (`L2capGatewayChannels.open(MEDIA, validForMs, handler)`). */
