@@ -29,7 +29,10 @@ class CallAudioRuntimeTest {
 
     @After
     fun tearDown() {
-        ops.channels.forEach { it.hangUp() }
+        ops.channels.forEach {
+            it.deferEnd = false
+            it.hangUp()
+        }
     }
 
     private fun facts(
@@ -131,8 +134,9 @@ class CallAudioRuntimeTest {
         runtime.onWifiChanged(false)
         runtime.onWifiChanged(true)
         ops.outcomes += ops.ready()
-        settle() // the old session is closed and a new one is up before the old link reports its end
+        settle() // the old session is closed and a new one is up; the old link's reader is held until deliverEnd
         assertEquals(CallAudioState.ACTIVE, runtime.snapshot.state)
+        assertEquals(0, loop.pending)
         old.deliverEnd()
         waitUntil("the old link's end reported") { loop.pending > 0 }
         settle()

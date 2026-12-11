@@ -86,7 +86,11 @@ class FakeHelperChannel(hello: HelperMessage.Hello = HELLO) : HelperChannel {
     val sent = CopyOnWriteArrayList<HelperMessage>()
     val closed = AtomicBoolean(false)
 
-    /** When set, a close is not seen by the reader until [deliverEnd] (a late close report). */
+    /**
+     * When set, the reader sees nothing at all, not even a timeout, until [deliverEnd]: the link's reader stays inside
+     * [read] (so it never looks at its own closed flag either) and reports the link's end only after the test says so
+     * (a late close report, at a moment the test chooses).
+     */
     @Volatile var deferEnd = false
 
     init {
@@ -108,9 +112,12 @@ class FakeHelperChannel(hello: HelperMessage.Hello = HELLO) : HelperChannel {
     }
 
     override fun read(timeoutMillis: Long): ByteArray? {
-        val b = incoming.poll(timeoutMillis, TimeUnit.MILLISECONDS) ?: return if (closed.get() && !deferEnd) null else ByteArray(0)
-        if (b === END) return null
-        return b
+        while (true) {
+            val b = incoming.poll(timeoutMillis, TimeUnit.MILLISECONDS)
+            if (b != null) return if (b === END) null else b
+            if (deferEnd) continue
+            return if (closed.get()) null else ByteArray(0)
+        }
     }
 
     override fun write(bytes: ByteArray) {

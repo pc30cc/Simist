@@ -262,8 +262,9 @@ R8 keep rule) on `selfadb` channels only, and both checks extended (`check-lab-i
 `check-release-clean.sh`: every channel's release). **S5-b done (host, 2026-12-11, TR #285):** sealed adb identity
 (key + paired flag + connect pin), own-service NSD finder (API 34 callback, API 33 resolve), `SelfAdbClient` pair/connect
 with the proof, the `pm grant` command, Settings facts + pages; lifecycle `SecureSettingsGranted`; SA35–SA39 caught.
-Left for S5 (in `:callaudio`): **S5-c** the foreground service that runs the lifecycle
-(settings/Wi-Fi observers, boot) and the product `FlavorCallAudioPorts` over `HelperCallBridge`; **S5-d** the
+**S5-c done (host, 2026-12-11, TR #286):** `CallAudioRuntime` + `RouteOps`/`AdbRouteOps` + `CallAudioRoute` (refcounted
+hold, Settings and Wi-Fi observers, boot count, kept outcome, re-enable switch); the link service holds the route;
+product `FlavorCallAudioPorts` + `HelperMediaPort`; SA34, SA40–SA47 caught; CI repairs TR #287. Left for S5: **S5-d** the
 onboarding + call-audio screens (fa/en; the pairing code typed in, or from a notification reply). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
   blocking. Next:

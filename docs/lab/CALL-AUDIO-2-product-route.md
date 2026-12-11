@@ -204,6 +204,37 @@ adb; any custom cryptographic handshake. Telling users to disable Play Protect: 
 - Not built in S5-b: the pairing code from a notification reply moves to S5-d (it is a screen concern); the service
   that runs all this is S5-c.
 
+**S5-c as built (2026-12-11, host).** The route now runs, in `:callaudio`, with the app's port over it:
+
+- **`CallAudioRuntime`** (pure JVM apart from its seams) feeds `CallAudioLifecycle` and carries out its effects
+  through **`RouteOps`** (`AdbRouteOps` on the phone: connect with the paired key, `pm grant` WRITE_SECURE_SETTINGS
+  over that connection when the user's automatic switch is on and the permission is missing, start the helper and wait
+  for its HELLO; write `adb_wifi_enabled = 1` for a re-enable; pair; forget). Every model change happens on one loop
+  thread; every blocking step on a worker. Each connect carries an attempt number: an outcome that arrives after the
+  lifecycle moved on (a Disconnect, a new connect) is closed and never used (a grant it made still counts: it is true
+  of the phone). An old session's late "link closed" report never touches the current session. ACTIVE still comes
+  only from the helper's HELLO; the port (`startCall`) is offered only while ACTIVE; the route a call's helper
+  confirms feeds the capability verdict (owner D41), and the card is `CallAudioCard.of`.
+- **Pairing** runs one at a time through the runtime (PAIRING while it runs; refused while the route is stopped or the
+  phone is unsupported); success connects at once, a wrong code leaves setup open.
+- **`CallAudioRoute`** (Android) starts the runtime from the phone's facts and follows them: the Wireless debugging
+  switch (a `Settings.Global` observer), Wi-Fi (a network callback that counts Wi-Fi without internet, since Wireless
+  debugging needs only the LAN), the user's automatic switch (on by default, kept in private preferences) and the
+  permission. **A phone restart is told apart from an app restart** by `Settings.Global.BOOT_COUNT` against the count
+  kept when the route last reached ACTIVE (an unreadable count never counts as a restart): only after a phone restart
+  does an "off" at start count as the system's, so the app never turns back on a switch the user turned off. The
+  **capability outcome** (one-way or two-way, from a real call) is kept across restarts (`CapabilityProbe.restore`), so a
+  phone that only ever carried one-way audio is not shown as two-way after an app restart; an unpair forgets it.
+- **Who runs it.** The route runs while held: the gateway's link service holds it (through the flavour hook
+  `CallAudioPortSource.attach`, a no-op in development and lab), and the setup screen will (S5-d); the last release
+  ends the helper session and the observers. There is no second foreground service: the link service's
+  `connectedDevice` service is what keeps the process alive while the iPhone is served.
+- **The product port.** `src/productSelfadb` builds the one route of the process (adb key sealed by the Keystore under
+  its own alias `sc_adbkey_wrap_v1`, in a no-backup file), offers `HelperMediaPort` (the app's `CallAudioPort` over the
+  helper's call bridge) only while the helper serves, and tells the media controller only when a port appears or goes.
+- Still not on a product build: the link service itself is declared only in the development and lab manifests, so in
+  the product channels nothing holds the route yet; the product manifest (S6) declares it.
+
 ## 7. Honest status states (the home "call audio" card)
 
 A single state machine drives the card; every state has copy that tells the truth:
