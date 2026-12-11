@@ -198,11 +198,12 @@ callaudio_suite() {
 }
 # WS-SELFADB S5-c/S5-d/S6: the product channels' port over the route, the route's setup screens and pairing
 # notification (`src/productSelfadb`), and the shell as the product app (src/product manifest, the shell's rule, no
-# Developer row); their host tests in the direct channel's unit tests. BLOCKED without the SDK.
+# Developer row), and the Keystore sealer that opens the Keystore on first use (the shell builds the route on the
+# main thread); their host tests in the direct channel's unit tests. BLOCKED without the SDK.
 product_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDirectDebugUnitTest --tests '*HelperMediaPortTest*' --tests '*CallAudio*' \
-      --tests '*ShellLauncherTest*' --tests '*ShellPagesSemanticsTest*' --tests '*ShellSystemBarsTest*' >/dev/null 2>&1 )
+      --tests '*ShellLauncherTest*' --tests '*ShellPagesSemanticsTest*' --tests '*ShellSystemBarsTest*' --tests '*KeystoreSealerTest*' >/dev/null 2>&1 )
 }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
@@ -2394,6 +2395,7 @@ MUTATIONS=(
   "SA57|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/shell/screens/SettingsScreen.kt|        if (facts.developmentScreens) {|        if (true) {|product_suite"
   "SA58|apps/android/app/src/product/AndroidManifest.xml|tools:node=\"remove\" />|tools:node=\"merge\" />|product_suite"
   "SA59|apps/android/app/build.gradle.kts|            val product = flavor in productChannels.keys|            val product = false|product_suite"
+  "SA60|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/KeystoreStorage.kt|    private val keyStore: KeyStore by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }|    private val keyStore: KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }|product_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

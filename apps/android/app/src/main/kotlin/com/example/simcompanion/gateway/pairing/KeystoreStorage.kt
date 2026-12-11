@@ -22,9 +22,11 @@ import javax.crypto.spec.GCMParameterSpec
  * says which, no hardware claim is made). The key needs no user authentication and no unlocked device, because the
  * gateway must serve the companion while its screen is locked; it is not in backups. Sealed form: format byte `1` ||
  * 12-byte IV (chosen by the Keystore) || ciphertext with its 16-byte tag; the associated data names the format.
+ * The Keystore is opened on first use, not when the sealer is made: the product shell builds the call-audio route
+ * (and so its sealer) while it draws the home screen on the main thread, and only the route's own thread reads the key.
  */
 class KeystoreSealer(private val alias: String = "sc_trust_wrap_v1") : RecordSealer {
-    private val keyStore: KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
+    private val keyStore: KeyStore by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }
 
     private fun key(): SecretKey = (keyStore.getKey(alias, null) as? SecretKey) ?: generate(strongBox = true) ?: generate(strongBox = false)!!
 
