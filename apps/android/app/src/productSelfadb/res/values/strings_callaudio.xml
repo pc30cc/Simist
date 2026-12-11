@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The call-audio route's screens and pairing notification (WS-SELFADB S5-d), only in the product channels that carry
+  the route (app/channels.properties = selfadb, D40). English source; Persian beside it (values-fa). Arabic and Turkish
+  fall back to English until their drafts exist (owner D42 asked for fa and en; tools:ignore below says so to lint).
+  Copy rules: docs/product/COPY-RULES.md section 11 (no "works" while G2-MEDIA is open, the pill is "In testing", every
+  step is the person's own, nothing recorded or sent to a server). Keys start with callaudio_, never shell_. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="callaudio_title">Call audio</string>
+    <string name="callaudio_pill_in_testing">In testing</string>
+    <string name="callaudio_testing_note">Not yet checked on your phones. For important calls, talk on this phone for now.</string>
+    <string name="callaudio_continue">Continue</string>
+
+    <string name="callaudio_status_needs_setup">Not set up</string>
+    <string name="callaudio_status_needs_setup_body">Turn on Wireless debugging on this phone and pair 2Tell with it. The steps are below.</string>
+    <string name="callaudio_status_pairing">Pairing with this phone</string>
+    <string name="callaudio_status_pairing_body">2Tell is pairing with this phone\'s Wireless debugging.</string>
+    <string name="callaudio_status_connecting">Getting ready</string>
+    <string name="callaudio_status_connecting_body">2Tell is starting its helper on this phone.</string>
+    <string name="callaudio_status_ready">Ready on this phone</string>
+    <string name="callaudio_status_ready_body">The helper is running. A call\'s sound can pass between this phone and your iPhone.</string>
+    <string name="callaudio_status_one_way">Only one way so far</string>
+    <string name="callaudio_status_one_way_body">On a call, the other person\'s voice reached your iPhone, but your voice could not be sent into the call yet.</string>
+    <string name="callaudio_status_reconnecting">Trying again</string>
+    <string name="callaudio_status_reconnecting_body">The helper stopped. 2Tell is starting it again.</string>
+    <string name="callaudio_status_off_after_restart">Turn Wireless debugging back on</string>
+    <string name="callaudio_status_off_after_restart_body">Android turned Wireless debugging off after a restart or a Wi-Fi change. Turn it on again in Developer options, or let 2Tell do it with the switch below.</string>
+    <string name="callaudio_status_not_supported">Not available on this phone</string>
+    <string name="callaudio_status_no_route_body">On this phone\'s Android version, the helper found no way to reach a call\'s sound.</string>
+    <string name="callaudio_status_android_body">This phone\'s Android version is too old for call audio.</string>
+
+    <string name="callaudio_checklist_header">Setup</string>
+    <string name="callaudio_check_developer">Developer options on</string>
+    <string name="callaudio_check_wireless">Wireless debugging on</string>
+    <string name="callaudio_check_paired">Paired with this phone</string>
+    <string name="callaudio_check_done">Done</string>
+    <string name="callaudio_check_current">Next</string>
+    <string name="callaudio_check_pending">Waiting</string>
+
+    <string name="callaudio_next_header">Next step</string>
+    <string name="callaudio_step_developer_title">Turn on Developer options</string>
+    <string name="callaudio_step_developer_body">In About phone, find Build number (on some phones it is under Software information) and tap it 7 times. Android may ask for your screen lock.</string>
+    <string name="callaudio_step_wireless_title">Turn on Wireless debugging</string>
+    <string name="callaudio_step_wireless_body">Connect this phone to Wi-Fi. Then, in Developer options, turn on Wireless debugging and allow it on this network.</string>
+    <string name="callaudio_step_pair_title">Pair with this phone</string>
+    <string name="callaudio_step_pair_body">In Developer options, open Wireless debugging and tap Pair device with pairing code. Keep that screen open and type the 6-digit code into 2Tell\'s notification.</string>
+    <string name="callaudio_step_pairing_title">Pairing</string>
+    <string name="callaudio_step_pairing_body">Checking the code with this phone.</string>
+    <string name="callaudio_open_about_phone">Open About phone</string>
+    <string name="callaudio_open_developer_options">Open Developer options</string>
+    <string name="callaudio_no_notification">Notifications from 2Tell are off, so the code box cannot appear over Settings. Use split screen instead, or turn on notifications for 2Tell.</string>
+    <string name="callaudio_code_split_screen">Or, with Settings and 2Tell side by side in split screen, type the code here.</string>
+    <string name="callaudio_code_label">Pairing code</string>
+    <string name="callaudio_pair">Pair</string>
+    <string name="callaudio_pair_bad_code">Type the 6 digits the pairing screen shows.</string>
+    <string name="callaudio_pair_no_dialog">The pairing screen is not open. In Wireless debugging, tap Pair device with pairing code, then try again.</string>
+    <string name="callaudio_pair_wrong_code">That code did not match. Check the code on the pairing screen and try again.</string>
+    <string name="callaudio_pair_failed">Pairing did not finish. Try again.</string>
+
+    <string name="callaudio_settings_header">Settings</string>
+    <string name="callaudio_auto_title">Turn Wireless debugging back on by itself</string>
+    <string name="callaudio_auto_on_note">After a restart or a Wi-Fi change, 2Tell turns Wireless debugging back on.</string>
+    <string name="callaudio_auto_pending_note">2Tell gets Android\'s permission for this the next time it starts its helper.</string>
+    <string name="callaudio_auto_off_note">After a restart or a Wi-Fi change, you turn Wireless debugging back on yourself.</string>
+    <string name="callaudio_forget">Forget pairing</string>
+    <string name="callaudio_forget_confirm_title">Forget this pairing?</string>
+    <string name="callaudio_forget_confirm_body">Call audio stops until you pair again. Wireless debugging stays as it is.</string>
+    <string name="callaudio_forget_confirm">Forget</string>
+    <string name="callaudio_cancel">Cancel</string>
+
+    <string name="callaudio_how_header">How call audio works</string>
+    <string name="callaudio_how_helper">2Tell uses Wireless debugging, a developer setting on this phone, to start a small helper that passes a call\'s sound between this phone and your iPhone.</string>
+    <string name="callaudio_how_local">2Tell pairs only with this phone and reaches it from inside the phone. Calls are not recorded, stored or sent to any server.</string>
+    <string name="callaudio_how_switch">You turn Wireless debugging on yourself, and you can turn it off at any time in Developer options; call audio then stops. Android also turns it off after a restart or a Wi-Fi change.</string>
+    <string name="callaudio_how_paired_devices">While Wireless debugging is on, devices that were paired with this phone before can reach it over the same Wi-Fi. Pair only with your own devices.</string>
+
+    <string name="callaudio_notice_channel">Call audio setup</string>
+    <string name="callaudio_notice_title">Pairing code for call audio</string>
+    <string name="callaudio_notice_body">Type the 6-digit code shown under Pair device with pairing code.</string>
+    <string name="callaudio_notice_reply">Type code</string>
+    <string name="callaudio_notice_reply_hint">6-digit code</string>
+    <string name="callaudio_notice_working">Checking the code…</string>
+    <string name="callaudio_notice_paired_title">Paired with this phone</string>
+    <string name="callaudio_notice_paired_body">Open 2Tell to finish setting up call audio.</string>
+</resources>

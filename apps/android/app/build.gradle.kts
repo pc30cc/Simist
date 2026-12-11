@@ -90,13 +90,21 @@ android {
         }
     }
 
-    // Product source sets: src/product for every channel; src/productSelfadb (the route's glue to :callaudio) or
-    // src/productPlain (no route) by the channel's flag. Exactly one FlavorCallAudioPorts per variant.
+    // Product source sets: src/product for every channel; src/productSelfadb (the route's glue to :callaudio, its
+    // screens and strings) or src/productPlain (no route) by the channel's flag. Exactly one FlavorCallAudioPorts per
+    // variant. A source set has one manifest, so the route's manifest (the pairing-code receiver) goes on the channel's
+    // debug and release source sets, and the channel's own (src/product, the product shell; S6) stays free for them all.
     for ((channel, selfAdb) in productChannels) {
         sourceSets.getByName(channel) {
             kotlin.srcDir("src/product/kotlin")
             res.srcDir("src/product/res")
             kotlin.srcDir(if (selfAdb) "src/productSelfadb/kotlin" else "src/productPlain/kotlin")
+            if (selfAdb) res.srcDir("src/productSelfadb/res")
+        }
+        if (selfAdb) {
+            for (buildType in listOf("Debug", "Release")) {
+                sourceSets.maybeCreate("$channel$buildType").manifest.srcFile("src/productSelfadb/AndroidManifest.xml")
+            }
         }
         // Host tests of that glue run in the channel's unit tests (CI: testDirectDebugUnitTest).
         if (selfAdb) sourceSets.getByName("test${channel.replaceFirstChar { it.uppercase() }}").kotlin.srcDir("src/testProductSelfadb/kotlin")

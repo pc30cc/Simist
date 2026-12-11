@@ -178,5 +178,41 @@ used word for word, in English or translated directly, and they go on the `check
   Simplified Chinese, the same entry read the Chinese drafts (在 iPhone 上 with 接听). The rest of a translation's wording
   is the native reviewer's.
 - `scripts/check-shell-ui.sh` (U6 Compose, U7 SwiftUI): no literal `Text("…")` in shell views (every text comes from
-  the table) and the RTL token patterns of `D17-UI-PLAN.md` section 5.
+  the table) and the RTL token patterns of `D17-UI-PLAN.md` section 5; since S5-d also the call-audio route's screens
+  in `app/src/productSelfadb` (section 11). Their strings are outside `scripts/check-l10n.py` (not `shell_` keys); their
+  tests check what they say.
 - A person's review of the English copy and a native review per language before anything leaves the debug preview.
+
+## 11. The call-audio route's screens (WS-SELFADB S5-d)
+The product channels that carry the self-ADB call-audio route (`app/channels.properties` = `selfadb`, owner decisions
+D39, D40) show its own row on Welcome and Home and a page behind it, in place of the "Not yet" row that every other build
+keeps (`ShellAvailability.callAudio`). Strings: `app/src/productSelfadb/res/values{,-fa}/strings_callaudio.xml`
+(English source, Persian draft; Arabic and Turkish fall back to English until drafted, owner D42 asked for fa and en).
+Rules, all pinned by `CallAudioSetupPresenterTest` and `CallAudioPageTest`:
+- **The pill is "In testing" on every status, never "Works".** G2-MEDIA is open (`docs/GATES.md`): the route is built
+  and host-tested, not proven on the owner's phones. The status card always adds "Not yet checked on your phones. For
+  important calls, talk on this phone for now." (section 2's "say instead"). The pill changes only with the gate, in
+  the same commit as its test.
+- **"Ready on this phone" only while the helper serves** (`CallAudioCard.Active`, the lifecycle's ACTIVE after the
+  helper's HELLO). A phone where a real call went one way only reads "Only one way so far", never "Ready"; a phone the
+  helper reports as unable reads "Not available on this phone" with the reason (no route offered, or Android too old).
+  The words come from `CallAudioCard` one to one (CALL-AUDIO-2 §7); no screen derives a status of its own.
+- **Every setup step is the person's own** (ADR-0011 R9, D39): a button opens a Settings page (About phone, Developer
+  options) and nothing else; no text says the app turned a switch on for the first time. Settings pages are described,
+  not quoted in Persian, because their names differ between phones.
+- **The disclosure comes first.** Before any pairing, the page shows "How call audio works" with Continue before the
+  steps: it uses Wireless debugging, a developer setting, to start a helper on this phone; it pairs only with this phone
+  and reaches it from inside the phone; calls are not recorded, stored or sent to any server; the person turns
+  Wireless debugging on and can turn it off at any time (call audio then stops), and Android turns it off after a
+  restart or a Wi-Fi change; devices paired with the phone before can reach it on the same Wi-Fi while it is on, so pair
+  only with your own devices. The same list stays at the bottom of the page afterwards.
+- **The re-enable switch says what it does now.** On, with Android's permission: "turns Wireless debugging back on";
+  on, before the permission was granted over the route: "gets Android's permission for this the next time it starts
+  its helper"; off: "you turn it back on yourself". Default on (owner D39 decision on reboot re-enable, with an off
+  switch).
+- **Forget pairing asks first** and says that call audio stops until paired again and Wireless debugging stays as it is.
+- **The pairing notification** ("Pairing code for call audio", a reply box "6-digit code") is the only notification on
+  its channel; its answers are the page's pairing answers (wrong code, pairing screen not open, not six digits,
+  did not finish) and, once paired, "Open 2Tell to finish setting up call audio". It never shows the typed code back.
+- Section 2 applies in full: no "full calling", no "talk on your iPhone", no "secure" or "encrypted", no "connected" as
+  a status word.

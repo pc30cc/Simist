@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT 2026-12-11, machine-drafted for WS-SELFADB S5-d, NEEDS NATIVE REVIEW (fa)
+  Persian of values/strings_callaudio.xml (letters ی and ک). Settings pages are described, not quoted: their Persian
+  names differ between phones and Android versions. A value never starts with a Latin word (2Tell, Android, iPhone):
+  the sentence starts with a Persian word instead (docs/l10n/STYLE.md section 1). -->
+<resources>
+    <string name="callaudio_title">صدای تماس</string>
+    <string name="callaudio_pill_in_testing">در حال آزمایش</string>
+    <string name="callaudio_testing_note">هنوز روی گوشی‌های شما بررسی نشده است. فعلاً برای تماس‌های مهم با همین گوشی صحبت کنید.</string>
+    <string name="callaudio_continue">ادامه</string>
+
+    <string name="callaudio_status_needs_setup">راه‌اندازی نشده</string>
+    <string name="callaudio_status_needs_setup_body">اشکال‌زدایی بی‌سیم را روی همین گوشی روشن کنید و برنامهٔ 2Tell را با آن جفت کنید. مراحل در پایین آمده است.</string>
+    <string name="callaudio_status_pairing">در حال جفت شدن با همین گوشی</string>
+    <string name="callaudio_status_pairing_body">برنامهٔ 2Tell در حال جفت شدن با اشکال‌زدایی بی‌سیم این گوشی است.</string>
+    <string name="callaudio_status_connecting">در حال آماده شدن</string>
+    <string name="callaudio_status_connecting_body">برنامهٔ 2Tell در حال راه‌اندازی برنامهٔ کمکی خود روی این گوشی است.</string>
+    <string name="callaudio_status_ready">روی این گوشی آماده است</string>
+    <string name="callaudio_status_ready_body">برنامهٔ کمکی در حال اجراست. صدای تماس می‌تواند بین این گوشی و iPhone شما جابه‌جا شود.</string>
+    <string name="callaudio_status_one_way">فعلاً فقط یک طرفه</string>
+    <string name="callaudio_status_one_way_body">در یک تماس، صدای طرف مقابل به iPhone شما رسید، اما هنوز نتوانستیم صدای شما را به تماس بفرستیم.</string>
+    <string name="callaudio_status_reconnecting">در حال تلاش دوباره</string>
+    <string name="callaudio_status_reconnecting_body">برنامهٔ کمکی متوقف شد. برنامهٔ 2Tell دوباره آن را راه می‌اندازد.</string>
+    <string name="callaudio_status_off_after_restart">اشکال‌زدایی بی‌سیم را دوباره روشن کنید</string>
+    <string name="callaudio_status_off_after_restart_body">بعد از خاموش و روشن شدن گوشی یا عوض شدن وای‌فای، Android اشکال‌زدایی بی‌سیم را خاموش کرد. آن را در گزینه‌های برنامه‌نویسان دوباره روشن کنید، یا با کلید پایین بگذارید برنامهٔ 2Tell این کار را بکند.</string>
+    <string name="callaudio_status_not_supported">روی این گوشی در دسترس نیست</string>
+    <string name="callaudio_status_no_route_body">روی نسخهٔ Android این گوشی، برنامهٔ کمکی راهی برای رسیدن به صدای تماس پیدا نکرد.</string>
+    <string name="callaudio_status_android_body">نسخهٔ Android این گوشی برای صدای تماس خیلی قدیمی است.</string>
+
+    <string name="callaudio_checklist_header">راه‌اندازی</string>
+    <string name="callaudio_check_developer">گزینه‌های برنامه‌نویسان روشن است</string>
+    <string name="callaudio_check_wireless">اشکال‌زدایی بی‌سیم روشن است</string>
+    <string name="callaudio_check_paired">با همین گوشی جفت شده است</string>
+    <string name="callaudio_check_done">انجام شد</string>
+    <string name="callaudio_check_current">کار بعدی</string>
+    <string name="callaudio_check_pending">در انتظار</string>
+
+    <string name="callaudio_next_header">کار بعدی</string>
+    <string name="callaudio_step_developer_title">گزینه‌های برنامه‌نویسان را روشن کنید</string>
+    <string name="callaudio_step_developer_body">در صفحهٔ «دربارهٔ تلفن»، شمارهٔ ساخت را پیدا کنید (در بعضی گوشی‌ها زیر اطلاعات نرم‌افزار است) و ۷ بار روی آن بزنید. ممکن است گوشی قفل صفحه را از شما بخواهد.</string>
+    <string name="callaudio_step_wireless_title">اشکال‌زدایی بی‌سیم را روشن کنید</string>
+    <string name="callaudio_step_wireless_body">این گوشی را به وای‌فای وصل کنید. بعد در گزینه‌های برنامه‌نویسان، اشکال‌زدایی بی‌سیم را روشن کنید و اجازه بدهید روی این شبکه کار کند.</string>
+    <string name="callaudio_step_pair_title">با همین گوشی جفت کنید</string>
+    <string name="callaudio_step_pair_body">در گزینه‌های برنامه‌نویسان، اشکال‌زدایی بی‌سیم را باز کنید و گزینهٔ جفت کردن دستگاه با کد را بزنید. آن صفحه را باز نگه دارید و کد ۶ رقمی را در اعلان برنامهٔ 2Tell بنویسید.</string>
+    <string name="callaudio_step_pairing_title">در حال جفت شدن</string>
+    <string name="callaudio_step_pairing_body">در حال بررسی کد با همین گوشی.</string>
+    <string name="callaudio_open_about_phone">باز کردن دربارهٔ تلفن</string>
+    <string name="callaudio_open_developer_options">باز کردن گزینه‌های برنامه‌نویسان</string>
+    <string name="callaudio_no_notification">اعلان‌های برنامهٔ 2Tell خاموش است، پس جای نوشتن کد نمی‌تواند روی تنظیمات بیاید. به‌جای آن از صفحهٔ دوتکه استفاده کنید، یا اعلان‌های برنامهٔ 2Tell را روشن کنید.</string>
+    <string name="callaudio_code_split_screen">یا وقتی تنظیمات و برنامهٔ 2Tell در صفحهٔ دوتکه کنار هم هستند، کد را همین‌جا بنویسید.</string>
+    <string name="callaudio_code_label">کد جفت کردن</string>
+    <string name="callaudio_pair">جفت کردن</string>
+    <string name="callaudio_pair_bad_code">همان ۶ رقمی را بنویسید که صفحهٔ جفت کردن نشان می‌دهد.</string>
+    <string name="callaudio_pair_no_dialog">صفحهٔ جفت کردن باز نیست. در اشکال‌زدایی بی‌سیم، گزینهٔ جفت کردن دستگاه با کد را بزنید و دوباره امتحان کنید.</string>
+    <string name="callaudio_pair_wrong_code">این کد درست نبود. کد صفحهٔ جفت کردن را دوباره نگاه کنید و دوباره امتحان کنید.</string>
+    <string name="callaudio_pair_failed">جفت کردن تمام نشد. دوباره امتحان کنید.</string>
+
+    <string name="callaudio_settings_header">تنظیمات</string>
+    <string name="callaudio_auto_title">روشن کردن خودکار اشکال‌زدایی بی‌سیم</string>
+    <string name="callaudio_auto_on_note">بعد از خاموش و روشن شدن گوشی یا عوض شدن وای‌فای، برنامهٔ 2Tell اشکال‌زدایی بی‌سیم را دوباره روشن می‌کند.</string>
+    <string name="callaudio_auto_pending_note">دفعهٔ بعد که برنامهٔ 2Tell برنامهٔ کمکی را راه بیندازد، اجازهٔ این کار را از Android می‌گیرد.</string>
+    <string name="callaudio_auto_off_note">بعد از خاموش و روشن شدن گوشی یا عوض شدن وای‌فای، خودتان اشکال‌زدایی بی‌سیم را دوباره روشن می‌کنید.</string>
+    <string name="callaudio_forget">فراموش کردن جفت</string>
+    <string name="callaudio_forget_confirm_title">این جفت فراموش شود؟</string>
+    <string name="callaudio_forget_confirm_body">صدای تماس تا جفت کردن دوباره متوقف می‌شود. اشکال‌زدایی بی‌سیم همان‌طور که هست می‌ماند.</string>
+    <string name="callaudio_forget_confirm">فراموش کن</string>
+    <string name="callaudio_cancel">لغو</string>
+
+    <string name="callaudio_how_header">صدای تماس چطور کار می‌کند</string>
+    <string name="callaudio_how_helper">برنامهٔ 2Tell از اشکال‌زدایی بی‌سیم، که یکی از تنظیمات برنامه‌نویسان روی همین گوشی است، استفاده می‌کند تا یک برنامهٔ کمکی کوچک را اجرا کند. این برنامهٔ کمکی صدای تماس را بین این گوشی و iPhone شما جابه‌جا می‌کند.</string>
+    <string name="callaudio_how_local">برنامهٔ 2Tell فقط با همین گوشی جفت می‌شود و از درون همین گوشی به آن می‌رسد. تماس‌ها ضبط نمی‌شوند، نگه داشته نمی‌شوند و به هیچ سروری فرستاده نمی‌شوند.</string>
+    <string name="callaudio_how_switch">اشکال‌زدایی بی‌سیم را خودتان روشن می‌کنید و هر وقت بخواهید می‌توانید آن را در گزینه‌های برنامه‌نویسان خاموش کنید؛ آن وقت صدای تماس متوقف می‌شود. گوشی هم بعد از خاموش و روشن شدن یا عوض شدن وای‌فای آن را خاموش می‌کند.</string>
+    <string name="callaudio_how_paired_devices">تا وقتی اشکال‌زدایی بی‌سیم روشن است، دستگاه‌هایی که قبلاً با این گوشی جفت شده‌اند می‌توانند از راه همان وای‌فای به آن برسند. فقط با دستگاه‌های خودتان جفت کنید.</string>
+
+    <string name="callaudio_notice_channel">راه‌اندازی صدای تماس</string>
+    <string name="callaudio_notice_title">کد جفت کردن برای صدای تماس</string>
+    <string name="callaudio_notice_body">کد ۶ رقمی‌ای را بنویسید که زیر گزینهٔ جفت کردن دستگاه با کد نشان داده می‌شود.</string>
+    <string name="callaudio_notice_reply">نوشتن کد</string>
+    <string name="callaudio_notice_reply_hint">کد ۶ رقمی</string>
+    <string name="callaudio_notice_working">در حال بررسی کد…</string>
+    <string name="callaudio_notice_paired_title">با همین گوشی جفت شد</string>
+    <string name="callaudio_notice_paired_body">برای تمام کردن راه‌اندازی صدای تماس، برنامهٔ 2Tell را باز کنید.</string>
+</resources>

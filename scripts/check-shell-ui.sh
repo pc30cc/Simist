@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Shell-UI lint (D17, owner decision D21; docs/product/D17-UI-PLAN.md section 5 "RTL", docs/product/COPY-RULES.md
 # section 10). Step U6: the gateway's Compose shell (gateway/shell/**, gateway/ui/components/**,
-# gateway/ui/theme/Shell*.kt under apps/android/app/src/main/kotlin/com/example/simcompanion). Outside comments it fails
-# on:
+# gateway/ui/theme/Shell*.kt under apps/android/app/src/main/kotlin/com/example/simcompanion, and the call-audio
+# route's screens gateway/callaudio/** under app/src/productSelfadb/kotlin/com/example/simcompanion, WS-SELFADB S5-d).
+# Outside comments it fails on:
 #   - a literal text passed to a call that shows text: any argument of `Text(`, of the shell's own components
 #     (ShellButton, SectionHeader, StatusLabel, ShellRow, UnavailableRow, BodyText, ShellPage, TopBarIcon since D37's
 #     Material 3 shell; PrimaryGradientButton, SecondaryButton, StatusPill, SetupStepChip, CardTitle, Fact of the D21
@@ -84,7 +85,10 @@ import sys
 import tempfile
 
 KOTLIN = "apps/android/app/src/main/kotlin/com/example/simcompanion/gateway"
-SCOPE = [f"{KOTLIN}/shell/**/*.kt", f"{KOTLIN}/ui/components/**/*.kt", f"{KOTLIN}/ui/theme/Shell*.kt"]
+# The call-audio route's screens (WS-SELFADB S5-d) live in the product channels' own source set, under the same rules.
+PRODUCT = "apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway"
+SCOPE = [f"{KOTLIN}/shell/**/*.kt", f"{KOTLIN}/ui/components/**/*.kt", f"{KOTLIN}/ui/theme/Shell*.kt",
+         f"{PRODUCT}/callaudio/**/*.kt"]
 
 # Calls whose arguments are shown or read out as text: Compose's Text and the shell's own components (their String
 # parameters are titles, labels, reasons and descriptions). QrCard is left out: its text is the pairing payload.
@@ -352,6 +356,15 @@ def kotlin_self_test():
             hit = any(rel in msg for _, msg in findings(base)[1])
             if hit != read:
                 print(f"SELF-TEST FAIL: {rel} {'not ' if read else ''}checked"); ok = False
+            p.unlink()
+        # The product channels' call-audio screens are read; the rest of that source set is not.
+        for rel, read in [("callaudio/Page.kt", True), ("media/Port.kt", False)]:
+            p = base / PRODUCT / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('package x\nfun g() { Text("Linked") }\n', encoding="utf-8")
+            hit = any(rel in msg for _, msg in findings(base)[1])
+            if hit != read:
+                print(f"SELF-TEST FAIL: {PRODUCT}/{rel} {'not ' if read else ''}checked"); ok = False
             p.unlink()
     failing = len(FAILING) + len(LITERAL_FAILING) + 1
     passing = len(PASSING) + len(LITERAL_PASSING) + len(EXTRA_PASSING) + 1

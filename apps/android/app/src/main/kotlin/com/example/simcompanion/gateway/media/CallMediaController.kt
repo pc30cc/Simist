@@ -29,6 +29,9 @@ fun interface CallAudioPortSource {
      * connects to its helper only while held); closing the handle releases it. Nothing to run in development or lab.
      */
     fun attach(context: Context): AutoCloseable = AutoCloseable {}
+
+    /** The route's screens for the shell (WS-SELFADB S5-d); null where the flavor has no route to set up. */
+    val setupUi: CallAudioSetupUi? get() = null
 }
 
 /** Offers one MEDIA channel on the current control session (`L2capGatewayChannels.open(MEDIA, validForMs, handler)`). */

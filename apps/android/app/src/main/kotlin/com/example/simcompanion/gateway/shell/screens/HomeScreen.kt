@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.simcompanion.gateway.R
+import com.example.simcompanion.gateway.media.CallAudioSetupUi
 import com.example.simcompanion.gateway.shell.ShellActions
 import com.example.simcompanion.gateway.shell.ShellFacts
 import com.example.simcompanion.gateway.shell.model.DeviceCardPresenter
@@ -60,7 +61,13 @@ import com.example.simcompanion.protocol.PairingState
  * screen is not kept on. Settings sits in the top bar.
  */
 @Composable
-fun HomeScreen(facts: ShellFacts, actions: ShellActions, onSettings: () -> Unit, onShowPairing: () -> Unit) {
+fun HomeScreen(
+    facts: ShellFacts,
+    actions: ShellActions,
+    onSettings: () -> Unit,
+    onShowPairing: () -> Unit,
+    onCallAudio: () -> Unit = {},
+) {
     val status = facts.status
     ShellPage(
         title = stringResource(GatewaySetupFlow.Step.HOME.title),
@@ -72,7 +79,7 @@ fun HomeScreen(facts: ShellFacts, actions: ShellActions, onSettings: () -> Unit,
         PhoneGroup(facts, actions)
         SimSection(facts, actions)
         FeaturesSection(facts, actions)
-        CallAudioSection()
+        CallAudioSection(facts.callAudio, onCallAudio)
         ShellButton(stringResource(R.string.shell_refresh), actions.refresh, style = ShellButtonStyle.OUTLINED)
     }
 }
@@ -306,12 +313,14 @@ private fun FeatureRow(row: ServedFeatures.Row, facts: ShellFacts, actions: Shel
 }
 
 /**
- * Call audio (required status, spec section 14): not available through the iPhone while G2-MEDIA is open; calls from
- * the iPhone use this phone's own earpiece or speaker. One list row: the title, "Not yet", what happens instead and a
- * short why; no switch ([ShellAvailability.callAudio]).
+ * Call audio (required status, spec section 14). In a build without the route ([ui] null): not available through the
+ * iPhone while G2-MEDIA is open; calls from the iPhone use this phone's own earpiece or speaker. One list row: the
+ * title, "Not yet", what happens instead and a short why; no switch ([ShellAvailability.callAudio]). In a build that
+ * carries the route (WS-SELFADB S5-d), the route's own row ([CallAudioSetupUi.HomeRow]), which opens its page.
  */
 @Composable
-internal fun CallAudioSection() {
+internal fun CallAudioSection(ui: CallAudioSetupUi? = null, onOpen: () -> Unit = {}) {
+    if (ui != null) return ui.HomeRow(onOpen)
     ShellGroup(1) { _, shapes ->
         ShellRow(title = stringResource(R.string.shell_card_call_audio), shapes = shapes, icon = R.drawable.ic_shell_speaker) {
             StatusLabel(stringResource(ShellAvailability.callAudio.pill), StatusTone.of(ShellAvailability.callAudio))

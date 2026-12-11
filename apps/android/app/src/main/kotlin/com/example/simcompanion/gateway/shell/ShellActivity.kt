@@ -31,6 +31,7 @@ import com.example.simcompanion.gateway.PlatformFactsCollector
 import com.example.simcompanion.gateway.link.LinkTestController
 import com.example.simcompanion.gateway.link.LinkTestService
 import com.example.simcompanion.gateway.link.PairingLauncher
+import com.example.simcompanion.gateway.media.FlavorCallAudioPorts
 import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.gateway.shell.model.GatewayStatus
 import com.example.simcompanion.gateway.shell.model.PermissionChecklist
@@ -167,6 +168,7 @@ class ShellActivity : ComponentActivity() {
                 languageChoice = e.languageChoice,
                 versionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE,
+                callAudio = FlavorCallAudioPorts.setupUi,
             )
             ShellTheme {
                 ShellApp(facts, actions) {

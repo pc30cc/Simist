@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.simcompanion.gateway.link.LinkTestController
+import com.example.simcompanion.gateway.media.CallAudioSetupUi
 import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.gateway.shell.model.GatewaySetupFlow
 import com.example.simcompanion.gateway.shell.model.GatewayStatus
@@ -54,6 +55,11 @@ data class ShellFacts(
     val languageChoice: ShellLanguage? = null,
     val versionName: String = "",
     val versionCode: Int = 0,
+    /**
+     * The call-audio route's screens (`FlavorCallAudioPorts.setupUi`, WS-SELFADB S5-d): null in a build without the
+     * route, where Welcome and Home keep the "Not yet" call-audio row.
+     */
+    val callAudio: CallAudioSetupUi? = null,
 ) {
     val nearbyGranted: Boolean get() = PermissionChecklist.requiredGranted(PermissionChecklist.Step.NEARBY, permissions.granted)
 
@@ -98,14 +104,16 @@ class ShellActions(
 )
 
 /**
- * Where the shell is: a setup step (Welcome and Home included), Settings, the licences or Diagnostics. Settings and its
- * pages remember the step Settings was opened from ([from]: Welcome or Home), so Back returns there.
+ * Where the shell is: a setup step (Welcome and Home included), Settings, the licences, Diagnostics or the call-audio
+ * page. Settings and its pages remember the step Settings was opened from ([from]: Welcome or Home), so Back returns
+ * there; the call-audio page remembers the step it was opened from the same way.
  */
 sealed interface ShellRoute {
     data class Setup(val step: GatewaySetupFlow.Step) : ShellRoute
     data class Settings(val from: GatewaySetupFlow.Step) : ShellRoute
     data class Licences(val from: GatewaySetupFlow.Step) : ShellRoute
     data class Diagnostics(val from: GatewaySetupFlow.Step) : ShellRoute
+    data class CallAudio(val from: GatewaySetupFlow.Step) : ShellRoute
 
     companion object {
         /** Kept across a recreation (saved state); never stored anywhere else, so every new start begins afresh. */
@@ -116,6 +124,7 @@ sealed interface ShellRoute {
                     is Settings -> "settings:${it.from.name}"
                     is Licences -> "licences:${it.from.name}"
                     is Diagnostics -> "diagnostics:${it.from.name}"
+                    is CallAudio -> "callaudio:${it.from.name}"
                 }
             },
             restore = { s ->
@@ -128,6 +137,7 @@ sealed interface ShellRoute {
                         "settings" -> Settings(step)
                         "licences" -> Licences(step)
                         "diagnostics" -> Diagnostics(step)
+                        "callaudio" -> CallAudio(step)
                         else -> null
                     }
                 }
@@ -141,7 +151,9 @@ sealed interface ShellRoute {
  * Home, any other on Welcome ([GatewaySetupFlow.start]). A pairing that completes moves the Pair step on to Paired, one
  * that is lost moves Paired back to Pair ([GatewaySetupFlow.settle]). Back walks the setup back ([GatewaySetupFlow.back])
  * and leaves the shell from Welcome and Home; Settings goes back to the step it was opened from (Welcome or Home, so an
- * unpaired phone is not dropped on Home outside the setup), its pages to Settings.
+ * unpaired phone is not dropped on Home outside the setup), its pages to Settings. The call-audio page (only in a build
+ * that carries the route, [ShellFacts.callAudio]) goes back to the step it was opened from; restored in a build without
+ * the route, it goes straight back there.
  */
 @Composable
 fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable () -> Unit = {}) {
@@ -166,12 +178,17 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
         route = ShellRoute.Settings(from)
     }
 
+    fun callAudio(from: GatewaySetupFlow.Step) {
+        route = ShellRoute.CallAudio(from)
+    }
+
     BackHandler {
         when (val r = shown) {
             is ShellRoute.Setup -> GatewaySetupFlow.back(r.step, facts.setup)?.let(::go) ?: actions.leave()
             is ShellRoute.Settings -> go(r.from)
             is ShellRoute.Licences -> settings(r.from)
             is ShellRoute.Diagnostics -> settings(r.from)
+            is ShellRoute.CallAudio -> go(r.from)
         }
     }
 
@@ -179,7 +196,12 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
 
     when (shown) {
         is ShellRoute.Setup -> when (val step = shown.step) {
-            GatewaySetupFlow.Step.WELCOME -> WelcomeScreen(onStart = { next(step) }, onSettings = { settings(step) })
+            GatewaySetupFlow.Step.WELCOME -> WelcomeScreen(
+                onStart = { next(step) },
+                onSettings = { settings(step) },
+                callAudio = facts.callAudio,
+                onCallAudio = { callAudio(step) },
+            )
             GatewaySetupFlow.Step.NEARBY -> NearbyStep(facts, actions, onBack = back(step), onNext = { next(step) })
             GatewaySetupFlow.Step.BLUETOOTH -> BluetoothStep(facts, actions, onBack = back(step), onNext = { next(step) })
             GatewaySetupFlow.Step.PAIR -> PairStep(facts, actions, onBack = back(step))
@@ -190,6 +212,7 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
                 facts, actions,
                 onSettings = { settings(step) },
                 onShowPairing = { go(GatewaySetupFlow.Step.PAIR) },
+                onCallAudio = { callAudio(step) },
             )
         }
         is ShellRoute.Settings -> SettingsScreen(
@@ -200,5 +223,9 @@ fun ShellApp(facts: ShellFacts, actions: ShellActions, diagnostics: @Composable 
         )
         is ShellRoute.Licences -> LicencesScreen(onBack = { settings(shown.from) })
         is ShellRoute.Diagnostics -> DiagnosticsPage(onBack = { settings(shown.from) }, content = diagnostics)
+        is ShellRoute.CallAudio -> {
+            val ui = facts.callAudio
+            if (ui != null) ui.Page(onBack = { go(shown.from) }) else SideEffect { go(shown.from) }
+        }
     }
 }

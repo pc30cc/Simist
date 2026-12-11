@@ -1,14 +1,20 @@
 package com.example.simcompanion.gateway.shell
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.semantics.SemanticsProperties
 import com.example.simcompanion.gateway.R
 import com.example.simcompanion.gateway.link.LinkTestController
+import com.example.simcompanion.gateway.media.CallAudioSetupUi
 import com.example.simcompanion.gateway.pairing.GatewayPairing
 import com.example.simcompanion.gateway.shell.model.GatewaySetupFlow
 import com.example.simcompanion.gateway.shell.model.PermissionChecklist
+import com.example.simcompanion.gateway.shell.screens.ShellPage
+import com.example.simcompanion.gateway.ui.components.ShellButton
 import com.example.simcompanion.protocol.PairingState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -100,13 +106,67 @@ class ShellNavigationTest {
         val scope = SaverScope { true }
         val routes = GatewaySetupFlow.Step.entries.map { ShellRoute.Setup(it) } +
             listOf(GatewaySetupFlow.Step.WELCOME, GatewaySetupFlow.Step.HOME).flatMap {
-                listOf(ShellRoute.Settings(it), ShellRoute.Licences(it), ShellRoute.Diagnostics(it))
+                listOf(ShellRoute.Settings(it), ShellRoute.Licences(it), ShellRoute.Diagnostics(it), ShellRoute.CallAudio(it))
             }
         for (route in routes) {
             val saved = with(ShellRoute.saver) { scope.save(route) }!!
             assertEquals(saved, route, ShellRoute.saver.restore(saved))
         }
+        assertEquals("callaudio:HOME", with(ShellRoute.saver) { scope.save(ShellRoute.CallAudio(GatewaySetupFlow.Step.HOME)) })
         assertEquals(null, ShellRoute.saver.restore("settings"))
         assertEquals(null, ShellRoute.saver.restore("settings:NOWHERE"))
+    }
+
+    /** A stand-in for the route's screens: a row that opens the page, and a page with its own title and Back. */
+    private class FakeCallAudio(private val row: String, private val page: String) : CallAudioSetupUi {
+        @Composable
+        override fun HomeRow(onOpen: () -> Unit) {
+            ShellButton(row, onOpen)
+        }
+
+        @Composable
+        override fun Page(onBack: () -> Unit) {
+            ShellPage(title = page, onBack = onBack) {}
+        }
+    }
+
+    @Test
+    fun aBuildWithTheRouteShowsItsRowInsteadOfNotYetAndItsPageGoesBack() {
+        val ui = FakeCallAudio("route row", "route page")
+        val r = ShellRender { ShellApp(paired.copy(callAudio = ui), actions) }
+        assertEquals(s(R.string.shell_home_title), title(r))
+        val texts = r.nodes().flatMap { it.texts() }
+        assertTrue("the route's row is on Home", "route row" in texts)
+        assertFalse("no Not yet row beside it", s(R.string.shell_call_audio_body) in texts)
+        r.tap(r.clickables().first { "route row" in it.texts() })
+        r.layout()
+        assertEquals("route page", title(r))
+        systemBack(r)
+        assertEquals(s(R.string.shell_home_title), title(r))
+        r.tap(r.clickables().first { "route row" in it.texts() })
+        r.layout()
+        tapDescribed(r, R.string.shell_back)
+        assertEquals(s(R.string.shell_home_title), title(r))
+        assertEquals(0, leaves)
+    }
+
+    @Test
+    fun welcomeShowsTheRouteRowTooAndItsPageGoesBackToWelcome() {
+        val ui = FakeCallAudio("route row", "route page")
+        val r = ShellRender { ShellApp(unpaired.copy(callAudio = ui), actions) }
+        assertEquals(s(R.string.shell_welcome_title), title(r))
+        assertFalse(s(R.string.shell_call_audio_body) in r.nodes().flatMap { it.texts() })
+        r.tap(r.clickables().first { "route row" in it.texts() })
+        r.layout()
+        assertEquals("route page", title(r))
+        systemBack(r)
+        assertEquals(s(R.string.shell_welcome_title), title(r))
+    }
+
+    @Test
+    fun aBuildWithoutTheRouteKeepsItsNotYetRow() {
+        val r = ShellRender { ShellApp(paired, actions) }
+        assertTrue(s(R.string.shell_call_audio_body) in r.nodes().flatMap { it.texts() })
+        assertEquals(ShellRoute.CallAudio(GatewaySetupFlow.Step.HOME), ShellRoute.saver.restore("callaudio:HOME"))
     }
 }

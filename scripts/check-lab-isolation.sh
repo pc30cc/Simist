@@ -14,11 +14,13 @@
 # §6 component 8), each checked against its line in that file:
 #  - every product release variant: no lab classes (either lab package) on its runtime classpath or in its dex;
 #  - a `plain` channel is as clean as development: none of the self-ADB route (:callaudio, :prodhelper, :selfadb on the
-#    runtime classpath; their packages, `app_process` or the hidden call-audio names in the dex) and none of the
+#    runtime classpath; their packages, the app's own setup screens and pairing receiver (gateway/callaudio, S5-d),
+#    `app_process` or the hidden call-audio names in the dex) and none of the
 #    route's permissions (INTERNET, ACCESS_LOCAL_NETWORK, WRITE_SECURE_SETTINGS);
 #  - a `selfadb` channel carries the route: :callaudio/:prodhelper/:selfadb on its runtime classpath, the helper's entry
 #    point ProductHelperMain kept by name in its release dex (app_process loads it by name), and INTERNET and
-#    WRITE_SECURE_SETTINGS declared; its debug APK (no R8) holds all three packages and `app_process` (positive control);
+#    WRITE_SECURE_SETTINGS declared; its debug APK (no R8) holds all three packages, the setup screens' package and
+#    `app_process` (positive control);
 #  - the toggle (negative control, skipped with --no-toggle): one `selfadb` channel is rebuilt with
 #    -Psc.selfadb.off=<channel> and must then pass every `plain` rule, so dropping the route from a channel whose store
 #    review requires it leaves nothing of it behind.
@@ -102,6 +104,7 @@ PATTERNS=(
   'Lcom/example/simcompanion/callaudio/'
   'Lcom/example/simcompanion/prodhelper/'
   'Lcom/example/simcompanion/selfadb/'
+  'Lcom/example/simcompanion/gateway/callaudio/'
 )
 # In a `selfadb` channel only the lab is forbidden.
 LAB_PATTERNS=(
@@ -238,9 +241,9 @@ if [ -n "$ROUTE_DEBUG" ]; then
   if [ -z "$apk" ]; then
     echo "  FAIL: no apk for $ROUTE_DEBUG (route positive control)"; fail=1
   else
-    echo "positive control $ROUTE_DEBUG (no R8): the route's packages and app_process"
+    echo "positive control $ROUTE_DEBUG (no R8): the route's packages, its setup screens and app_process"
     dex_lacks "$apk" "$ROUTE_DEBUG" 'Lcom/example/simcompanion/callaudio/' 'Lcom/example/simcompanion/prodhelper/' \
-      'Lcom/example/simcompanion/selfadb/' 'app_process' || fail=1
+      'Lcom/example/simcompanion/selfadb/' 'Lcom/example/simcompanion/gateway/callaudio/' 'app_process' || fail=1
     scan_apk "$apk" "$ROUTE_DEBUG" "${LAB_PATTERNS[@]}" || fail=1
   fi
 fi

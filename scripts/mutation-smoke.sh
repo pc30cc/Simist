@@ -196,11 +196,11 @@ callaudio_suite() {
   [[ -n "$SDK" ]] || return 3
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :callaudio:testDebugUnitTest >/dev/null 2>&1 )
 }
-# WS-SELFADB S5-c: the product channels' port over the route (`src/productSelfadb`, its host test in the direct
-# channel's unit tests). BLOCKED without the Android SDK.
+# WS-SELFADB S5-c/S5-d: the product channels' port over the route and the route's setup screens and pairing
+# notification (`src/productSelfadb`, their host tests in the direct channel's unit tests). BLOCKED without the SDK.
 product_suite() {
   [[ -n "$SDK" ]] || return 3
-  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDirectDebugUnitTest --tests '*HelperMediaPortTest*' >/dev/null 2>&1 )
+  ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDirectDebugUnitTest --tests '*HelperMediaPortTest*' --tests '*CallAudio*' >/dev/null 2>&1 )
 }
 # A suite that cannot run on this host: the reason it is BLOCKED, or nothing.
 blocked_reason() {
@@ -2374,6 +2374,16 @@ MUTATIONS=(
   "SA45|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/service/CallAudioCapability.kt|DownlinkOnly -> if (confirmed != CallAudioCapability.Working) confirmed|DownlinkOnly -> if (true) confirmed|selfadb_suite"
   "SA46|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/media/HelperMediaPort.kt|        override fun onFailed(reason: String) = sink.onPortFailed(reason)|        override fun onFailed(reason: String) = Unit|product_suite"
   "SA47|apps/android/selfadb/src/main/kotlin/com/example/simcompanion/selfadb/client/AdbConnection.kt|TimeUnit.MILLISECONDS) && remoteId != 0|TimeUnit.MILLISECONDS) && !isClosed|selfadb_suite"
+  # WS-SELFADB S5-d (setup screens): a one-way route read as ready; a five-digit code accepted; the checklist shown
+  # before the disclosure; Settings opened with no code notification up; a reply that is not a code sent to the route;
+  # the pill saying works; the pairing receiver exported.
+  "SA48|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|        CallAudioCard.DownlinkOnly -> Status.ONE_WAY|        CallAudioCard.DownlinkOnly -> Status.READY|product_suite"
+  "SA49|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|.takeIf { it.length == 6 }|.takeIf { it.length >= 5 }|product_suite"
+  "SA50|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|    val showDisclosureFirst = step != null && !understood|    val showDisclosureFirst = false|product_suite"
+  "SA51|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        if (step.codeEntry) noNotification = !model.showCodeNotification()|                        if (false) noNotification = !model.showCodeNotification()|product_suite"
+  "SA52|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingNotice.kt|        val code = CallAudioSetupPresenter.code(typed)|        val code = typed?.toString()|product_suite"
+  "SA53|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|    val pill: Int = R.string.callaudio_pill_in_testing|    val pill: Int = R.string.shell_pill_works|product_suite"
+  "SA54|apps/android/app/src/productSelfadb/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|product_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

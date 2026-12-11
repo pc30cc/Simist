@@ -3,13 +3,15 @@ package com.example.simcompanion.gateway.media
 import android.content.Context
 import android.util.Log
 import com.example.simcompanion.callaudio.CallAudioRoute
+import com.example.simcompanion.gateway.callaudio.CallAudioShellUi
 import com.example.simcompanion.gateway.pairing.FileBlobStore
 import com.example.simcompanion.gateway.pairing.KeystoreSealer
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A product channel that carries the self-ADB call-audio route (app/channels.properties = selfadb; D40): the one
- * [CallAudioRoute] of this process, built on first use, held by the link service ([attach]) and by the setup screen.
+ * [CallAudioRoute] of this process, built on first use, held by the link service ([attach]) and by the call-audio
+ * screens ([setupUi]) while they show.
  * A port exists only while the route's helper is serving (state ACTIVE after the helper's HELLO, CALL-AUDIO-2 §7), so
  * no MEDIA offer is made and nothing claims call audio before that.
  *
@@ -58,4 +60,7 @@ object FlavorCallAudioPorts : CallAudioPortSource {
         portListeners += listener
         return AutoCloseable { portListeners -= listener }
     }
+
+    /** The route's row and page in the shell (WS-SELFADB S5-d). */
+    override val setupUi: CallAudioSetupUi get() = CallAudioShellUi
 }
