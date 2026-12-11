@@ -297,8 +297,12 @@ four product channels (`direct`, `googleplay`, `bazaar`, `myket`) are build flav
 each with the call-audio route on or off (`=selfadb`/`=plain`, or `-Psc.selfadb.off=` for one build); the route lives
 in a new `:callaudio` library that only `selfadb` channels depend on (its permissions merge only there); the isolation
 check proves development stays clean, every `selfadb` channel carries the route without lab code, and a route-off build
-comes out clean; the release-clean check covers every channel's release. Building next, host-first: S5-b Android
-adapters, S5-c the lifecycle service, S5-d the onboarding screens, then S6 (the shell as the product launcher, debug
+comes out clean; the release-clean check covers every channel's release. **S5-b done (host, 2026-12-11, TR #285):**
+the route's Android adapters in `:callaudio` — the sealed adb identity (key, paired flag, connect pin), the finder for
+this phone's own adb services, the pair/connect front door (a changed server key is refused as a proof mismatch), the
+Settings switches and pages for the setup guide; 34 tests, SA35–SA39 all caught; a lifecycle event for the grant made
+during setup (`:selfadb` 85). Building next, host-first:
+S5-c the lifecycle service, S5-d the onboarding screens, then S6 (the shell as the product launcher, debug
 scaffolding out); S7 device runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store

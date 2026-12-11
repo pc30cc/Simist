@@ -93,6 +93,8 @@ object CallAudioLifecycle {
         data object Lost : Event
         /** The settings write to re-enable debugging failed (the permission is gone). */
         data object ReEnableFailed : Event
+        /** WRITE_SECURE_SETTINGS was granted over our own adb during setup (after [Started] read it as missing). */
+        data object SecureSettingsGranted : Event
         data class Timer(val token: Int) : Event
     }
 
@@ -175,6 +177,8 @@ object CallAudioLifecycle {
 
         Event.ConnectFailed -> if (m.pending == Pending.CONNECT) backoff(m) else m to emptyList()
         Event.Lost -> if (m.state == CallAudioState.ACTIVE) backoff(m) else m to emptyList()
+
+        Event.SecureSettingsGranted -> settle(m.copy(canWriteSecureSettings = true, reEnableGaveUp = false))
 
         Event.ReEnableFailed -> {
             val next = m.copy(canWriteSecureSettings = false, pending = if (m.pending == Pending.REENABLE) Pending.NONE else m.pending)

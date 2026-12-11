@@ -158,6 +158,30 @@ class CallAudioLifecycleTest {
     }
 
     @Test
+    fun `a grant during setup lets the next system turn-off be re-enabled without a restart`() {
+        // First setup: the app started without WRITE_SECURE_SETTINGS; the connect granted it over our own adb.
+        val d = Driver()
+        d.on(started(canWrite = false))
+        d.on(Event.HelperReady)
+        assertEquals(ACTIVE, d.state)
+        assertTrue(d.on(Event.SecureSettingsGranted).isEmpty()) // nothing to do while serving
+        assertEquals(ACTIVE, d.state)
+        assertTrue(d.m.canWriteSecureSettings)
+        // Later the system turns Wireless debugging off together with Wi-Fi; once Wi-Fi is back, the app turns it on.
+        d.on(Event.WifiChanged(false))
+        d.on(Event.DebuggingChanged(false))
+        assertTrue(Effect.ReEnableDebugging in d.on(Event.WifiChanged(true)))
+
+        // Without the grant the same sequence leaves it to the user.
+        val noGrant = Driver()
+        noGrant.on(started(canWrite = false))
+        noGrant.on(Event.HelperReady)
+        noGrant.on(Event.WifiChanged(false))
+        noGrant.on(Event.DebuggingChanged(false))
+        assertFalse(Effect.ReEnableDebugging in noGrant.on(Event.WifiChanged(true)))
+    }
+
+    @Test
     fun `user turns Wireless debugging off with Wi-Fi up - the app leaves it off`() {
         val d = active()
         val fx = d.on(Event.DebuggingChanged(false))

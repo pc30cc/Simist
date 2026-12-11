@@ -259,12 +259,12 @@ Play rejection risk is the owner's to carry. `:selfadb` 52→84. **D42** (owner 
 (`=selfadb`/`=plain` per channel, `-Psc.selfadb.off=` per build), the new `:callaudio` library (route permissions +
 R8 keep rule) on `selfadb` channels only, and both checks extended (`check-lab-isolation.sh`: clean development and
 `plain` channels, route present and no lab in `selfadb` channels, a route-off toggle build that must come out clean;
-`check-release-clean.sh`: every channel's release). Left for S5 (in `:callaudio`): **S5-b** the Android adapters
-(Keystore-wrapped adb key + connect pin, NsdManager self-service finder with an API 33 fallback, pair through the
-Conscrypt exporter, connect with `AdbConnectProof`, `pm grant` WRITE_SECURE_SETTINGS, Settings facts + Settings
-intents, the pairing code from a notification reply); **S5-c** the foreground service that runs the lifecycle
+`check-release-clean.sh`: every channel's release). **S5-b done (host, 2026-12-11, TR #285):** sealed adb identity
+(key + paired flag + connect pin), own-service NSD finder (API 34 callback, API 33 resolve), `SelfAdbClient` pair/connect
+with the proof, the `pm grant` command, Settings facts + pages; lifecycle `SecureSettingsGranted`; SA35–SA39 caught.
+Left for S5 (in `:callaudio`): **S5-c** the foreground service that runs the lifecycle
 (settings/Wi-Fi observers, boot) and the product `FlavorCallAudioPorts` over `HelperCallBridge`; **S5-d** the
-onboarding + call-audio screens (fa/en). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
+onboarding + call-audio screens (fa/en; the pairing code typed in, or from a notification reply). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
   blocking. Next:
   **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,

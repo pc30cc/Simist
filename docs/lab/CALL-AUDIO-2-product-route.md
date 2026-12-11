@@ -174,6 +174,36 @@ adb; any custom cryptographic handshake. Telling users to disable Play Protect: 
 - Not done yet (S6): the product channels still open the development `MainActivity` as their launcher; the shell
   becomes their launcher, and the debug scaffolding leaves them, in S6.
 
+**S5-b as built (2026-12-11, host).** The route's Android adapters, in `:callaudio`
+(`com.example.simcompanion.callaudio`), each behind a seam the host tests replace:
+
+- **`AdbIdentityStore`** keeps the app's adb identity as **one sealed record** (through the same `RecordSealer` /
+  `BlobStore` seams as the link keys, so the product wiring is a Keystore-wrapped file under `noBackupFilesDir`): the
+  RSA-2048 private key (PKCS#8), a *paired* flag and the connect pin (the SHA-256 of adbd's TLS public key, from
+  `AdbConnectProof`). An unreadable or tampered record is never used and never overwritten silently: connect reports
+  "not paired", and pairing again replaces it. A key is stored *unpaired* before the pairing starts (adbd learns it
+  during the pairing, so a crash in between must not lose it) and marked paired only after the pairing succeeds, for the
+  same key; marking it paired clears any old pin, so the first connect after a new pairing records a fresh one.
+- **`OwnAdbService` + `NsdAdbServiceFinder`** find this phone's own `_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`
+  service: only an answer whose addresses include one of the phone's own interface addresses counts (another phone on
+  the same Wi-Fi is never chosen), and only a valid port. API 34+ resolves through `registerServiceInfoCallback`, API 33
+  through `resolveService`, one at a time. The connection itself always goes to `127.0.0.1` (ADR-0011: loopback only).
+- **`SelfAdbClient`** is the route's adb front door over a `SelfAdbTransport` seam (the real one,
+  `AndroidSelfAdbTransport`, is Conscrypt TLS on loopback with the RFC 5705 exporter; device-verified only, as in S7):
+  `pair(code)` (six digits, else *bad code* without touching the network; *no pairing service*; *wrong code* from a
+  decrypt failure; other failures by kind) and `connect()` (*not paired*, *no connect service*, *not authorised*,
+  *proof mismatch*, or connected with the proof). A server key that differs from the recorded pin closes the connection
+  and reports *proof mismatch* — whether the TLS layer refuses it (pinned trust) or the proof check does. `keyLabel`
+  builds the key's visible name from the app label (printable ASCII, at most 48 characters), and
+  `grantWriteSecureSettingsCommand` is the one `pm grant` the route sends (for the reboot re-enable, §9 item 2).
+- **`PhoneSetup`** reads the switches `EnableGuide` needs from `Settings.Global` (`development_settings_enabled`,
+  `adb_wifi_enabled`: `1` on, `0` off, anything else *unknown*, so an unreadable switch never skips a step) and opens
+  a Settings page with a fallback to the main Settings screen (never a crash if a phone lacks the page).
+- **Lifecycle:** a new event `SecureSettingsGranted` (the grant succeeded during setup), so the *first* system
+  turn-off after setup can already be re-enabled, without waiting for the next app start.
+- Not built in S5-b: the pairing code from a notification reply moves to S5-d (it is a screen concern); the service
+  that runs all this is S5-c.
+
 ## 7. Honest status states (the home "call audio" card)
 
 A single state machine drives the card; every state has copy that tells the truth:
