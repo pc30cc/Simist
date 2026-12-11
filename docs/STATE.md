@@ -307,8 +307,12 @@ the per-phone verdict from real calls), `CallAudioRoute` (held by whoever needs 
 watched; a restart's turn-off undone only after a restart; the confirmed outcome kept), the link service holds it while
 it runs and the product port exists only while the helper serves; 58 + 87 tests, SA34 and SA40–SA47 all caught. CI
 repairs (TR #287): a real adb stream-open race fixed, a yanked serde updated, a misread mutation entry rewritten (#283's
-SA34 result corrected). Building next, host-first: S5-d the onboarding screens, then S6 (the shell as the product
-launcher, debug scaffolding out); S7 device runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
+SA34 result corrected). **S5-d done (host, 2026-12-11, TR #288):** the route's setup page and Home/Welcome row in the
+`selfadb` channels (disclosure first, status with the "In testing" pill on every status, checklist, one step at a time,
+the pairing code typed into a notification reply over Settings or into the page, the automatic re-enable switch,
+Forget with a confirmation; English + machine-drafted Persian that needs native review); the reply receiver is not
+exported; SA48–SA54 all caught. Building next, host-first: S6 (the shell as the product launcher, debug scaffolding
+out); S7 device runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
 side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):**

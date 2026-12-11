@@ -264,8 +264,11 @@ R8 keep rule) on `selfadb` channels only, and both checks extended (`check-lab-i
 with the proof, the `pm grant` command, Settings facts + pages; lifecycle `SecureSettingsGranted`; SA35–SA39 caught.
 **S5-c done (host, 2026-12-11, TR #286):** `CallAudioRuntime` + `RouteOps`/`AdbRouteOps` + `CallAudioRoute` (refcounted
 hold, Settings and Wi-Fi observers, boot count, kept outcome, re-enable switch); the link service holds the route;
-product `FlavorCallAudioPorts` + `HelperMediaPort`; SA34, SA40–SA47 caught; CI repairs TR #287. Left for S5: **S5-d** the
-onboarding + call-audio screens (fa/en; the pairing code typed in, or from a notification reply). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
+product `FlavorCallAudioPorts` + `HelperMediaPort`; SA34, SA40–SA47 caught; CI repairs TR #287. **S5-d done (host,
+2026-12-11, TR #288):** `CallAudioSetupUi` port (main) + `CallAudioSetupPresenter`, `CallAudioPage`/row,
+`CallAudioPairingNotice` + unexported `CallAudioPairingReceiver` (`src/productSelfadb`), en + fa strings, COPY-RULES
+section 11; SA48–SA54 caught. Follow-ups: native review of the Persian strings; ar/tr call-audio strings (English
+fallback today); the page on a phone with large text and TalkBack (S7). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
   blocking. Next:
   **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,

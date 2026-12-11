@@ -235,6 +235,37 @@ adb; any custom cryptographic handshake. Telling users to disable Play Protect: 
 - Still not on a product build: the link service itself is declared only in the development and lab manifests, so in
   the product channels nothing holds the route yet; the product manifest (S6) declares it.
 
+**S5-d as built (2026-12-11, host).** The route's setup screens, in `src/productSelfadb` (`gateway/callaudio`), reached
+from the shell through a main-side port (`CallAudioPortSource.setupUi` → `CallAudioSetupUi`: a Home/Welcome row and a
+page), so app main still never depends on `:callaudio` and development, lab and `plain` channels keep their "Not yet"
+row:
+
+- **`CallAudioSetupPresenter`** (pure): the status of each `CallAudioCard` (Ready only for `Active`, i.e. the helper
+  serves; one-way says one-way; after a restart says the system turned it off), the availability pill **"In testing"
+  on every status** (G2-MEDIA is open, COPY-RULES section 11), the one next step from `EnableGuide` with the Settings
+  page its button opens (About phone, Developer options), the checklist in words (done / now / to do, not colour
+  alone), the words for each pairing answer, the code rule (exactly six digits; spaces and dashes ignored; anything
+  else refused before the route sees it), and the re-enable note (it never promises what Android has not allowed yet).
+- **`CallAudioPage`**: while setup is open, a short disclosure comes first (what the route is, that it stays on this
+  phone, that only the person turns the switches on, that it appears under Paired devices) with a Continue button;
+  then the status card (a polite live region), the checklist and the one step. At the pairing step the button first
+  puts up the **pairing-code notification** and then opens Developer options, so the code can be typed into the
+  notification's reply box over Settings (the pairing dialog closes if the person leaves Settings); with notifications
+  off the page says so; a code box on the page serves split screen. Once paired: the "Turn back on automatically"
+  switch, a Developer options button after a restart, and **Forget pairing** behind a confirmation. The page and the
+  row hold the route (refcounted with the link service) only while they show, and re-read the switches on resume.
+- **`CallAudioPairingNotice` + `CallAudioPairingReceiver`**: one notification (its own high-importance channel,
+  private on the lock screen) with a `RemoteInput` reply whose mutable `PendingIntent` is explicit to the receiver;
+  the receiver is **not exported**, declared only in the `selfadb` channels' manifest (on their debug and release
+  source sets, leaving the channel's own manifest for S6). A reply that is not a code is answered at once without
+  building the route; a code is paired through the route (held for the attempt) and the answer replaces the
+  notification (a wrong code offers the reply box again; success says to open the app and goes when tapped).
+- **Strings**: English and Persian (`strings_callaudio.xml`, 70 keys each, parity checked); the Persian is
+  machine-drafted and needs native review; Arabic and Turkish fall back to English (follow-up). These files are outside
+  `check-l10n.py`'s scope (main shell tables only); the shell-UI lint (`check-shell-ui.sh`) now covers these screens.
+- Still not on a product build: the product channels still open the development `MainActivity`, so this page is
+  reachable only where the shell runs (S6 makes the shell the product launcher and declares the link service).
+
 ## 7. Honest status states (the home "call audio" card)
 
 A single state machine drives the card; every state has copy that tells the truth:
