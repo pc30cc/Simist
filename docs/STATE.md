@@ -290,9 +290,16 @@ an Unsupported phone overrides the connection state (with its reason), and a ser
 Wireless debugging, paired, a running handshake), picks the one next step and the Settings page to open, plus an
 iTell-style checklist; it never flips a switch itself (the first enablement is the user's, ADR-0011 R9), a stored
 pairing ends setup (`READY`, lifecycle takes over), and an unreadable switch never skips a step (10 tests, SA32–SA34).
-`:selfadb` 52→**84**. Building next, host-first: S5+S6 iTell-style onboarding
-+ the product UI as the default (D21 lift, debug scaffolding out of shipping variants) + flavour packaging; S7 device
-runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
+`:selfadb` 52→**84**. **D42 (owner, 2026-12-11, «خوب بخش های باقی مانده ادامه بده»): build the remaining host work**
+(the route wired into the app, the setup screens, packaging for the three channels, the product UI as the default) on
+the branch only — no phone install, no merge to `main`, no store step. **S5-a done (host, 2026-12-11, TR #284):** the
+four product channels (`direct`, `googleplay`, `bazaar`, `myket`) are build flavours read from `app/channels.properties`,
+each with the call-audio route on or off (`=selfadb`/`=plain`, or `-Psc.selfadb.off=` for one build); the route lives
+in a new `:callaudio` library that only `selfadb` channels depend on (its permissions merge only there); the isolation
+check proves development stays clean, every `selfadb` channel carries the route without lab code, and a route-off build
+comes out clean; the release-clean check covers every channel's release. Building next, host-first: S5-b Android
+adapters, S5-c the lifecycle service, S5-d the onboarding screens, then S6 (the shell as the product launcher, debug
+scaffolding out); S7 device runs with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
 side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):**

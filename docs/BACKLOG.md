@@ -253,11 +253,18 @@ SA30–SA31). The **enablement guide** (§4 component 1) is `:selfadb` `enable/E
 picks the next setup step + the Settings page to open from the phone's own state (developer options, Wireless debugging,
 paired, handshake), with an iTell-style checklist; never flips a switch itself (ADR-0011 R9), a stored pairing ends setup
 (10 tests, SA32–SA34). **D40** (owner 2026-12-09): ship on all three channels, capability as a per-channel flag; Google
-Play rejection risk is the owner's to carry. `:selfadb` 52→84. Left for S5 with the product flavour: the Android
-  service that runs the lifecycle (NsdManager connect discovery, the Conscrypt exporter lambda, adb key storage under a
-  Keystore-wrapped key, the settings/Wi-Fi observers, BOOT_COMPLETED), the ten-line `CallAudioPort` adapter over
-  `HelperCallBridge`, and packing `:selfadb` + `:prodhelper` into the product variant only (they carry `app_process`,
-  which the lab-isolation check keeps out of `development`). Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
+Play rejection risk is the owner's to carry. `:selfadb` 52→84. **D42** (owner 2026-12-11, «خوب بخش های باقی مانده
+ادامه بده»): build the remaining host work on the branch (no phone, no merge, no store step). **S5-a done (host,
+2026-12-11, TR #284):** product flavours `direct`/`googleplay`/`bazaar`/`myket` from `app/channels.properties`
+(`=selfadb`/`=plain` per channel, `-Psc.selfadb.off=` per build), the new `:callaudio` library (route permissions +
+R8 keep rule) on `selfadb` channels only, and both checks extended (`check-lab-isolation.sh`: clean development and
+`plain` channels, route present and no lab in `selfadb` channels, a route-off toggle build that must come out clean;
+`check-release-clean.sh`: every channel's release). Left for S5 (in `:callaudio`): **S5-b** the Android adapters
+(Keystore-wrapped adb key + connect pin, NsdManager self-service finder with an API 33 fallback, pair through the
+Conscrypt exporter, connect with `AdbConnectProof`, `pm grant` WRITE_SECURE_SETTINGS, Settings facts + Settings
+intents, the pairing code from a notification reply); **S5-c** the foreground service that runs the lifecycle
+(settings/Wi-Fi observers, boot) and the product `FlavorCallAudioPorts` over `HelperCallBridge`; **S5-d** the
+onboarding + call-audio screens (fa/en). **S6:** the shell as the product channels' launcher, debug scaffolding out. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
   blocking. Next:
   **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,

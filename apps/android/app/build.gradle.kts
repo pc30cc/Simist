@@ -1,9 +1,33 @@
+import java.util.Properties
+
 // Android gateway app — diagnostics shell (WP-A04) plus the development-only BLE link test (B03).
 // Telephony adapters (WS-T, C01/C02) exist under gateway/telephony but are not wired to the link yet; no audio code
 // path exists. Capability rows report NOT_IMPLEMENTED/UNAVAILABLE honestly.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Product distribution channels (spec §25) and, per channel, whether it carries the self-ADB call-audio route (owner
+// decision D40; docs/lab/CALL-AUDIO-2-product-route.md §6, component 8). Single source: app/channels.properties, which
+// scripts/check-lab-isolation.sh checks each built variant against. `-Psc.selfadb.off=a,b` drops the route from those
+// channels for one build (the check's negative control proves the drop leaves nothing of it behind).
+val productChannels: Map<String, Boolean> = run {
+    val allowed = setOf("direct", "googleplay", "bazaar", "myket")
+    val props = Properties()
+    file("channels.properties").inputStream().use { props.load(it) }
+    val off = (findProperty("sc.selfadb.off") as String?).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    val channels = props.stringPropertyNames().sorted().associateWith { ch ->
+        if (ch !in allowed) throw GradleException("app/channels.properties: unknown channel '$ch' (spec §25: $allowed)")
+        when (val v = props.getProperty(ch).trim()) {
+            "selfadb" -> ch !in off
+            "plain" -> false
+            else -> throw GradleException("app/channels.properties: $ch=$v (expected selfadb or plain)")
+        }
+    }
+    val unknown = off - channels.keys
+    if (unknown.isNotEmpty()) throw GradleException("-Psc.selfadb.off names unknown channels: $unknown")
+    channels
 }
 
 android {
@@ -23,11 +47,15 @@ android {
         versionName = "0.0.1-p00"
         // The unauthenticated BLE link test (LT1, LINK.md section 8) exists only in development builds.
         buildConfigField("boolean", "LINK_TEST_ENABLED", "false")
+        // A product channel build (direct, googleplay, bazaar, myket); false for development and lab.
+        buildConfigField("boolean", "PRODUCT", "false")
+        // The self-ADB call-audio route is packed into this build (app/channels.properties; D40).
+        buildConfigField("boolean", "CALL_AUDIO_SELFADB", "false")
     }
 
-    // Distribution channels (spec §25). Only `development` exists in P00; store flavors
-    // (bazaar, myket, googleplay, direct) are DEFERRED until their work packages start, so no
-    // billing SDK or placeholder adapter is compiled into any artifact.
+    // Distribution channels (spec §25): development, lab (LAB-001, debug only) and the product channels of
+    // app/channels.properties (WS-SELFADB S5, D40). No billing SDK or placeholder adapter is compiled into any artifact:
+    // billing waits for its gate (spec §07 Phase F).
     flavorDimensions += "channel"
     productFlavors {
         create("development") {
@@ -48,6 +76,27 @@ android {
             // The link test runs in lab builds too (WS-G): a call's audio reaches the iPhone over the MEDIA channel of
             // the authenticated session; the lab flavor is debug-only (no release variant).
             buildConfigField("boolean", "LINK_TEST_ENABLED", "true")
+        }
+        // The product channels. They share the placeholder application id (no suffix) until D01 and the
+        // package/signing ADR spec §25 asks for before any store registration; release signing stays owner-controlled
+        // and unconfigured (spec §32), so their release APKs are unsigned.
+        for ((channel, selfAdb) in productChannels) {
+            create(channel) {
+                dimension = "channel"
+                versionNameSuffix = "-$channel"
+                buildConfigField("boolean", "PRODUCT", "true")
+                buildConfigField("boolean", "CALL_AUDIO_SELFADB", selfAdb.toString())
+            }
+        }
+    }
+
+    // Product source sets: src/product for every channel; src/productSelfadb (the route's glue to :callaudio) or
+    // src/productPlain (no route) by the channel's flag. Exactly one FlavorCallAudioPorts per variant.
+    for ((channel, selfAdb) in productChannels) {
+        sourceSets.getByName(channel) {
+            kotlin.srcDir("src/product/kotlin")
+            res.srcDir("src/product/res")
+            kotlin.srcDir(if (selfAdb) "src/productSelfadb/kotlin" else "src/productPlain/kotlin")
         }
     }
 
@@ -123,6 +172,13 @@ dependencies {
     // lab app does not call them in-process (they run as the shell uid via app_process); it needs HelperAuth/Frames to
     // talk to the running helper over the loopback socket, and the classes must be in the APK dex for app_process.
     "labImplementation"(project(":labhelper"))
+
+    // WS-SELFADB S5 (D40): the self-ADB call-audio route, only in the product channels app/channels.properties marks
+    // `selfadb` (it carries app_process and the helper; scripts/check-lab-isolation.sh keeps it out of every other
+    // variant and requires it in these).
+    for ((channel, selfAdb) in productChannels) {
+        if (selfAdb) add("${channel}Implementation", project(":callaudio"))
+    }
 
     // WS-T telephony tests. Pinned here rather than in the shared version catalogue (owned by the coordinator, see
     // docs/workstreams/WS-T.md open questions). Test-only, never shipped.

@@ -145,6 +145,35 @@ adb; any custom cryptographic handshake. Telling users to disable Play Protect: 
 - The gateway app's manifest still declares **no** call-audio permission; it declares `WRITE_SECURE_SETTINGS` only in
   the product flavour, and only if the reboot-re-enable option ships (§9).
 
+**S5-a as built (2026-12-11, host; owner D40 + D42).** The variant map is now code:
+
+- **Channels.** `apps/android/app/channels.properties` is the one list both the Gradle build and the checks read:
+  `direct`, `googleplay`, `bazaar`, `myket`, each `=selfadb` (carries the route) or `=plain` (does not). All four are
+  `selfadb` today, as the owner asked (D40). Each becomes a product flavour (`BuildConfig.PRODUCT=true`,
+  `BuildConfig.CALL_AUDIO_SELFADB` = the flag, `versionNameSuffix -<channel>`), sharing the placeholder application id
+  until D01 and the package/signing ADR (spec §25); release builds are unsigned (no signing identity exists). No
+  billing SDK in any flavour (spec §07).
+- **Dropping the route from one channel** is one line (`=plain`), or one build: `-Psc.selfadb.off=googleplay` (a comma
+  list; unknown names fail the build). A `plain` channel gets the null `FlavorCallAudioPorts` from `src/productPlain`
+  and no dependency on the route at all.
+- **The route's code** sits in a new Android library `:callaudio` (manifest: `INTERNET`, `ACCESS_LOCAL_NETWORK`,
+  `ACCESS_NETWORK_STATE`, `WRITE_SECURE_SETTINGS`; consumer R8 rules keep the helper's `main`). Only `selfadb` channels
+  depend on it (`<channel>Implementation(project(":callaudio"))`), so its permissions merge into those manifests only.
+  `development`, `lab` and every `plain` channel never see it. The S5-b adapters and the S5-c service go there.
+- **The checks.** `scripts/check-lab-isolation.sh` (CI) builds `developmentDebug`, `developmentRelease`, every
+  channel's release, `labDebug` and the first `selfadb` channel's debug build (old APKs removed first) and requires:
+  *clean* variants (development + `plain` channels) — no lab, `:callaudio`, `:prodhelper` or `:selfadb` classes, none
+  of `INTERNET` / `ACCESS_LOCAL_NETWORK` / `WRITE_SECURE_SETTINGS`, and none of those modules on the runtime classpath;
+  *`selfadb`* channels — no lab classes, the helper's entry class present, `INTERNET` + `WRITE_SECURE_SETTINGS`
+  declared, the three route modules on the classpath and `:labhelper` not; a debug build without R8 as the positive
+  control (the route's packages and `app_process` are found, so the scan reads something); and a **toggle run** — the
+  first `selfadb` channel rebuilt with `-Psc.selfadb.off=<it>` must pass every clean rule (that APK is then deleted).
+  A classpath report that does not even list `:core` fails the check instead of passing it silently.
+  `scripts/mac/check-release-clean.sh` (CI) now scans every channel's release build for BAT-1 tooling, not only
+  `developmentRelease`.
+- Not done yet (S6): the product channels still open the development `MainActivity` as their launcher; the shell
+  becomes their launcher, and the debug scaffolding leaves them, in S6.
+
 ## 7. Honest status states (the home "call audio" card)
 
 A single state machine drives the card; every state has copy that tells the truth:

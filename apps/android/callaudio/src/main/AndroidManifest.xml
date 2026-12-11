@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WS-SELFADB S5 (D39/D40): merged into the gateway app only in the product channels that carry the self-ADB call-audio
+  route (app/channels.properties). Nothing here turns debugging on: the user turns on Wireless debugging and pairs
+  (CALL-AUDIO-2 §2 item 2, §5), the app opens the Settings page and reads the result.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The pairing and connect sockets to this phone's own adbd, on loopback only (never another host; §5). Android
+         needs INTERNET even for a loopback TCP socket. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- NsdManager discovery of adbd's own _adb-tls-pairing / _adb-tls-connect services (Android 17's local-network
+         rule; EV-SELFADB-PROBE-1) and the Wi-Fi state the lifecycle reads. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Granted once by the app's own adb connection during setup (`pm grant`), never at install; used only to turn
+         Wireless debugging back on after the SYSTEM turned it off (reboot, Wi-Fi loss), behind the user's switch
+         (owner decision 2026-12-08, §9 item 1). The first enablement stays the user's. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+</manifest>

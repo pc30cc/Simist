@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,9 @@ class MainActivityLinkExtrasTest {
 
     @Before
     fun setUp() {
+        // The development screens' launch extras and link test: development and lab builds only, never a product
+        // channel (D21, D42; the product shell has its own tests).
+        assumeTrue(!BuildConfig.PRODUCT)
         newProcess()
         shadowOf(app).grantPermissions(*LinkTestController.REQUIRED_PERMISSIONS)
     }

@@ -9,6 +9,7 @@ import com.example.simcompanion.gateway.synthrun.FakeSeriesHost
 import com.example.simcompanion.gateway.synthrun.SeriesTestSupport
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,9 @@ class MainActivitySeriesExtrasTest {
 
     @Before
     fun setUp() {
+        // The development screens' launch extras and link test: development and lab builds only, never a product
+        // channel (D21, D42; the product shell has its own tests).
+        assumeTrue(!BuildConfig.PRODUCT)
         SeriesTestSupport.newProcess()
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         shadowOf(app).grantPermissions(*LinkTestController.REQUIRED_PERMISSIONS)

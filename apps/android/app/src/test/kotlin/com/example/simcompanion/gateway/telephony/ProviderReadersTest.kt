@@ -38,6 +38,7 @@ import com.example.simcompanion.gateway.telephony.sms.SmsObserver
 import com.example.simcompanion.gateway.telephony.sms.SmsProviderReader
 import com.example.simcompanion.gateway.telephony.sms.SmsWriteResult
 import com.example.simcompanion.gateway.telephony.sms.SmsWriter
+import com.example.simcompanion.gateway.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -889,12 +890,19 @@ class TelephonyManifestTest {
 
     @Test fun noForbiddenPermissionIsDeclared() {
         val declared = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions!!.toSet()
-        for (p in listOf("android.permission.WRITE_SECURE_SETTINGS", "android.permission.REQUEST_INSTALL_PACKAGES",
+        for (p in listOf("android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.WRITE_SMS", "android.permission.WRITE_CALL_LOG", "android.permission.WRITE_CONTACTS",
             "android.permission.BIND_ACCESSIBILITY_SERVICE", "android.permission.MANAGE_OWN_CALLS",
             "android.permission.READ_PHONE_NUMBERS")) {
             assertFalse(p, p in declared)
         }
+        // WRITE_SECURE_SETTINGS only where the self-ADB call-audio route ships (a `selfadb` product channel, D39/D40:
+        // granted once over the app's own adb, used only to turn Wireless debugging back on); never anywhere else.
+        assertEquals(WSS, BuildConfig.CALL_AUDIO_SELFADB, WSS in declared)
         assertTrue("android.permission.SEND_SMS" in declared)
+    }
+
+    private companion object {
+        const val WSS = "android.permission.WRITE_SECURE_SETTINGS"
     }
 }

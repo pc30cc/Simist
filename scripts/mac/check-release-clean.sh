@@ -2,9 +2,11 @@
 # BAT-1 release-clean check (docs/lab/BAT-1-design.md sections 3.5 and 9.5): the battery-run tooling is debug-only by
 # build, so a release build neither contains nor honours any of it.
 #
-# Gateway (needs the Android SDK; runs on the Mac and on Linux, CI included): builds developmentRelease and, as the
-# positive control, developmentDebug (old APKs removed first, so a stale APK is never read), then:
-#   - the release APK's permissions have neither SCHEDULE_EXACT_ALARM nor USE_EXACT_ALARM (aapt2 dump permissions);
+# Gateway (needs the Android SDK; runs on the Mac and on Linux, CI included): builds developmentRelease, the release
+# build of every product channel listed in apps/android/app/channels.properties (D40: direct, googleplay, bazaar,
+# myket) and, as the positive control, developmentDebug (old APKs removed first, so a stale APK is never read), then
+# for each release APK:
+#   - its permissions have neither SCHEDULE_EXACT_ALARM nor USE_EXACT_ALARM (aapt2 dump permissions);
 #   - its manifest names no SeriesAlarmReceiver (aapt2 dump xmltree);
 #   - its dex holds none of: the series extras `sc_synthetic_series` and `sc_synthetic_series_stop`, the series state
 #     file name `sc-synth-series`, the alarm's action `SERIES_ALARM`, SeriesAlarmReceiver, the history file name
@@ -97,30 +99,46 @@ if [ "$GATEWAY" -eq 1 ]; then
   fi
   AAPT2="$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort | tail -n1)"
   [ -n "$AAPT2" ] || { echo "BLOCKED: no build-tools/aapt2 under $SDK."; exit 3; }
-  REL_DIR=app/build/outputs/apk/development/release
-  DBG_DIR=app/build/outputs/apk/development/debug
-  rm -f "$REL_DIR"/*.apk "$DBG_DIR"/*.apk
-  echo "building developmentRelease developmentDebug ..."
-  ./gradlew --no-daemon -q :app:assembleDevelopmentRelease :app:assembleDevelopmentDebug >/dev/null 2>&1 \
-    || { echo "  FAIL: build failed (:app:assembleDevelopmentRelease :app:assembleDevelopmentDebug)"; exit 1; }
-  REL="$AND/$(ls "$REL_DIR"/*.apk 2>/dev/null | head -n1)"
-  DBG="$AND/$(ls "$DBG_DIR"/*.apk 2>/dev/null | head -n1)"
-  [ -f "$REL" ] && [ -f "$DBG" ] || { echo "  FAIL: an APK is missing after the build"; exit 1; }
-  checked=1
-  echo "release: $(basename "$REL")"
-  perms="$("$AAPT2" dump permissions "$REL" 2>/dev/null)" || { echo "  FAIL: aapt2 could not read $REL"; fail=1; }
-  for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
-    if printf '%s\n' "$perms" | grep -Fq "android.permission.$p"; then
-      echo "  FAIL [release]: declares android.permission.$p"; fail=1
-    fi
-  done
-  if "$AAPT2" dump xmltree --file AndroidManifest.xml "$REL" 2>/dev/null | grep -Fq 'SeriesAlarmReceiver'; then
-    echo "  FAIL [release]: the manifest names SeriesAlarmReceiver"; fail=1
+  # The product channels (D40), from the same file the Gradle build reads; a missing file means none.
+  CHANNELS=()
+  if [ -f app/channels.properties ]; then
+    while IFS= read -r line; do
+      case "$line" in ''|'#'*) continue ;; esac
+      CHANNELS+=("${line%%=*}")
+    done < app/channels.properties
   fi
-  for s in "${FORBIDDEN_DEX[@]}"; do
-    dex_has "$REL" "$s"; rc=$?
-    if [ $rc -eq 0 ]; then echo "  FAIL [release]: dex holds '$s'"; fail=1; fi
-    if [ $rc -eq 2 ]; then fail=1; fi
+  RELEASES=(development ${CHANNELS[@]+"${CHANNELS[@]}"})
+  DBG_DIR=app/build/outputs/apk/development/debug
+  TASKS=()
+  for f in "${RELEASES[@]}"; do
+    rm -f "app/build/outputs/apk/$f/release"/*.apk
+    TASKS+=(":app:assemble$(echo "$f" | cut -c1 | tr 'a-z' 'A-Z')$(echo "$f" | cut -c2-)Release")
+  done
+  rm -f "$DBG_DIR"/*.apk
+  echo "building ${RELEASES[*]/%/Release} developmentDebug ..."
+  ./gradlew --no-daemon -q "${TASKS[@]}" :app:assembleDevelopmentDebug >/dev/null 2>&1 \
+    || { echo "  FAIL: build failed (${TASKS[*]} :app:assembleDevelopmentDebug)"; exit 1; }
+  DBG="$AND/$(ls "$DBG_DIR"/*.apk 2>/dev/null | head -n1)"
+  [ -f "$DBG" ] || { echo "  FAIL: the developmentDebug APK is missing after the build"; exit 1; }
+  for f in "${RELEASES[@]}"; do
+    REL="$AND/$(ls "app/build/outputs/apk/$f/release"/*.apk 2>/dev/null | head -n1)"
+    [ -f "$REL" ] || { echo "  FAIL: the ${f}Release APK is missing after the build"; fail=1; continue; }
+    checked=1
+    echo "release: $(basename "$REL")"
+    perms="$("$AAPT2" dump permissions "$REL" 2>/dev/null)" || { echo "  FAIL: aapt2 could not read $REL"; fail=1; }
+    for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
+      if printf '%s\n' "$perms" | grep -Fq "android.permission.$p"; then
+        echo "  FAIL [${f}Release]: declares android.permission.$p"; fail=1
+      fi
+    done
+    if "$AAPT2" dump xmltree --file AndroidManifest.xml "$REL" 2>/dev/null | grep -Fq 'SeriesAlarmReceiver'; then
+      echo "  FAIL [${f}Release]: the manifest names SeriesAlarmReceiver"; fail=1
+    fi
+    for s in "${FORBIDDEN_DEX[@]}"; do
+      dex_has "$REL" "$s"; rc=$?
+      if [ $rc -eq 0 ]; then echo "  FAIL [${f}Release]: dex holds '$s'"; fail=1; fi
+      if [ $rc -eq 2 ]; then fail=1; fi
+    done
   done
   echo "debug (positive control): $(basename "$DBG")"
   for s in "${CONTROL_DEX[@]}"; do
@@ -159,5 +177,5 @@ if [ "$fail" -ne 0 ]; then
   echo "RELEASE CLEAN: FAIL"
   exit 1
 fi
-echo "RELEASE CLEAN: OK (no BAT-1 tooling in the release build$( [ "$GATEWAY" -eq 1 ] && echo ": developmentRelease APK"; [ -n "$IOS_BIN" ] && echo ", iPhone Release binary"); debug APK holds it)"
+echo "RELEASE CLEAN: OK (no BAT-1 tooling in the release builds$( [ "$GATEWAY" -eq 1 ] && echo ": ${RELEASES[*]/%/Release} APKs"; [ -n "$IOS_BIN" ] && echo ", iPhone Release binary"); debug APK holds it)"
 exit 0
