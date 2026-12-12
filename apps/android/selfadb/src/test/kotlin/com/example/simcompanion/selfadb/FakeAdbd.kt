@@ -68,7 +68,9 @@ class FakeAdbd(
                 events += "authorized"
                 serveStreams(tls)
             } catch (e: IOException) {
-                events += "closed:" + e.javaClass.simpleName
+                // With the message: a CI run once ended here with an AdbProtocolException after CNXN, which only the
+                // message can explain (bad magic, unknown command or payload size; TR #300).
+                events += "closed:" + e.javaClass.simpleName + (e.message?.let { ":$it" } ?: "")
             }
         }
     }
