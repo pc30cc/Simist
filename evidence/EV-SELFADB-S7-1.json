@@ -1,0 +1,34 @@
+{
+  "evidence_id": "EV-SELFADB-S7-1",
+  "requirement_ids": [
+    "WS-SELFADB/S7 (device, product app)",
+    "D39",
+    "D42",
+    "ADR-0011",
+    "CALL-AUDIO-2 §6, §7, §13"
+  ],
+  "status": "DEVICE_VERIFIED for the product app's own setup on one gateway: pairing with the phone's own Wireless debugging from the app's code box, connect as shell, WRITE_SECURE_SETTINGS self-grant, the helper running as shell and the page reading 'Ready on this phone' with 'In testing'. NOT verified: the notification-reply pairing (it FAILED on this phone, F4), the user typing the code (the harness typed it at the owner's request), any call or call audio. G2-MEDIA stays BLOCKED.",
+  "source_commit": "82db4788 (branch claude/selfadb-probe; first install 9d3b5311)",
+  "build_ids": {
+    "android": "app-direct-debug.apk of 82db4788, sha256 b1b8bc2ac2be6d3b, 42241256 B (com.example.simcompanion.gateway, versionName 0.0.1-p00-direct, targetSdk 36), built on the Mac with :selfadb:test :callaudio:testDebugUnitTest and the call-audio page tests; earlier app-direct-debug.apk of 9d3b5311, sha256 84e9a0a678814a9f",
+    "ios": "SimCompanion.app Debug of 9d3b5311 (swift test 1017 tests in 117 suites passed; BUILD SUCCEEDED, 3 warnings; codesign verify 0), updated in place; not paired with the product app"
+  },
+  "configuration_id": "android/samsung/SM-A185N (a18ks)/android-17/api-37; Wireless debugging and Developer options already on (switched on by the owner earlier); the .dev gateway app paired with the iPhone and its link READY throughout; no call placed",
+  "environment_kind": "physical",
+  "started_at_utc": "2026-12-12T06:50:00Z",
+  "procedure": "Over USB adb on the owner's Mac (Desktop Commander, device 9cf…b48), with the owner present. Install the direct product debug APK beside .dev and .lab; the owner walks Welcome -> Call audio -> Continue -> the pairing step; the session watches the app's own screen (uiautomator texts of our app only), the app's permission grants, its notifications' text and the system's adb pairing/connect log lines (filtered; the line that prints the pairing code is never copied). After two failed notification-reply attempts, at the owner's request («خسته شدم نمیشه خودت انجام بده») the harness ran the pairing: 2Tell as a pop-up window over Settings' Wireless debugging page (am start --windowingMode 5, am task resize), tap 'Pair device with pairing code', read the six digits from a uiautomator dump into one shell variable (never printed or written), type them into 2Tell's own code box, tap Pair. Notes: run.log.",
+  "sample_count": 1,
+  "expected": "The product app (S5/S6 as built) sets up its own route on the phone: asks for what it needs, takes the pairing code by the notification reply or its own box, pairs, connects as shell, grants itself WRITE_SECURE_SETTINGS, starts the helper, and the page says 'Ready on this phone' with 'In testing'.",
+  "observed": "F1/F2: the first build asked for nothing; ACCESS_LOCAL_NETWORK and POST_NOTIFICATIONS were not granted (fixed in 82db4788: the pairing step asks first; on the device Android showed the dialog and the owner allowed). F3: the one grant also granted BLUETOOTH_CONNECT/ADVERTISE (same Nearby devices group), and the product app's link service started with no iPhone paired ('2Tell: no iPhone paired', LK1 DISCOVERING/DISCONNECTED every ~30 s); the .dev app's link with the iPhone stayed READY. F4: the notification reply cannot work on this phone: the Settings pairing service was registered when the dialog opened and unregistered ~6.7 s later, when the owner went to the notification, before any code was sent; the app's 15 s search then found nothing ('The pairing screen is not open'); Settings showed 'Pairing unsuccessful'. F5: CallAudioPairingReceiver held the notification's foreground broadcast for the whole search: 'ANR in com.example.simcompanion.gateway, Reason: Broadcast of Intent ...PAIRING_CODE' on both attempts. F6: three launcher entries named '2Tell' (.dev, .lab, product); the lab app was in front during one attempt. SUCCESS with 2Tell as a pop-up over Settings (both resumed): within ~1 s of Pair, adbd persisted the key and closed the pairing service, the app discovered the connect service and connected over TLS; Settings lists 2Tell under Paired devices as 'Currently connected'; WRITE_SECURE_SETTINGS granted=true; one process simcompanion-callaudio owned by shell; the page reads 'Ready on this phone', 'In testing', the re-enable switch on with 'After a restart or a Wi-Fi change, 2Tell turns Wireless debugging back on.' Two minutes later the helper still ran as shell and adb_wifi_enabled was 1.",
+  "limitations": [
+    "One phone (Samsung, Android 17), one session. No call was placed; the iPhone is not paired with the product app, so nothing here is call audio (G2-MEDIA stays BLOCKED).",
+    "The successful pairing was driven by the harness at the owner's request: the code entry and the pop-up window are not the user's own flow and prove nothing about how a person finds pop-up view or split screen. The pairing protocol, connect, grant and helper start are the app's own code.",
+    "F4 is one phone's behaviour; whether other phones keep the pairing dialog while the notification shade is used is UNKNOWN. The design must not rely on the notification reply.",
+    "The reboot path, the re-enable after a Wi-Fi change, Forget pairing, the large-text/TalkBack checks and the boot receiver with an iPhone pairing were not run in this session."
+  ],
+  "artifacts": [
+    "EV-SELFADB-S7-1/run.log (sanitized run notes)",
+    "EV-SELFADB-S7-1/SHA256SUMS"
+  ],
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac (USB adb only); the owner present: «گوشی اندروید با کابل وصل هست» (start), «گوشی ایفونم وصله اونم نصب کن» (iPhone update), «خسته شدم نمیشه خودت انجام بده» (harness-driven pairing), 2026-12-12. Left on the phone: the product app paired with Wireless debugging and its helper running; adb_wifi_enabled=1; .dev and .lab untouched (.dev still paired with the iPhone)."
+}

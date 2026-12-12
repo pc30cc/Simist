@@ -316,8 +316,15 @@ exported; SA48–SA54 all caught. **S6 done (host, 2026-12-11, TR #289):** the s
 section; the link service, boot receiver and language list declared), the licences asset in every product build, the
 Keystore sealer opens the Keystore on first use; release-clean and isolation checks extended; SA55–SA60 all caught. CI
 on the S5-d/S6 pushes (TR #290): a plugin download and a Maven rate limit (transient), one adb interop connect
-(diagnostics added), and a race in the late-close test (fixed, test-only); CI green on 642cb236. Next: S7 device runs
-with the owner (nothing installed yet), then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
+(diagnostics added), and a race in the late-close test (fixed, test-only); CI green on 642cb236. **S7 product-app run with the owner (2026-12-12, EV-SELFADB-S7-1, TR #291–#293,
+CALL-AUDIO-2 §14):** the product (direct debug) app paired with the phone's adbd from its own code box, connected, granted
+itself `WRITE_SECURE_SETTINGS`, started the helper as shell and shows "Ready on this phone" — **but only with 2Tell as a
+pop-up window over Settings**: the notification-reply path failed on this phone (Settings closed its pairing dialog
+~6.7 s after it lost focus, F4) and the reply receiver raised ANRs (F5). Fixed on the way: the pairing step now asks for
+notifications and the local network (82db4788, F1/F2). No call placed; iPhone not paired with the product app;
+G2-MEDIA BLOCKED. Next: F4 (pairing step that keeps Settings' dialog visible: pop-up/split screen, launch adjacent;
+notification only a fallback), F5 (pairing work out of the receiver), F3/F6, then a re-run on the phone, then
+store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
 side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):**

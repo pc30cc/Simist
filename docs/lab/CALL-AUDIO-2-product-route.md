@@ -507,6 +507,54 @@ Still only the device can prove (owner, later): the routes carrying real call au
 (LAB-001 H2–H4 equivalent in the product path) and end-to-end latency during a live call; the same on more phone
 models.
 
+## 14. S7 product-app run (2026-12-12) — the product app sets up its own route, and what the phone taught us
+
+Run with the owner on the gateway (Android 17, Samsung), over USB adb, with the **product** app this time:
+`com.example.simcompanion.gateway`, direct debug of 9d3b5311 and then 82db4788, installed beside the `.dev` and
+`.lab` apps. Evidence: `EV-SELFADB-S7-1`; TR #291–#293. **No call was placed; the iPhone is not paired with the product
+app; G2-MEDIA stays BLOCKED.**
+
+What worked: the product app, from its own page and its own code box, paired with the phone's adbd, connected over
+TLS, granted itself `WRITE_SECURE_SETTINGS`, started `simcompanion-callaudio` as shell and showed "Ready on this
+phone", "In testing" and the re-enable switch on. Settings lists the app as a paired device, "Currently connected".
+
+What the run found (F1–F6) and what changes:
+
+- **F1/F2 — no permission was asked.** Android 17's `ACCESS_LOCAL_NETWORK` and Android 13's `POST_NOTIFICATIONS`
+  were declared but never requested, so the NSD search would have found nothing and the code notification would not
+  show. **Fixed in 82db4788:** the pairing step asks for the missing ones first (`permissionsToAsk`), then posts the
+  notification and opens Settings whatever the answer. Host tests + SA61–SA63; verified on the phone.
+- **F3 — the Nearby devices group.** On this phone `ACCESS_LOCAL_NETWORK` is in the Nearby devices group: one "Allow"
+  also granted `BLUETOOTH_CONNECT`/`BLUETOOTH_ADVERTISE`, and the product app's link service then started with no
+  iPhone paired (LK1 discovering every ~30 s) beside the `.dev` app, whose link stayed READY. Open: should the
+  product link service start at all with no pairing (BACKLOG).
+- **F4 — the notification-reply path fails on this phone.** Settings' pairing dialog unregistered its pairing service
+  ~6.7 s after it opened, as soon as the owner left Settings for the notification shade, **before** the code was
+  sent; our 15 s search then found nothing and the app said "The pairing screen is not open". Twice. So the
+  iTell-style "type the code in the notification" cannot be the main path on phones that close the dialog when it
+  loses focus. **Design change:** the main path keeps Settings' dialog on screen and visible while the code is typed
+  — 2Tell as a pop-up or split-screen window over Settings (that is how attempt C succeeded: both windows resumed,
+  the dialog stayed open). The pairing step must guide the user into that layout, or launch Settings adjacent
+  (`FLAG_ACTIVITY_LAUNCH_ADJACENT`, `ActivityOptions` launch bounds — to be checked on the device; public APIs only),
+  and keep the notification only as a fallback for phones whose dialog survives the shade.
+- **F5 — ANR in `CallAudioPairingReceiver`.** The receiver held the broadcast (`goAsync`) for the whole 15 s search;
+  Android raised "Broadcast of Intent …PAIRING_CODE" ANRs both times. **Change:** the receiver only hands the code to
+  short work outside the broadcast (a service or the call-audio service), with a test that the receiver returns at
+  once, and a mutation entry.
+- **F6 — three apps named "2Tell".** The owner could not tell the product, dev and lab apps apart and the lab app was
+  in front once. Non-product variants get distinct labels ("2Tell Dev", "2Tell Lab"); removing the lab app from the
+  phone is the owner's call.
+
+Attempt C, for the record: Settings' Wireless debugging page full screen, 2Tell started as a pop-up window over it
+(`am start --windowingMode 5`, `am task resize`), the harness opened "Pair device with pairing code", read the six
+digits from a uiautomator dump into one shell variable (never printed, logged or stored) and typed them into 2Tell's
+own box. adbd persisted the key about a second later and the app connected. That is the same thing a person does
+with split screen; the harness only did the typing because the owner asked.
+
+Still only the device can prove (owner, later): the pairing step's new guidance on this phone; a real call over the
+product helper (G2-MEDIA, the 3-device procedure); reboot re-enable, Forget pairing and a Wi-Fi change with the
+product app; pairing the iPhone with the product app (it replaces the `.dev` pairing — owner decision).
+
 ## Appendix A — iTell's iOS app, read from the device (2026-12-08)
 
 Read from the owner's connected iPhone with `ideviceinstaller list --xml` (the `installation_proxy` service; no

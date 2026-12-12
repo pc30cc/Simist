@@ -1,0 +1,38 @@
+# EV-SELFADB-S7-1 — the product app's call-audio setup on the gateway (sanitized run notes)
+# Written from the session's observations over USB adb. Times are UTC, rounded; no serials, names, addresses, ports,
+# service names, keys, pairing codes, or other apps' screens. The phone's own system log prints the pairing code
+# (a platform log line) — that line was never copied anywhere.
+
+[install 1] app-direct-debug.apk of 9d3b5311 (com.example.simcompanion.gateway, versionName 0.0.1-p00-direct,
+            targetSdk 36), adb install -r -> Success; .dev and .lab left as they were.
+[check]     launcher -> com.example.simcompanion.gateway/.shell.ShellLauncher; Welcome shows the "Call audio" row,
+            "In testing", "Not set up".
+[check]     ACCESS_LOCAL_NETWORK granted=false, POST_NOTIFICATIONS granted=false: nothing in the app asked (F1/F2).
+[owner]     turned on notifications for the app on the system page the session opened (USER_SET).
+[ios]       iPhone app of 9d3b5311 built (swift test 1017 tests in 117 suites passed; BUILD SUCCEEDED) and updated in
+            place (devicectl install of the same bundle id, rc=0); its pairing with the .dev gateway kept.
+[fix]       82db4788: the pairing step asks for the missing permissions first (host tests, SA61-SA63 caught).
+[install 2] app-direct-debug.apk of 82db4788, adb install -r -> Success (no pairing yet, nothing lost).
+[owner]     pressed the pairing step: Android asked; the owner allowed. ACCESS_LOCAL_NETWORK, BLUETOOTH_CONNECT,
+            BLUETOOTH_ADVERTISE now granted=true (USER_SET, one grant for the Nearby devices group) (F3).
+[observe]   the product app's link service started (notification "2Tell: no iPhone paired"; LK1 DISCOVERING ->
+            DISCONNECTED on Timeout every ~30 s); the .dev app's link with the iPhone stayed READY.
+[owner]     confusion: three launcher entries named "2Tell"; the lab app was in front at one point (F6).
+[attempt A] ~07:04Z code sent through the notification reply: receiver ran; ANR "Broadcast of Intent
+            ...PAIRING_CODE" (F5).
+[attempt B] ~07:09Z owner opened "Pair device with pairing code" (pairing service registered), then went to the
+            notification: the pairing service was unregistered ~6.7 s after it opened, BEFORE the code was sent;
+            the reply arrived ~10 s later; our search ran 15 s and found nothing -> "The pairing screen is not
+            open..."; Settings showed "Pairing unsuccessful"; ANR again in the receiver (F4, F5).
+[attempt C] ~07:20Z owner: «خسته شدم نمیشه خودت انجام بده». Harness over USB adb: Settings' Wireless debugging page
+            full screen; 2Tell started as a pop-up window over it (am start --windowingMode 5; am task resize to
+            the lower half); both tasks visible and resumed. Harness tapped "Pair device with pairing code", read the
+            six digits from a uiautomator dump into one shell variable (never printed or stored), typed them into
+            2Tell's own code box, hid the keyboard, tapped Pair.
+[result C]  ~1 s later: adbd persisted the key and closed the pairing service; the app found the connect service and
+            connected over TLS (adbd "WIFI TLS connected key"); Settings > Paired devices lists "2Tell" as
+            "Currently connected"; WRITE_SECURE_SETTINGS granted=true (self-grant over its own adb connection);
+            one process simcompanion-callaudio owned by shell; the page shows "Ready on this phone", "In testing",
+            and the re-enable switch on ("2Tell turns Wireless debugging back on").
+[state]     ~07:23Z: helper still running as shell; adb_wifi_enabled=1; .dev 0.0.1-p00-dev link READY with the
+            iPhone; no call placed; iPhone not paired with the product app.

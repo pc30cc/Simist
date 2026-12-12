@@ -273,7 +273,17 @@ fallback today); the page on a phone with large text and TalkBack (S7). **S6 don
 Developer section, licences asset in product builds, `KeystoreSealer` lazy Keystore, release-clean (only launcher, no
 `MainActivity` in manifest or dex) and `:app:lintDirectDebug` in CI; SA55–SA60 caught. Follow-ups (store prep, owner
 boundary): the shell's "Development preview" note and "development dial pad" wording stay until the final UI and
-store text; signing, final ids (D01). Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
+store text; signing, final ids (D01). **S7 product-app run (2026-12-12, EV-SELFADB-S7-1, TR #291–#293,
+CALL-AUDIO-2 §14):** paired/connected/grant/helper from the app's own box with 2Tell as a pop-up over Settings; F1/F2
+fixed (82db4788). Follow-ups, in order: **S7-F4** the pairing step keeps Settings' dialog visible while the code is
+typed (guide into pop-up/split screen; try `FLAG_ACTIVITY_LAUNCH_ADJACENT` / `ActivityOptions` launch bounds on the
+device; public APIs only), the notification reply only a fallback — host tests + mutation entries, then re-run on the
+phone; **S7-F5** `CallAudioPairingReceiver` hands the code to short work outside the broadcast (no 15 s `goAsync`),
+test + mutation entry; **S7-F3** decide whether the product link service starts with no iPhone pairing (it did after
+the Nearby-devices grant, beside the `.dev` app); **S7-F6** distinct labels for non-product variants ("2Tell Dev",
+"2Tell Lab"); removing the lab app from the phone is the owner's call. Still with the owner: pair the iPhone with the
+product app (replaces the `.dev` pairing), a real call (G2-MEDIA, 3-device procedure), reboot re-enable, Forget, Wi-Fi
+change, the page with large text and TalkBack. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer
   blocking. Next:
   **S5+S6** iTell-style onboarding + the product UI as the default (D21 lift,
