@@ -1,5 +1,7 @@
 package com.example.simcompanion.gateway.callaudio
 
+import android.Manifest
+import android.os.Build
 import androidx.annotation.StringRes
 import com.example.simcompanion.callaudio.CallAudioRuntime
 import com.example.simcompanion.callaudio.SelfAdbClient
@@ -116,6 +118,25 @@ object CallAudioSetupPresenter {
         SelfAdbClient.PairResult.NoPairingService -> R.string.callaudio_pair_no_dialog
         SelfAdbClient.PairResult.WrongCode -> R.string.callaudio_pair_wrong_code
         is SelfAdbClient.PairResult.Failed -> R.string.callaudio_pair_failed
+    }
+
+    /** Android 17's permission to see services on the local network (NsdManager finds adbd's services with it). */
+    const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+    /** The Android version that brought [LOCAL_NETWORK]. */
+    const val LOCAL_NETWORK_SDK = 37
+
+    /**
+     * The permissions to ask for when the person starts pairing, before Settings opens (S7 F1/F2): notifications on
+     * Android 13+, so the code's reply box can show over Settings, and [LOCAL_NETWORK] on Android 17+, without which
+     * discovery finds no pairing or connect service (EV-SELFADB-PROBE-1). Only those not granted yet; empty on older
+     * phones and once both are granted. A refusal is the person's: the page then still has its own code box.
+     */
+    fun permissionsToAsk(sdk: Int, granted: (String) -> Boolean): List<String> = buildList {
+        if (sdk >= Build.VERSION_CODES.TIRAMISU && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (sdk >= LOCAL_NETWORK_SDK && !granted(LOCAL_NETWORK)) add(LOCAL_NETWORK)
     }
 
     /** The six digits of a typed or dictated code (spaces and dashes dropped); null unless exactly six. */

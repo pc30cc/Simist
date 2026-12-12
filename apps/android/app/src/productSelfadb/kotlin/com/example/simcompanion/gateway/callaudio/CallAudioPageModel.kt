@@ -1,10 +1,13 @@
 package com.example.simcompanion.gateway.callaudio
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.example.simcompanion.callaudio.CallAudioRoute
 import com.example.simcompanion.callaudio.CallAudioRuntime
 import com.example.simcompanion.callaudio.PhoneSetup
@@ -38,6 +41,9 @@ interface CallAudioPageModel {
 
     /** Posts the notification whose reply box takes the code while the Settings pairing screen stays open. */
     fun showCodeNotification(): Boolean
+
+    /** The permissions the pairing step asks for first ([CallAudioSetupPresenter.permissionsToAsk]); empty once granted. */
+    fun missingPermissions(): List<String>
 
     fun setAutoReEnable(on: Boolean)
 
@@ -82,6 +88,11 @@ class RouteModel(context: Context) : CallAudioPageModel {
         CallAudioPairingNotice.ask(app)
         return true
     }
+
+    override fun missingPermissions(): List<String> =
+        CallAudioSetupPresenter.permissionsToAsk(Build.VERSION.SDK_INT) {
+            ContextCompat.checkSelfPermission(app, it) == PackageManager.PERMISSION_GRANTED
+        }
 
     override fun setAutoReEnable(on: Boolean) = route.setAutoReEnable(on)
 

@@ -2396,6 +2396,9 @@ MUTATIONS=(
   "SA58|apps/android/app/src/product/AndroidManifest.xml|tools:node=\"remove\" />|tools:node=\"merge\" />|product_suite"
   "SA59|apps/android/app/build.gradle.kts|            val product = flavor in productChannels.keys|            val product = false|product_suite"
   "SA60|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/pairing/KeystoreStorage.kt|    private val keyStore: KeyStore by lazy { KeyStore.getInstance(PROVIDER).apply { load(null) } }|    private val keyStore: KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }|product_suite"
+  "SA61|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        if (missing.isEmpty()) go() else askPermissions(missing) { go() }|                        go()|product_suite"
+  "SA62|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|        if (sdk >= LOCAL_NETWORK_SDK && !granted(LOCAL_NETWORK)) add(LOCAL_NETWORK)|        if (sdk >= LOCAL_NETWORK_SDK) add(LOCAL_NETWORK)|product_suite"
+  "SA63|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        val missing = if (step.codeEntry) model.missingPermissions() else emptyList()|                        val missing = model.missingPermissions()|product_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

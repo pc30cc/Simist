@@ -1,5 +1,7 @@
 package com.example.simcompanion.gateway.callaudio
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +63,16 @@ object CallAudioShellUi : CallAudioSetupUi {
     override fun Page(onBack: () -> Unit) {
         val context = LocalContext.current
         val model = remember { RouteModel(context) }
-        CallAudioPage(model, onBack)
+        // The system's permission dialog; what follows it (the notification, then Settings) runs whatever the answer.
+        var afterAsk by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            afterAsk?.invoke()
+            afterAsk = null
+        }
+        CallAudioPage(model, onBack) { permissions, then ->
+            afterAsk = then
+            ask.launch(permissions.toTypedArray())
+        }
     }
 }
 
@@ -120,7 +131,12 @@ internal fun CallAudioRow(model: CallAudioPageModel, onOpen: () -> Unit) {
  * back on after a restart, and Forget pairing (with a confirmation). "How call audio works" stays at the bottom.
  */
 @Composable
-internal fun CallAudioPage(model: CallAudioPageModel, onBack: () -> Unit) {
+internal fun CallAudioPage(
+    model: CallAudioPageModel,
+    onBack: () -> Unit,
+    /** Shows the system's dialog for these permissions, then runs the second argument (granted or not). */
+    askPermissions: (List<String>, () -> Unit) -> Unit,
+) {
     val (snapshot, facts) = rememberRouteState(model)
     val status = CallAudioSetupPresenter.status(snapshot.card)
     val step = CallAudioSetupPresenter.step(facts)
@@ -142,7 +158,7 @@ internal fun CallAudioPage(model: CallAudioPageModel, onBack: () -> Unit) {
         }
         if (step != null) {
             Checklist(facts)
-            NextStep(model, step)
+            NextStep(model, step, askPermissions)
         } else {
             // Wireless debugging is off and 2Tell may not turn it on: the person's own step, on the same page as setup.
             if (status == CallAudioSetupPresenter.Status.OFF_AFTER_RESTART) {
@@ -196,7 +212,11 @@ private fun Checklist(facts: EnableGuide.SetupFacts) {
 }
 
 @Composable
-private fun NextStep(model: CallAudioPageModel, step: CallAudioSetupPresenter.Step) {
+private fun NextStep(
+    model: CallAudioPageModel,
+    step: CallAudioSetupPresenter.Step,
+    askPermissions: (List<String>, () -> Unit) -> Unit,
+) {
     var message by remember { mutableStateOf<Int?>(null) }
     var noNotification by remember { mutableStateOf(false) }
     SectionHeader(stringResource(R.string.callaudio_next_header))
@@ -206,9 +226,14 @@ private fun NextStep(model: CallAudioPageModel, step: CallAudioSetupPresenter.St
                 ShellButton(
                     stringResource(action.label),
                     onClick = {
-                        // At the pairing step the code's notification goes up first, so it is there over Settings.
-                        if (step.codeEntry) noNotification = !model.showCodeNotification()
-                        model.open(action.target)
+                        // At the pairing step the code's notification goes up first, so it is there over Settings;
+                        // before it, Android asks for what pairing needs and is not granted yet (S7 F1/F2).
+                        val go = {
+                            if (step.codeEntry) noNotification = !model.showCodeNotification()
+                            model.open(action.target)
+                        }
+                        val missing = if (step.codeEntry) model.missingPermissions() else emptyList()
+                        if (missing.isEmpty()) go() else askPermissions(missing) { go() }
                     },
                     style = ShellButtonStyle.TONAL,
                 )

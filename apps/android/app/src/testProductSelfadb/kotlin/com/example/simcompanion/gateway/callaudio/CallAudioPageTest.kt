@@ -42,6 +42,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h4000dp")
 class CallAudioPageTest {
     private val app get() = RuntimeEnvironment.getApplication()
+    private val POST = android.Manifest.permission.POST_NOTIFICATIONS
 
     private fun s(id: Int) = app.getString(id)
 
@@ -75,7 +76,10 @@ class CallAudioPageTest {
 
         override fun facts() = setup
 
-        override fun open(target: EnableGuide.SettingsTarget): Boolean = opened.add(target)
+        override fun open(target: EnableGuide.SettingsTarget): Boolean {
+            events += "open"
+            return opened.add(target)
+        }
 
         override fun pair(code: String, done: (SelfAdbClient.PairResult) -> Unit) {
             codes += code
@@ -84,8 +88,14 @@ class CallAudioPageTest {
 
         override fun showCodeNotification(): Boolean {
             notices++
+            events += "notice"
             return notificationsOn
         }
+
+        var missing = emptyList<String>()
+        val events = mutableListOf<String>()
+
+        override fun missingPermissions() = missing
 
         override fun setAutoReEnable(on: Boolean) {
             autos += on
@@ -123,7 +133,16 @@ class CallAudioPageTest {
         r.layout()
     }
 
-    private fun page(model: FakeModel) = ShellRender { CallAudioPage(model, onBack = {}) }
+    /** What the page asked Android for, and the step it runs after the dialog (held until the test answers). */
+    private val asked = mutableListOf<List<String>>()
+    private var afterAsk: (() -> Unit)? = null
+
+    private fun page(model: FakeModel) = ShellRender {
+        CallAudioPage(model, onBack = {}) { permissions, then ->
+            asked += permissions
+            afterAsk = then
+        }
+    }
 
     @Test
     fun `before setup the page first says what the route is and uses, then the checklist and one step`() {
@@ -171,6 +190,43 @@ class CallAudioPageTest {
         tap(r, R.string.callaudio_pair)
         assertEquals("only the digits, at most six", listOf("123456"), model.codes)
         assertTrue(s(R.string.callaudio_pair_wrong_code) in texts(r))
+    }
+
+    @Test
+    fun `at the pairing step the missing permissions are asked first, then the notification and Settings`() {
+        val model = FakeModel(notSetUp, facts(Flag.ON, Flag.ON))
+        model.missing = listOf(POST, CallAudioSetupPresenter.LOCAL_NETWORK)
+        val r = page(model)
+        tap(r, R.string.callaudio_continue)
+        tap(r, R.string.callaudio_open_developer_options)
+        assertEquals(listOf(listOf(POST, CallAudioSetupPresenter.LOCAL_NETWORK)), asked)
+        assertTrue("nothing before the person answers", model.events.isEmpty())
+
+        model.notificationsOn = false // the person said no to notifications
+        afterAsk!!.invoke()
+        r.layout()
+        assertEquals("then the notification, then Settings", listOf("notice", "open"), model.events)
+        assertEquals(listOf(EnableGuide.SettingsTarget.DEVELOPER_OPTIONS), model.opened)
+        assertTrue("a refusal leaves the page's own code box", s(R.string.callaudio_no_notification) in texts(r))
+        assertTrue(s(R.string.callaudio_code_split_screen) in texts(r))
+    }
+
+    @Test
+    fun `only the pairing step asks, and never once everything is granted`() {
+        val model = FakeModel(notSetUp, facts(Flag.ON, Flag.OFF))
+        model.missing = listOf(POST)
+        val r = page(model)
+        tap(r, R.string.callaudio_continue)
+        tap(r, R.string.callaudio_open_developer_options)
+        assertEquals("the Wireless debugging step opens Settings without asking", emptyList<List<String>>(), asked)
+        assertEquals(listOf("open"), model.events)
+
+        val granted = FakeModel(notSetUp, facts(Flag.ON, Flag.ON))
+        val r2 = page(granted)
+        tap(r2, R.string.callaudio_continue)
+        tap(r2, R.string.callaudio_open_developer_options)
+        assertEquals(emptyList<List<String>>(), asked)
+        assertEquals(listOf("notice", "open"), granted.events)
     }
 
     @Test
@@ -249,7 +305,7 @@ class CallAudioPageTest {
         var opens = 0
         val r = ShellRender {
             when (show) {
-                0 -> CallAudioPage(model, onBack = {})
+                0 -> CallAudioPage(model, onBack = {}) { _, then -> then() }
                 1 -> CallAudioRow(model, onOpen = { opens++ })
                 else -> Unit
             }

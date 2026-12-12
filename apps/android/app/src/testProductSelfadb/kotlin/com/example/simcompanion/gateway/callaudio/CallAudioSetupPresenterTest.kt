@@ -99,6 +99,21 @@ class CallAudioSetupPresenterTest {
     }
 
     @Test
+    fun `pairing asks for notifications from Android 13 and the local network from Android 17, only if missing`() {
+        val post = android.Manifest.permission.POST_NOTIFICATIONS
+        val local = CallAudioSetupPresenter.LOCAL_NETWORK
+        val none: (String) -> Boolean = { false }
+        assertEquals(emptyList<String>(), CallAudioSetupPresenter.permissionsToAsk(32, none))
+        assertEquals(listOf(post), CallAudioSetupPresenter.permissionsToAsk(33, none))
+        assertEquals(listOf(post), CallAudioSetupPresenter.permissionsToAsk(36, none))
+        assertEquals(listOf(post, local), CallAudioSetupPresenter.permissionsToAsk(37, none))
+        assertEquals(listOf(local), CallAudioSetupPresenter.permissionsToAsk(37) { it == post })
+        assertEquals(listOf(post), CallAudioSetupPresenter.permissionsToAsk(37) { it == local })
+        assertEquals(emptyList<String>(), CallAudioSetupPresenter.permissionsToAsk(37) { true })
+        assertEquals("android.permission.ACCESS_LOCAL_NETWORK", local)
+    }
+
+    @Test
     fun `a code is six digits, spaces and dashes allowed, nothing else`() {
         assertEquals("123456", p.code("123456"))
         assertEquals("123456", p.code("123 456"))
