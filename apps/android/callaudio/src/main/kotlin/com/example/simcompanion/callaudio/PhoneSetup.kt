@@ -35,16 +35,24 @@ object PhoneSetup {
      * Opens the Settings page for [target] in a new task. A phone whose Settings app does not offer that page gets the
      * main Settings page instead; returns false only when not even that opens.
      *
-     * [beside]: in split screen next to the app, where the phone can (`FLAG_ACTIVITY_LAUNCH_ADJACENT`; Android 12L and
-     * later enter split screen from full screen with it, a phone that cannot opens the page full screen as usual). The
-     * pairing step needs it: Android's "Pair device with pairing code" shows the code only while it stays on screen, and
-     * on some phones it closes as soon as the person leaves Settings for the notification shade (S7 F4). Pass the
-     * activity as [context], so the page opens beside it.
+     * [beside]: in split screen next to the app, where the phone can ([BESIDE]; Android 12L and later enter split screen
+     * from full screen with it, "best effort", and a phone that cannot opens the page full screen as usual). The pairing
+     * step needs it: Android's "Pair device with pairing code" shows the code only while it stays on screen, and on some
+     * phones it closes as soon as the person leaves Settings for the notification shade (S7 F4). Pass the activity as
+     * [context], so the page opens beside it.
      */
     fun open(context: Context, target: EnableGuide.SettingsTarget, beside: Boolean = false): Boolean {
-        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or (if (beside) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or (if (beside) BESIDE else 0)
         return start(context, Intent(target.action), flags) || start(context, Intent(Settings.ACTION_SETTINGS), flags)
     }
+
+    /**
+     * Split screen next to the app. `FLAG_ACTIVITY_MULTIPLE_TASK` too: Settings usually still runs from the earlier steps,
+     * and with `FLAG_ACTIVITY_NEW_TASK` alone Android brings that task to the front, full screen, instead of starting the
+     * page beside the app (seen on the gateway, S7 probe 1). The flag's reference: "setting FLAG_ACTIVITY_MULTIPLE_TASK is
+     * required if you want a new instance of an existing activity to be created".
+     */
+    private const val BESIDE = Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
 
     private fun start(context: Context, intent: Intent, flags: Int): Boolean = try {
         context.startActivity(intent.addFlags(flags))

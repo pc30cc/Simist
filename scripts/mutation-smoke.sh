@@ -2401,11 +2401,12 @@ MUTATIONS=(
   "SA63|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        val missing = if (step.codeEntry) model.missingPermissions() else emptyList()|                        val missing = model.missingPermissions()|product_suite"
   "SA64|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                    armed = false|                    armed = true|product_suite"
   "SA65|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                                model.openBeside(action.target)|                                model.open(action.target)|product_suite"
-  "SA66|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/PhoneSetup.kt|(if (beside) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)|0|callaudio_suite"
+  "SA66|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/PhoneSetup.kt|(if (beside) BESIDE else 0)|0|callaudio_suite"
   "SA67|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingJob.kt|                .setExpedited(true)|                .setExpedited(false)|product_suite"
   "SA68|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingJob.kt|                if (once.compareAndSet(false, true)) {|                if (true) {|product_suite"
   "SA69|apps/android/app/src/productSelfadb/AndroidManifest.xml|            android:permission=\"android.permission.BIND_JOB_SERVICE\" />|            />|product_suite"
   "SA70|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|Action.OPEN_SETTINGS_BESIDE, true),|Action.OPEN_DEVELOPER_OPTIONS, true),|product_suite"
+  "SA71|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/PhoneSetup.kt|Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK|Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT|callaudio_suite"
   "KB60|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/BootReceiver.kt|            return LinkTestController.get(context).pairing?.ui?.value?.state == PairingState.PAIRED|            return true|link_suite"
 )
 

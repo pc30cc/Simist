@@ -57,6 +57,7 @@ class PhoneSetupTest {
         assertEquals(EnableGuide.SettingsTarget.DEVELOPER_OPTIONS.action, started.action)
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertEquals("full screen unless asked", 0, started.flags and Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        assertEquals("the running Settings task unless asked", 0, started.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     }
 
     /** S7 F4: the pairing step opens Settings beside the app (split screen where the phone can), the fallback too. */
@@ -67,12 +68,15 @@ class PhoneSetupTest {
         assertEquals(EnableGuide.SettingsTarget.DEVELOPER_OPTIONS.action, started.action)
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT != 0)
+        // A new Settings task even while Settings runs from the earlier steps (else it comes back full screen; probe 1).
+        assertTrue(started.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK != 0)
 
         handle(Settings.ACTION_SETTINGS)
         assertTrue(PhoneSetup.open(app, EnableGuide.SettingsTarget.DEVICE_INFO, beside = true))
         val fallback = shadowOf(app).nextStartedActivity
         assertEquals(Settings.ACTION_SETTINGS, fallback.action)
         assertTrue(fallback.flags and Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT != 0)
+        assertTrue(fallback.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK != 0)
     }
 
     @Test fun aPhoneWithoutThatPageGetsTheMainSettingsPage() {
