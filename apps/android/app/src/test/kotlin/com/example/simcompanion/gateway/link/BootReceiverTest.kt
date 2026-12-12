@@ -2,7 +2,11 @@ package com.example.simcompanion.gateway.link
 
 import android.app.Application
 import android.content.Intent
+import com.example.simcompanion.gateway.pairing.FakeAndroidKeyStore
+import com.example.simcompanion.gateway.pairing.storeSyntheticGatewayTrust
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +75,59 @@ class BootReceiverTest {
         File(app.noBackupFilesDir, "trust-v1.bin").writeBytes(byteArrayOf(1))
         BootReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
         assertNull(shadowOf(app).nextStartedService)
+    }
+
+    /** LinkTestController is process-wide; Robolectric keeps static state between tests. */
+    private fun noProcess() {
+        LinkTestController::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+    }
+
+    @After
+    fun tearDown() {
+        noProcess()
+        FakeAndroidKeyStore.uninstall()
+    }
+
+    /**
+     * S7 F3: the trust file exists from the gateway's first start on (its own key), paired or not. An update or a reboot
+     * of a gateway that never paired (a record without a companion) starts nothing, whatever the permissions.
+     */
+    @Test
+    fun aStoredRecordWithoutACompanionStartsNothing() {
+        FakeAndroidKeyStore.install()
+        noProcess()
+        storeSyntheticGatewayTrust(app, peer = null)
+        shadowOf(app).grantPermissions(*LinkTestController.REQUIRED_PERMISSIONS)
+        assertEquals(false, BootReceiver.pairingStored(app, permissionsGranted = true))
+        for (action in listOf(Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_BOOT_COMPLETED)) {
+            BootReceiver().onReceive(app, Intent(action))
+            assertNull(action, shadowOf(app).nextStartedService)
+        }
+    }
+
+    /** With a paired companion and the permissions, an update starts the session service (the iPhone reconnects). */
+    @Test
+    fun aStoredCompanionStartsTheSession() {
+        FakeAndroidKeyStore.install()
+        noProcess()
+        storeSyntheticGatewayTrust(app, peer = ByteArray(32) { 0x33 })
+        shadowOf(app).grantPermissions(*LinkTestController.REQUIRED_PERMISSIONS)
+        assertEquals(true, BootReceiver.pairingStored(app, permissionsGranted = true))
+        BootReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        val started = shadowOf(app).nextStartedService
+        assertNotNull("the session service", started)
+        assertEquals(LinkTestService::class.java.name, started!!.component?.className)
+    }
+
+    /** Without the permissions the sealed record is not opened: the line names the permissions, as before. */
+    @Test
+    fun withoutThePermissionsTheRecordIsNotOpened() {
+        File(app.noBackupFilesDir, "trust-v1.bin").writeBytes(byteArrayOf(1)) // would not open: never read here
+        assertEquals(true, BootReceiver.pairingStored(app, permissionsGranted = false))
+        assertEquals(
+            BootReceiver.Decision.NO_PERMISSIONS,
+            BootReceiver.decide(BootReceiver.pairingStored(app, permissionsGranted = false), permissionsGranted = false),
+        )
     }
 
     @Test

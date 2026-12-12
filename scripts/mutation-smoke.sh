@@ -58,7 +58,7 @@ link_suite() {
   ( cd "$WT/apps/android" && ANDROID_HOME="$SDK" ./gradlew --no-daemon -q :app:testDevelopmentDebugUnitTest \
       --tests '*GattServerTransportAdapterPowerTest*' --tests '*GatewayPairingBeginTest*' \
       --tests '*MainActivityPairTest*' --tests '*CentralLinkUpTest*' --tests '*GatewayLinkSessionTest*' \
-      --tests '*LinkTestControllerLinkUpTest*' >/dev/null 2>&1 )
+      --tests '*LinkTestControllerLinkUpTest*' --tests '*BootReceiverTest*' >/dev/null 2>&1 )
 }
 # The sync window inside the gateway's provider reads (WS-T readers, `AndroidGatewayData`) and the contacts reader's
 # ids, revisions and version (D22), also `:app`: BLOCKED without the Android SDK like app_suite.
@@ -2383,10 +2383,10 @@ MUTATIONS=(
   "SA48|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|        CallAudioCard.DownlinkOnly -> Status.ONE_WAY|        CallAudioCard.DownlinkOnly -> Status.READY|product_suite"
   "SA49|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|.takeIf { it.length == 6 }|.takeIf { it.length >= 5 }|product_suite"
   "SA50|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|    val showDisclosureFirst = step != null && !understood|    val showDisclosureFirst = false|product_suite"
-  "SA51|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        if (step.codeEntry) noNotification = !model.showCodeNotification()|                        if (false) noNotification = !model.showCodeNotification()|product_suite"
+  "SA51|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                if (event == Lifecycle.Event.ON_STOP && armed) {|                if (false) {|product_suite"
   "SA52|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingNotice.kt|        val code = CallAudioSetupPresenter.code(typed)|        val code = typed?.toString()|product_suite"
   "SA53|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|    val pill: Int = R.string.callaudio_pill_in_testing|    val pill: Int = R.string.shell_pill_works|product_suite"
-  "SA54|apps/android/app/src/productSelfadb/AndroidManifest.xml|android:exported=\"false\"|android:exported=\"true\"|product_suite"
+  "SA54|apps/android/app/src/productSelfadb/AndroidManifest.xml|android:exported=\"false\" />|android:exported=\"true\" />|product_suite"
   # WS-SELFADB S6 (the shell is the product app): the shell finished in product builds; the development screens' intent
   # given in a product build; Settings' Developer section shown without development screens; MainActivity kept in the
   # product manifest; the legal notices left out of product builds.
@@ -2399,6 +2399,14 @@ MUTATIONS=(
   "SA61|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        if (missing.isEmpty()) go() else askPermissions(missing) { go() }|                        go()|product_suite"
   "SA62|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|        if (sdk >= LOCAL_NETWORK_SDK && !granted(LOCAL_NETWORK)) add(LOCAL_NETWORK)|        if (sdk >= LOCAL_NETWORK_SDK) add(LOCAL_NETWORK)|product_suite"
   "SA63|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                        val missing = if (step.codeEntry) model.missingPermissions() else emptyList()|                        val missing = model.missingPermissions()|product_suite"
+  "SA64|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                    armed = false|                    armed = true|product_suite"
+  "SA65|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioScreens.kt|                                model.openBeside(action.target)|                                model.open(action.target)|product_suite"
+  "SA66|apps/android/callaudio/src/main/kotlin/com/example/simcompanion/callaudio/PhoneSetup.kt|(if (beside) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)|0|callaudio_suite"
+  "SA67|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingJob.kt|                .setExpedited(true)|                .setExpedited(false)|product_suite"
+  "SA68|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioPairingJob.kt|                if (once.compareAndSet(false, true)) {|                if (true) {|product_suite"
+  "SA69|apps/android/app/src/productSelfadb/AndroidManifest.xml|            android:permission=\"android.permission.BIND_JOB_SERVICE\" />|            />|product_suite"
+  "SA70|apps/android/app/src/productSelfadb/kotlin/com/example/simcompanion/gateway/callaudio/CallAudioSetupPresenter.kt|Action.OPEN_SETTINGS_BESIDE, true),|Action.OPEN_DEVELOPER_OPTIONS, true),|product_suite"
+  "KB60|apps/android/app/src/main/kotlin/com/example/simcompanion/gateway/link/BootReceiver.kt|            return LinkTestController.get(context).pairing?.ui?.value?.state == PairingState.PAIRED|            return true|link_suite"
 )
 
 # An id names one entry (the result JSON and TEST_RESULTS rows cite ids): two entries with one id, as after a merge of

@@ -157,8 +157,14 @@ internal fun CallAudioPage(
             return@ShellPage
         }
         if (step != null) {
-            Checklist(facts)
-            NextStep(model, step, askPermissions)
+            // At the pairing step the code box comes first: in a split-screen half beside Settings, it is what shows.
+            if (step.codeEntry) {
+                NextStep(model, step, askPermissions)
+                Checklist(facts)
+            } else {
+                Checklist(facts)
+                NextStep(model, step, askPermissions)
+            }
         } else {
             // Wireless debugging is off and 2Tell may not turn it on: the person's own step, on the same page as setup.
             if (status == CallAudioSetupPresenter.Status.OFF_AFTER_RESTART) {
@@ -219,6 +225,24 @@ private fun NextStep(
 ) {
     var message by remember { mutableStateOf<Int?>(null) }
     var noNotification by remember { mutableStateOf(false) }
+    // The pairing step's button opens Settings beside this page (split screen) and arms the fallback: if Settings covers
+    // the page instead (this page stops: the phone had no split screen for it), the code's notification goes up, so the
+    // code can be typed over Settings. Not before: on phones that close the pairing code when the notification shade
+    // opens, that path fails (S7 F4). Once per press.
+    var armed by rememberSaveable { mutableStateOf(false) }
+    if (step.codeEntry) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && armed) {
+                    armed = false
+                    noNotification = !model.showCodeNotification()
+                }
+            }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
+    }
     SectionHeader(stringResource(R.string.callaudio_next_header))
     ShellGroup(1) { _, shapes ->
         ShellRow(stringResource(step.title), shapes, supporting = stringResource(step.body)) {
@@ -226,11 +250,15 @@ private fun NextStep(
                 ShellButton(
                     stringResource(action.label),
                     onClick = {
-                        // At the pairing step the code's notification goes up first, so it is there over Settings;
-                        // before it, Android asks for what pairing needs and is not granted yet (S7 F1/F2).
-                        val go = {
-                            if (step.codeEntry) noNotification = !model.showCodeNotification()
-                            model.open(action.target)
+                        // At the pairing step Android first asks for what pairing needs and is not granted yet (S7
+                        // F1/F2); then Settings opens beside this page, with the notification armed as the fallback.
+                        val go: () -> Unit = {
+                            if (action.beside) {
+                                armed = step.codeEntry
+                                model.openBeside(action.target)
+                            } else {
+                                model.open(action.target)
+                            }
                         }
                         val missing = if (step.codeEntry) model.missingPermissions() else emptyList()
                         if (missing.isEmpty()) go() else askPermissions(missing) { go() }
@@ -254,7 +282,10 @@ private fun NextStep(
     }
 }
 
-/** The page's own code box: for split screen or a pop-up view, where the pairing screen stays open beside 2Tell. */
+/**
+ * The page's own code box, the main way to type the code (S7 F4): with Settings beside 2Tell (split screen, or 2Tell as
+ * a pop-up window over Settings), the pairing screen stays open while the code is typed here.
+ */
 @Composable
 private fun CodeEntry(model: CallAudioPageModel, onMessage: (Int?) -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }

@@ -54,9 +54,12 @@ IOS_CONTACTS_SUFFIX = ".dev.contacts"
 APP_GROUP_PREFIX = "group."
 # The names the builds show (owner decision D36): the brand's name itself, never translated and with no "(dev)" suffix
 # (before D36 the development builds showed "SIM Companion (dev)", in Persian "SIM Companion (توسعه)"), in project.yml,
-# project-contacts.yml and the Android app_name of values/ and values-fa/; the lab activity adds " Lab".
+# project-contacts.yml and the Android app_name of values/ and values-fa/; the lab activity adds " Lab". Since owner
+# decision D43 the Android development flavour (src/development) shows " Dev" after the name, in English and Persian
+# alike, so that it is not taken for the product app installed beside it (S7 F6).
 APP_NAME = "{}"
 LAB_NAME = "{} Lab"
+DEV_NAME = "{} Dev"
 # The apps' languages (owner decision D34, replacing D28's seven), as the iOS .lproj folders name them.
 LANGUAGES = ("en", "ar", "fa", "tr")
 NAME_MIN, NAME_MAX = 2, 30
@@ -125,6 +128,8 @@ ACCOUNT_GRADLE = "apps/android/account/build.gradle.kts"      # optional: ADR-00
 STRINGS = "apps/android/app/src/main/res/values/strings.xml"
 STRINGS_FA = "apps/android/app/src/main/res/values-fa/strings.xml"
 STRINGS_LAB = "apps/android/app/src/lab/res/values/strings.xml"
+STRINGS_DEV = "apps/android/app/src/development/res/values/strings.xml"
+STRINGS_DEV_FA = "apps/android/app/src/development/res/values-fa/strings.xml"
 PROJECT = "apps/ios/project.yml"
 PROJECT_CONTACTS = "apps/ios/project-contacts.yml"
 IOS_DIR = "apps/ios"
@@ -605,7 +610,8 @@ def check_today(d, ctx, issues, notes):
     """The placeholder equals the repository's own files (ADR-0014 3.2 check 4 and 3.10 guard 3)."""
     root = ctx.root
     lab = d["android"]["lab"]
-    need = [GRADLE, STRINGS, STRINGS_FA, PROJECT, PROJECT_CONTACTS, APP_GROUP_SWIFT, CONSTANTS] + ([STRINGS_LAB] if lab else [])
+    need = [GRADLE, STRINGS, STRINGS_FA, STRINGS_DEV, STRINGS_DEV_FA, PROJECT, PROJECT_CONTACTS, APP_GROUP_SWIFT,
+            CONSTANTS] + ([STRINGS_LAB] if lab else [])
     missing = [p for p in need if not (root / p).is_file()]
     for p in missing:
         issues.add("blocked", DEFAULT_BRAND, f"{p} is missing: the placeholder cannot be compared with today")
@@ -641,6 +647,8 @@ def check_today(d, ctx, issues, notes):
     try:
         same(f"{STRINGS} app_name", android_strings(root / STRINGS, "app_name"), [APP_NAME.format(name)])
         same(f"{STRINGS_FA} app_name", android_strings(root / STRINGS_FA, "app_name"), [APP_NAME.format(name)])
+        same(f"{STRINGS_DEV} app_name", android_strings(root / STRINGS_DEV, "app_name"), [DEV_NAME.format(name)])
+        same(f"{STRINGS_DEV_FA} app_name", android_strings(root / STRINGS_DEV_FA, "app_name"), [DEV_NAME.format(name)])
         if lab:
             same(f"{STRINGS_LAB} lab_activity_label", android_strings(root / STRINGS_LAB, "lab_activity_label"),
                  [LAB_NAME.format(name)])

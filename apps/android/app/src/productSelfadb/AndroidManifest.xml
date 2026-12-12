@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The product channels that carry the call-audio route (app/channels.properties = selfadb; WS-SELFADB S5-d). Merged
   into those channels' debug and release variants only (app/build.gradle.kts): the receiver of the pairing code typed
-  into the setup notification's reply box. Not exported: only the notification's explicit PendingIntent reaches it.
+  into the setup notification's reply box, and the job that pairs with it (S7 F5). Not exported: only the notification's
+  explicit PendingIntent reaches the receiver, only the job scheduler binds the job.
   The route's own permissions come from :callaudio's manifest. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <receiver
             android:name="com.example.simcompanion.gateway.callaudio.CallAudioPairingReceiver"
             android:exported="false" />
+        <!-- The pairing itself, after the receiver (S7 F5): an expedited job; only the job scheduler may bind it. -->
+        <service
+            android:name="com.example.simcompanion.gateway.callaudio.CallAudioPairingJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

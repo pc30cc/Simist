@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
 import com.example.simcompanion.gateway.pairing.GatewayPairing
+import com.example.simcompanion.protocol.PairingState
 
 /**
  * The gateway after a reboot (ADR-0009 decision 9): on `BOOT_COMPLETED` start the LK1 session's foreground service
@@ -40,6 +41,19 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        /**
+         * Whether a companion is paired. The trust file exists from the gateway's first start on, paired or not (its own
+         * key; S7 F3: an update of a never-paired app started the session service), so only a record that holds a
+         * companion counts: the state of the process's pairing ([LinkTestController.pairing], made at its start from
+         * that record). Read only when the permissions are granted, so a phone without them never opens the sealed
+         * record here; its line then says the permissions are missing, as before.
+         */
+        internal fun pairingStored(context: Context, permissionsGranted: Boolean): Boolean {
+            if (!GatewayPairing.hasStoredTrust(context)) return false
+            if (!permissionsGranted) return true
+            return LinkTestController.get(context).pairing?.ui?.value?.state == PairingState.PAIRED
+        }
+
         fun decide(pairingStored: Boolean, permissionsGranted: Boolean): Decision = when {
             !pairingStored -> Decision.NO_PAIRING
             !permissionsGranted -> Decision.NO_PERMISSIONS
@@ -52,7 +66,7 @@ class BootReceiver : BroadcastReceiver() {
         val granted = LinkTestController.REQUIRED_PERMISSIONS.all {
             context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
         }
-        val d = decide(GatewayPairing.hasStoredTrust(context), granted)
+        val d = decide(pairingStored(context, granted), granted)
         val line = d.lineAfter(trigger)
         Log.i(LinkTestController.TAG, line)
         if (d != Decision.START) return

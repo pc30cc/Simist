@@ -42,17 +42,18 @@
     <string name="callaudio_step_wireless_title">Turn on Wireless debugging</string>
     <string name="callaudio_step_wireless_body">Connect this phone to Wi-Fi. Then, in Developer options, turn on Wireless debugging and allow it on this network.</string>
     <string name="callaudio_step_pair_title">Pair with this phone</string>
-    <string name="callaudio_step_pair_body">In Developer options, open Wireless debugging and tap Pair device with pairing code. Keep that screen open and type the 6-digit code into 2Tell\'s notification.</string>
+    <string name="callaudio_step_pair_body">2Tell opens Settings beside it, in split screen. There, open Wireless debugging and tap Pair device with pairing code. Keep that code on screen and type it into the box here.</string>
     <string name="callaudio_step_pairing_title">Pairing</string>
     <string name="callaudio_step_pairing_body">Checking the code with this phone.</string>
     <string name="callaudio_open_about_phone">Open About phone</string>
     <string name="callaudio_open_developer_options">Open Developer options</string>
-    <string name="callaudio_no_notification">Notifications from 2Tell are off, so the code box cannot appear over Settings. Use split screen instead, or turn on notifications for 2Tell.</string>
-    <string name="callaudio_code_split_screen">Or, with Settings and 2Tell side by side in split screen, type the code here.</string>
+    <string name="callaudio_open_beside">Open Settings beside 2Tell</string>
+    <string name="callaudio_no_notification">Notifications from 2Tell are off, so no code box can appear over Settings. Put Settings and 2Tell side by side and type the code here.</string>
+    <string name="callaudio_code_split_screen">If Settings fills the screen instead, open 2Tell beside it from Recents, as split screen or a pop-up window: on some phones the code closes when you leave Settings.</string>
     <string name="callaudio_code_label">Pairing code</string>
     <string name="callaudio_pair">Pair</string>
     <string name="callaudio_pair_bad_code">Type the 6 digits the pairing screen shows.</string>
-    <string name="callaudio_pair_no_dialog">The pairing screen is not open. In Wireless debugging, tap Pair device with pairing code, then try again.</string>
+    <string name="callaudio_pair_no_dialog">The pairing screen is not open. In Wireless debugging, tap Pair device with pairing code, keep it on screen beside 2Tell, then try again.</string>
     <string name="callaudio_pair_wrong_code">That code did not match. Check the code on the pairing screen and try again.</string>
     <string name="callaudio_pair_failed">Pairing did not finish. Try again.</string>
 
@@ -75,7 +76,7 @@
 
     <string name="callaudio_notice_channel">Call audio setup</string>
     <string name="callaudio_notice_title">Pairing code for call audio</string>
-    <string name="callaudio_notice_body">Type the 6-digit code shown under Pair device with pairing code.</string>
+    <string name="callaudio_notice_body">Type the 6-digit code shown under Pair device with pairing code. If that screen closes when you open this, put Settings and 2Tell side by side instead.</string>
     <string name="callaudio_notice_reply">Type code</string>
     <string name="callaudio_notice_reply_hint">6-digit code</string>
     <string name="callaudio_notice_working">Checking the code…</string>

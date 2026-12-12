@@ -2,6 +2,8 @@ package com.example.simcompanion.gateway.callaudio
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.job.JobScheduler
+import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -69,6 +71,71 @@ class CallAudioPairingNoticeTest {
         assertEquals(s(R.string.callaudio_pair_bad_code), text(n))
         assertEquals("the reply box is offered again", 1, n.actions.size)
         assertNull("no route was built for it", FlavorCallAudioPorts.current())
+    }
+
+    private fun reply(code: String) = Intent().setClass(app, CallAudioPairingReceiver::class.java).also { intent ->
+        val input = RemoteInput.Builder(CallAudioPairingNotice.KEY_CODE).build()
+        RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply { putCharSequence(CallAudioPairingNotice.KEY_CODE, code) })
+    }
+
+    /**
+     * S7 F5: the receiver never pairs inside its broadcast (holding it over the 15 s search raised ANRs on the gateway):
+     * it says the code is being checked, leaves the code in this process for the expedited job, and returns.
+     */
+    @Test
+    fun `a six-digit reply hands the code to the expedited pairing job and returns without building the route`() {
+        CallAudioPairingJob.Pending.take()
+        CallAudioPairingReceiver().onReceive(app, reply("123 456"))
+        val job = app.getSystemService(JobScheduler::class.java).allPendingJobs.single()
+        assertEquals(CallAudioPairingJob.JOB_ID, job.id)
+        assertEquals(ComponentName(app, CallAudioPairingJob::class.java), job.service)
+        assertTrue("starts at once", job.isExpedited)
+        assertTrue("the code is not in the job's extras", job.extras.isEmpty)
+        assertNull("no route was built in the receiver", FlavorCallAudioPorts.current())
+        val n = posted()
+        assertEquals(s(R.string.callaudio_notice_working), text(n))
+        assertEquals("no reply box while it is checked", 0, n.actions?.size ?: 0)
+        assertEquals("123456", CallAudioPairingJob.Pending.take())
+        assertNull("taken once", CallAudioPairingJob.Pending.take())
+    }
+
+    @Test
+    fun `the pairing job is declared, not exported, and only the job scheduler may bind it`() {
+        val info = app.packageManager.getServiceInfo(ComponentName(app, CallAudioPairingJob::class.java), PackageManager.GET_META_DATA)
+        assertFalse(info.exported)
+        assertEquals(android.app.job.JobService.PERMISSION_BIND, info.permission)
+    }
+
+    @Test
+    fun `the job pairs once with the waiting code, answers, releases the route and finishes`() {
+        val events = mutableListOf<String>()
+        var callback: ((SelfAdbClient.PairResult) -> Unit)? = null
+        val goesOn = CallAudioPairingJob.run(
+            code = "654321",
+            hold = { events += "hold"; AutoCloseable { events += "release" } },
+            pair = { code, done -> events += "pair $code"; callback = done },
+            answer = { events += "answer $it" },
+            finished = { events += "finished" },
+        )
+        assertTrue("the work goes on after onStartJob", goesOn)
+        assertEquals(listOf("hold", "pair 654321"), events)
+        callback!!(SelfAdbClient.PairResult.WrongCode)
+        callback!!(SelfAdbClient.PairResult.Paired)
+        assertEquals(listOf("hold", "pair 654321", "answer WrongCode", "release", "finished"), events)
+    }
+
+    @Test
+    fun `a job with no code waiting ends at once and builds nothing`() {
+        val events = mutableListOf<String>()
+        val goesOn = CallAudioPairingJob.run(
+            code = null,
+            hold = { events += "hold"; AutoCloseable {} },
+            pair = { _, _ -> events += "pair" },
+            answer = { events += "answer" },
+            finished = { events += "finished" },
+        )
+        assertFalse(goesOn)
+        assertEquals(emptyList<String>(), events)
     }
 
     @Test

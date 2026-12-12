@@ -12,8 +12,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.example.simcompanion.callaudio.SelfAdbClient
 import com.example.simcompanion.gateway.R
-import com.example.simcompanion.gateway.media.FlavorCallAudioPorts
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The pairing code's notification (WS-SELFADB S5-d, the iTell way; CALL-AUDIO-2 §4 component 1): Android's "Pair device
@@ -92,10 +90,10 @@ object CallAudioPairingNotice {
 }
 
 /**
- * Takes the code typed into [CallAudioPairingNotice]'s reply box and pairs with it (not exported; only the
- * notification's explicit intent reaches it). Holds the route for the attempt (the process may have been started just
- * for this broadcast) and releases it after the answer; the setup page or the link service holds it again to connect.
- * A reply that is not six digits gets that answer at once, with nothing sent.
+ * Takes the code typed into [CallAudioPairingNotice]'s reply box (not exported; only the notification's explicit intent
+ * reaches it) and returns at once: the pairing runs in [CallAudioPairingJob], never inside this broadcast (S7 F5: holding
+ * it over the pairing search raised ANRs). A reply that is not six digits gets that answer at once, with nothing sent
+ * and no route built; a job Android refuses is answered as a pairing that did not finish.
  */
 class CallAudioPairingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -107,16 +105,8 @@ class CallAudioPairingReceiver : BroadcastReceiver() {
             return
         }
         CallAudioPairingNotice.working(app)
-        val pending = goAsync()
-        val route = FlavorCallAudioPorts.route(app)
-        val hold = route.acquire()
-        val finished = AtomicBoolean(false)
-        route.pair(code) { result ->
-            if (finished.compareAndSet(false, true)) {
-                CallAudioPairingNotice.answer(app, result)
-                hold.close()
-                pending.finish()
-            }
+        if (!CallAudioPairingJob.schedule(app, code)) {
+            CallAudioPairingNotice.answer(app, SelfAdbClient.PairResult.Failed(null))
         }
     }
 }

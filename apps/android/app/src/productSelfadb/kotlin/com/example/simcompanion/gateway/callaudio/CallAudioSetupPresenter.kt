@@ -58,10 +58,15 @@ object CallAudioSetupPresenter {
     @StringRes
     val pill: Int = R.string.callaudio_pill_in_testing
 
-    /** A Settings page a setup step opens; the screen turns it into the [EnableGuide.SettingsTarget] intent. */
-    enum class Action(@StringRes val label: Int, val target: EnableGuide.SettingsTarget) {
+    /**
+     * A Settings page a setup step opens; the screen turns it into the [EnableGuide.SettingsTarget] intent. [beside]:
+     * next to 2Tell in split screen where the phone can (the pairing step, S7 F4: the code must stay on screen while it
+     * is typed into 2Tell).
+     */
+    enum class Action(@StringRes val label: Int, val target: EnableGuide.SettingsTarget, val beside: Boolean = false) {
         OPEN_ABOUT_PHONE(R.string.callaudio_open_about_phone, EnableGuide.SettingsTarget.DEVICE_INFO),
         OPEN_DEVELOPER_OPTIONS(R.string.callaudio_open_developer_options, EnableGuide.SettingsTarget.DEVELOPER_OPTIONS),
+        OPEN_SETTINGS_BESIDE(R.string.callaudio_open_beside, EnableGuide.SettingsTarget.DEVELOPER_OPTIONS, beside = true),
     }
 
     /**
@@ -71,7 +76,7 @@ object CallAudioSetupPresenter {
     enum class Step(@StringRes val title: Int, @StringRes val body: Int, val action: Action?, val codeEntry: Boolean) {
         DEVELOPER_OPTIONS(R.string.callaudio_step_developer_title, R.string.callaudio_step_developer_body, Action.OPEN_ABOUT_PHONE, false),
         WIRELESS_DEBUGGING(R.string.callaudio_step_wireless_title, R.string.callaudio_step_wireless_body, Action.OPEN_DEVELOPER_OPTIONS, false),
-        PAIR(R.string.callaudio_step_pair_title, R.string.callaudio_step_pair_body, Action.OPEN_DEVELOPER_OPTIONS, true),
+        PAIR(R.string.callaudio_step_pair_title, R.string.callaudio_step_pair_body, Action.OPEN_SETTINGS_BESIDE, true),
         PAIRING(R.string.callaudio_step_pairing_title, R.string.callaudio_step_pairing_body, null, false),
     }
 

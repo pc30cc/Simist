@@ -1,5 +1,5 @@
 {
-  "$comment": "The default brand: today's identity, kept as the development default and never store-eligible or shipped (ADR-0003; ADR-0014 sections 2.3 and 5.2). Every value equals the repository's own files (build.gradle.kts, project.yml, project-contacts.yml, the entitlements, ProvidedContacts.swift, the Android app and lab names, packages/protocol/constants.json); scripts/brand/validate.py --all checks it. Change these files and this one together, never one alone.",
+  "$comment": "The default brand: today's identity, kept as the development default and never store-eligible or shipped (ADR-0003; ADR-0014 sections 2.3 and 5.2). Every value equals the repository's own files (build.gradle.kts, project.yml, project-contacts.yml, the entitlements, ProvidedContacts.swift, the Android app, development and lab names, packages/protocol/constants.json); scripts/brand/validate.py --all checks it. Change these files and this one together, never one alone.",
   "format": "simcompanion-brand",
   "format_version": 1,
   "brand_id": "placeholder",

@@ -36,10 +36,19 @@ interface CallAudioPageModel {
     /** Opens a Settings page (the user's own step; nothing is switched by the app). False if none opened. */
     fun open(target: EnableGuide.SettingsTarget): Boolean
 
+    /**
+     * As [open], beside this screen in split screen where the phone can (the pairing step: the code must stay on screen
+     * while it is typed here; S7 F4). A phone that cannot opens the page full screen.
+     */
+    fun openBeside(target: EnableGuide.SettingsTarget): Boolean
+
     /** Pairs with this phone's own Wireless debugging using the six-digit [code]. */
     fun pair(code: String, done: (SelfAdbClient.PairResult) -> Unit)
 
-    /** Posts the notification whose reply box takes the code while the Settings pairing screen stays open. */
+    /**
+     * Posts the notification whose reply box takes the code over Settings: the fallback when Settings covers this
+     * screen (the page posts it then, not before; S7 F4).
+     */
     fun showCodeNotification(): Boolean
 
     /** The permissions the pairing step asks for first ([CallAudioSetupPresenter.permissionsToAsk]); empty once granted. */
@@ -51,8 +60,11 @@ interface CallAudioPageModel {
     fun unpair()
 }
 
-/** The real model: the process's route ([FlavorCallAudioPorts.route]) and the phone's Settings, callbacks on the main thread. */
-class RouteModel(context: Context) : CallAudioPageModel {
+/**
+ * The real model: the process's route ([FlavorCallAudioPorts.route]) and the phone's Settings, callbacks on the main
+ * thread. [context] is the screen's activity: [openBeside] opens Settings next to it.
+ */
+class RouteModel(private val context: Context) : CallAudioPageModel {
     private val app = context.applicationContext
     private val route: CallAudioRoute = FlavorCallAudioPorts.route(app)
     private val main = Handler(Looper.getMainLooper())
@@ -79,6 +91,8 @@ class RouteModel(context: Context) : CallAudioPageModel {
     }
 
     override fun open(target: EnableGuide.SettingsTarget): Boolean = PhoneSetup.open(app, target)
+
+    override fun openBeside(target: EnableGuide.SettingsTarget): Boolean = PhoneSetup.open(context, target, beside = true)
 
     override fun pair(code: String, done: (SelfAdbClient.PairResult) -> Unit) =
         route.pair(code) { r -> main.post { done(r) } }

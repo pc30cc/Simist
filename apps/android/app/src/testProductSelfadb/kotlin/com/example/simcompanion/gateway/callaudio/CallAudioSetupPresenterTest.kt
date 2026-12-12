@@ -58,6 +58,11 @@ class CallAudioSetupPresenterTest {
         assertEquals(CallAudioSetupPresenter.Step.WIRELESS_DEBUGGING, p.step(facts(Flag.ON, Flag.UNKNOWN)))
         assertEquals(CallAudioSetupPresenter.Step.PAIR, p.step(facts(Flag.ON, Flag.ON)))
         assertTrue(CallAudioSetupPresenter.Step.PAIR.codeEntry)
+        // S7 F4: only the pairing step opens Settings beside 2Tell; the earlier steps open it full screen.
+        assertEquals(
+            listOf(CallAudioSetupPresenter.Step.PAIR),
+            CallAudioSetupPresenter.Step.entries.filter { it.action?.beside == true },
+        )
         assertEquals(CallAudioSetupPresenter.Step.PAIRING, p.step(facts(Flag.ON, Flag.ON, pairing = true)))
         assertNull(CallAudioSetupPresenter.Step.PAIRING.action)
         // A stored pairing ends setup even when a switch reads off for a moment.

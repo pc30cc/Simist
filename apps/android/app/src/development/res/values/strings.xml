@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The development flavour's launcher name (owner decision D43, S7 F6): the brand's name with " Dev", in every language,
+  so that it is not taken for the product app installed beside it. scripts/brand/validate.py checks it against the
+  default brand. -->
+<resources>
+    <string name="app_name">2Tell Dev</string>
+</resources>

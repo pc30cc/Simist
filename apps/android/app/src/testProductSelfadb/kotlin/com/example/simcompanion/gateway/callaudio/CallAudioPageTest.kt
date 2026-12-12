@@ -1,6 +1,7 @@
 package com.example.simcompanion.gateway.callaudio
 
 import android.view.View
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,10 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.simcompanion.callaudio.CallAudioRuntime
 import com.example.simcompanion.callaudio.SelfAdbClient
 import com.example.simcompanion.gateway.R
@@ -81,6 +86,13 @@ class CallAudioPageTest {
             return opened.add(target)
         }
 
+        val beside = mutableListOf<EnableGuide.SettingsTarget>()
+
+        override fun openBeside(target: EnableGuide.SettingsTarget): Boolean {
+            events += "beside"
+            return beside.add(target)
+        }
+
         override fun pair(code: String, done: (SelfAdbClient.PairResult) -> Unit) {
             codes += code
             done(pairResult)
@@ -137,11 +149,31 @@ class CallAudioPageTest {
     private val asked = mutableListOf<List<String>>()
     private var afterAsk: (() -> Unit)? = null
 
+    /** The page's lifecycle, moved by the test: STARTED/RESUMED while it shows, CREATED once Settings covers it. */
+    private class Screen : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    private val screen = Screen()
+
     private fun page(model: FakeModel) = ShellRender {
-        CallAudioPage(model, onBack = {}) { permissions, then ->
-            asked += permissions
-            afterAsk = then
+        CompositionLocalProvider(LocalLifecycleOwner provides screen) {
+            CallAudioPage(model, onBack = {}) { permissions, then ->
+                asked += permissions
+                afterAsk = then
+            }
         }
+    }
+
+    private fun covered(r: ShellRender) {
+        screen.registry.currentState = Lifecycle.State.CREATED
+        r.layout()
+    }
+
+    private fun shown(r: ShellRender) {
+        screen.registry.currentState = Lifecycle.State.RESUMED
+        r.layout()
     }
 
     @Test
@@ -171,15 +203,16 @@ class CallAudioPageTest {
     }
 
     @Test
-    fun `at the pairing step the code notification goes up before Settings opens, and the code box pairs`() {
+    fun `at the pairing step Settings opens beside the page, no notification while it shows, and the code box pairs`() {
         val model = FakeModel(notSetUp, facts(Flag.ON, Flag.ON))
         model.pairResult = SelfAdbClient.PairResult.WrongCode
         val r = page(model)
         tap(r, R.string.callaudio_continue)
         assertTrue(s(R.string.callaudio_step_pair_title) in texts(r))
-        tap(r, R.string.callaudio_open_developer_options)
-        assertEquals(1, model.notices)
-        assertEquals(listOf(EnableGuide.SettingsTarget.DEVELOPER_OPTIONS), model.opened)
+        tap(r, R.string.callaudio_open_beside)
+        assertEquals(listOf(EnableGuide.SettingsTarget.DEVELOPER_OPTIONS), model.beside)
+        assertEquals("never full screen at this step", emptyList<EnableGuide.SettingsTarget>(), model.opened)
+        assertEquals("split screen: the page still shows, so no notification (S7 F4)", 0, model.notices)
         assertFalse(s(R.string.callaudio_no_notification) in texts(r))
 
         assertTrue("Pair waits for six digits", SemanticsProperties.Disabled in button(r, R.string.callaudio_pair).config)
@@ -193,22 +226,51 @@ class CallAudioPageTest {
     }
 
     @Test
-    fun `at the pairing step the missing permissions are asked first, then the notification and Settings`() {
+    fun `at the pairing step the missing permissions are asked first, then Settings beside the page`() {
         val model = FakeModel(notSetUp, facts(Flag.ON, Flag.ON))
         model.missing = listOf(POST, CallAudioSetupPresenter.LOCAL_NETWORK)
         val r = page(model)
         tap(r, R.string.callaudio_continue)
-        tap(r, R.string.callaudio_open_developer_options)
+        tap(r, R.string.callaudio_open_beside)
         assertEquals(listOf(listOf(POST, CallAudioSetupPresenter.LOCAL_NETWORK)), asked)
         assertTrue("nothing before the person answers", model.events.isEmpty())
 
         model.notificationsOn = false // the person said no to notifications
         afterAsk!!.invoke()
         r.layout()
-        assertEquals("then the notification, then Settings", listOf("notice", "open"), model.events)
-        assertEquals(listOf(EnableGuide.SettingsTarget.DEVELOPER_OPTIONS), model.opened)
+        assertEquals("then Settings beside the page", listOf("beside"), model.events)
+        covered(r) // this phone opened Settings full screen
+        assertEquals(listOf("beside", "notice"), model.events)
+        shown(r)
         assertTrue("a refusal leaves the page's own code box", s(R.string.callaudio_no_notification) in texts(r))
         assertTrue(s(R.string.callaudio_code_split_screen) in texts(r))
+    }
+
+    /**
+     * S7 F4: the notification is the fallback for a phone that opened Settings full screen over the page, posted when
+     * the page stops after the button, once per press; never without the press, never while the page shows beside it.
+     */
+    @Test
+    fun `the code notification goes up only when Settings covers the page after the button, once per press`() {
+        val model = FakeModel(notSetUp, facts(Flag.ON, Flag.ON))
+        val r = page(model)
+        tap(r, R.string.callaudio_continue)
+        covered(r)
+        shown(r)
+        assertEquals("no press, no notification", 0, model.notices)
+
+        tap(r, R.string.callaudio_open_beside)
+        assertEquals(0, model.notices)
+        covered(r)
+        assertEquals(1, model.notices)
+        shown(r)
+        covered(r)
+        assertEquals("once per press", 1, model.notices)
+        shown(r)
+        tap(r, R.string.callaudio_open_beside)
+        covered(r)
+        assertEquals(2, model.notices)
+        assertEquals(listOf("beside", "notice", "beside", "notice"), model.events)
     }
 
     @Test
@@ -224,9 +286,9 @@ class CallAudioPageTest {
         val granted = FakeModel(notSetUp, facts(Flag.ON, Flag.ON))
         val r2 = page(granted)
         tap(r2, R.string.callaudio_continue)
-        tap(r2, R.string.callaudio_open_developer_options)
+        tap(r2, R.string.callaudio_open_beside)
         assertEquals(emptyList<List<String>>(), asked)
-        assertEquals(listOf("notice", "open"), granted.events)
+        assertEquals(listOf("beside"), granted.events)
     }
 
     @Test
@@ -234,7 +296,9 @@ class CallAudioPageTest {
         val model = FakeModel(notSetUp, facts(Flag.ON, Flag.ON)).apply { notificationsOn = false }
         val r = page(model)
         tap(r, R.string.callaudio_continue)
-        tap(r, R.string.callaudio_open_developer_options)
+        tap(r, R.string.callaudio_open_beside)
+        covered(r)
+        shown(r)
         val t = texts(r)
         assertTrue(s(R.string.callaudio_no_notification) in t)
         assertTrue(s(R.string.callaudio_code_split_screen) in t)
@@ -340,7 +404,7 @@ class CallAudioPageTest {
             R.string.callaudio_title, R.string.callaudio_pill_in_testing, R.string.callaudio_step_pair_title,
             R.string.callaudio_step_pair_body, R.string.callaudio_how_local,
         )) assertTrue(s(id), s(id) in t)
-        val (w, h) = button(r, R.string.callaudio_open_developer_options).sizeDp(r.density)
+        val (w, h) = button(r, R.string.callaudio_open_beside).sizeDp(r.density)
         assertTrue("$w x $h", w >= 48f && h >= 48f)
     }
 }
