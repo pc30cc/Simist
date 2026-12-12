@@ -1,0 +1,34 @@
+{
+  "evidence_id": "EV-SELFADB-S7-2",
+  "requirement_ids": [
+    "WS-SELFADB/S7 follow-ups F3, F4, F5, F6",
+    "D39",
+    "D42",
+    "D43",
+    "CALL-AUDIO-2 §14, §14.1"
+  ],
+  "status": "DEVICE_VERIFIED on one gateway for: F3 (after an in-place update the product app, with no iPhone paired, starts no link service: 'start: after app update skipped: no pairing stored'; the .dev app, paired, starts and reaches an authenticated READY), F6/D43 labels from the built APKs ('2Tell', '2Tell Dev'), and the product's call-audio route surviving an in-place update (the update ended the helper; the app started it again itself when its page held the route; 'Ready on this phone'). NOT verified: F4 (the app's 'Open Settings beside 2Tell' button; a shell probe of the same flags did not enter split screen on this phone, inconclusive for the app's own start) and F5 (the notification reply through the new job). No call; G2-MEDIA stays BLOCKED.",
+  "source_commit": "4d6ca277, then 5e8f98ba for the product app (branch claude/selfadb-probe)",
+  "build_ids": {
+    "android": "app-direct-debug.apk of 4d6ca277, sha256 d8d90393f9e84d5b, 42258828 B (com.example.simcompanion.gateway, 0.0.1-p00-direct, label '2Tell'); app-development-debug.apk of 4d6ca277, sha256 2f9791f91de41891, 41595343 B (com.example.simcompanion.gateway.dev, 0.0.1-p00-dev, label '2Tell Dev'); both zipalign -P 16 exit 0; built on the Mac from a fresh clone after the call-audio, direct call-audio and development BootReceiver tests (exit 0); then app-direct-debug.apk of 5e8f98ba, sha256 46453ef8dba02a48, 42258828 B (the beside button with FLAG_ACTIVITY_MULTIPLE_TASK), installed in place over 4d6ca277",
+    "ios": "unchanged (9d3b5311 Debug, paired with the .dev gateway app)"
+  },
+  "configuration_id": "android/samsung/SM-A185N (a18ks)/android-17/api-37; Wireless debugging on; the product app paired with the phone's Wireless debugging since EV-SELFADB-S7-1; the .dev app paired with the iPhone; the .lab app uninstalled earlier the same day (D43)",
+  "environment_kind": "physical",
+  "started_at_utc": "2026-12-12T07:40:00Z (about)",
+  "procedure": "Over USB adb from the owner's Mac (Desktop Commander), after the owner's «ادامه بده»: build 4d6ca277 from a fresh clone (logs/build-s7b.sh); update both apps in place with adb install -r (no uninstall, pairings kept); read the packages' own SCLinkTest start lines (no timestamps), the link services, the helper process, and the product's Call audio row and page by uiautomator (known 2Tell strings only); then two platform probes from the shell with 2Tell's page full screen in front: am start of Developer options with NEW_TASK|LAUNCH_ADJACENT (the app's flags in 4d6ca277) and with NEW_TASK|MULTIPLE_TASK|LAUNCH_ADJACENT, reading only the two apps' task modes; finally the .dev link state. Notes: run.log.",
+  "sample_count": 1,
+  "expected": "F3: an update of the never-paired product app starts no link service, the paired .dev app does. F6: the dev app is labelled '2Tell Dev'. The product route stays usable across an in-place update. Probe: whether Settings opens beside 2Tell with the launch-adjacent flags.",
+  "observed": "Product: 'start: after app update skipped: no pairing stored', 0 link service records (S7-1 had a foreground LK1 service DISCOVERING with no iPhone). Dev: 'start: after app update, pairing stored and Bluetooth permissions granted: starting the LK1 session service', foreground service, then 'LK1 READY v1.1 send_limit=66560 B authenticated session=1'. Labels from aapt2: '2Tell' and '2Tell Dev'. The helper (simcompanion-callaudio, user shell) was gone right after the update and ran again once the app's Call audio row/page held the route; Home row and page read 'Ready on this phone' and 'In testing'; the re-enable switch on; adb_wifi_enabled 1. Probe 1 (NEW_TASK|LAUNCH_ADJACENT): 'Activity not started, its current task has been brought to the front' — Settings' existing task came to the front full screen. Probe 2 (adding MULTIPLE_TASK): a new Settings task, full screen; 2Tell not visible; no split screen. After the 5e8f98ba update of the product app: the same skipped start line, 0 link service records, Home row 'Ready on this phone', helper running as shell; the .dev link service still running.",
+  "limitations": [
+    "One phone, one session. No call; nothing here is call audio (G2-MEDIA stays BLOCKED).",
+    "The probes start Settings from the shell, which has no launching activity; Android 12L+'s split from LAUNCH_ADJACENT is 'best effort' and device makers may override it. Whether the app's own button opens Settings beside 2Tell on this phone is UNKNOWN until the owner runs the pairing step (needs Forget pairing). Probe 1 led to a code change after this build: the button adds FLAG_ACTIVITY_MULTIPLE_TASK (the flag's reference requires it for a new instance of an existing activity); installed on the phone (5e8f98ba) but not exercised: the button only shows at the pairing step.",
+    "F5 (the expedited job) was not exercised on the phone: the notification reply only runs at the pairing step.",
+    "The app labels were read from the APKs (aapt2), not from the launcher screen."
+  ],
+  "artifacts": [
+    "EV-SELFADB-S7-2/run.log (sanitized run notes)",
+    "EV-SELFADB-S7-2/SHA256SUMS"
+  ],
+  "operator": "Claude Code session via Desktop Commander on the owner's Mac (USB adb only), on the owner's «ادامه بده» (2026-12-12), owner not interacting during this run. Left on the phone: product app 5e8f98ba and dev app 4d6ca277, updated in place, pairings kept; product helper running; .dev link READY with the iPhone; one extra Settings task in Recents from probe 2."
+}

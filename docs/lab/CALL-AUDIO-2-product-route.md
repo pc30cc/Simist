@@ -555,6 +555,38 @@ Still only the device can prove (owner, later): the pairing step's new guidance 
 product helper (G2-MEDIA, the 3-device procedure); reboot re-enable, Forget pairing and a Wi-Fi change with the
 product app; pairing the iPhone with the product app (it replaces the `.dev` pairing — owner decision).
 
+### 14.1 Follow-ups F3–F6 (2026-12-12, 4d6ca277 and 5e8f98ba; EV-SELFADB-S7-2, TR #294–#298)
+
+- **F3, root cause corrected.** The product app's own log from the S7-1 run shows that its link service was started by
+  `BootReceiver` "after app update" (the 82db4788 install), with the pairing state UNPAIRED. The receiver counted the
+  trust file as "pairing stored", but the gateway writes that file at its first start (its own key), paired or not. The
+  Nearby-devices grant only made the permission check pass. §14's wording ("the grant started the link service") is
+  therefore incomplete; the hashed S7-1 record stays as it was. **Fixed:** a pairing counts only when a companion is
+  PAIRED. **Device-verified** after an in-place update: the product app logs "start: after app update skipped: no pairing
+  stored" and starts nothing, while the `.dev` app starts and reaches an authenticated READY with the iPhone.
+- **F4, implemented, not device-verified.** The pairing step's button is now "Open Settings beside 2Tell". It starts
+  Developer options with `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_LAUNCH_ADJACENT | FLAG_ACTIVITY_MULTIPLE_TASK` from the
+  page's activity. `MULTIPLE_TASK` was added after a device probe: with `NEW_TASK` alone, Android brought Settings'
+  existing task to the front, full screen, and the flag's reference requires `MULTIPLE_TASK` for a new instance of an
+  existing activity. The code notification is posted only when Settings then covers the page (ON_STOP after the
+  button, once per press); in split screen both windows stay resumed and no notification appears. The step's text says
+  what to do if Settings fills the screen: open 2Tell beside it from Recents, as split screen or a pop-up window.
+  **What the phone showed:** two `am start` probes from the shell, with 2Tell's page full screen, kept Settings full
+  screen, both without and with `MULTIPLE_TASK`. A shell start has no launching activity, and Android calls the split
+  "best effort" (device makers may override it), so this does not tell us what the app's own button does. That needs
+  the pairing step with the owner (Forget pairing first). If the button also stays full screen on this phone, the
+  Recents guidance becomes the main instruction and the button text changes.
+- **F5, implemented.** The reply receiver stores the code in memory and schedules an expedited JobScheduler job, then
+  returns at once. The job holds the route, pairs, answers once and finishes. It is not exported and needs
+  `BIND_JOB_SERVICE`. Host tests and mutation entries (SA67–SA69) cover it. Not exercised on the phone: the reply only
+  runs at the pairing step.
+- **F6 / D43.** The development flavour is labelled "2Tell Dev" (the brand validator checks it). The lab app was
+  uninstalled from the gateway and can be reinstalled from the 37c46a84 debug APK; its code keeps "2Tell".
+- **Also seen:** an in-place update ends the helper process. The app starts it again when something holds the route:
+  the Call audio row or page, or the link service once an iPhone is paired. A paired gateway's link service starts
+  after an update or a boot, so with an iPhone paired the route comes back without opening the app (to confirm in the
+  reboot run).
+
 ## Appendix A — iTell's iOS app, read from the device (2026-12-08)
 
 Read from the owner's connected iPhone with `ideviceinstaller list --xml` (the `installation_proxy` service; no

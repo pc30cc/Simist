@@ -211,8 +211,13 @@ Rules, all pinned by `CallAudioSetupPresenterTest` and `CallAudioPageTest`:
   its helper"; off: "you turn it back on yourself". Default on (owner D39 decision on reboot re-enable, with an off
   switch).
 - **Forget pairing asks first** and says that call audio stops until paired again and Wireless debugging stays as it is.
-- **The pairing notification** ("Pairing code for call audio", a reply box "6-digit code") is the only notification on
-  its channel; its answers are the page's pairing answers (wrong code, pairing screen not open, not six digits,
+- **The pairing step opens Settings beside 2Tell** ("Open Settings beside 2Tell"; S7 F4): the code is typed into the
+  page's own box while Android's "Pair device with pairing code" stays on screen. The step says what to do when
+  Settings fills the screen instead (open 2Tell beside it from Recents, as split screen or a pop-up window), and never
+  promises that split screen happens.
+- **The pairing notification** ("Pairing code for call audio", a reply box "6-digit code") is a fallback, posted only
+  when Settings covers the page after that button; its body says to put Settings and 2Tell side by side if the pairing
+  screen closes. It is the only notification on its channel; its answers are the page's pairing answers (wrong code, pairing screen not open, not six digits,
   did not finish) and, once paired, "Open 2Tell to finish setting up call audio". It never shows the typed code back.
 - Section 2 applies in full: no "full calling", no "talk on your iPhone", no "secure" or "encrypted", no "connected" as
   a status word.

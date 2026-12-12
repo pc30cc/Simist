@@ -275,13 +275,7 @@ Developer section, licences asset in product builds, `KeystoreSealer` lazy Keyst
 boundary): the shell's "Development preview" note and "development dial pad" wording stay until the final UI and
 store text; signing, final ids (D01). **S7 product-app run (2026-12-12, EV-SELFADB-S7-1, TR #291–#293,
 CALL-AUDIO-2 §14):** paired/connected/grant/helper from the app's own box with 2Tell as a pop-up over Settings; F1/F2
-fixed (82db4788). Follow-ups, in order: **S7-F4** the pairing step keeps Settings' dialog visible while the code is
-typed (guide into pop-up/split screen; try `FLAG_ACTIVITY_LAUNCH_ADJACENT` / `ActivityOptions` launch bounds on the
-device; public APIs only), the notification reply only a fallback — host tests + mutation entries, then re-run on the
-phone; **S7-F5** `CallAudioPairingReceiver` hands the code to short work outside the broadcast (no 15 s `goAsync`),
-test + mutation entry; **S7-F3** decide whether the product link service starts with no iPhone pairing (it did after
-the Nearby-devices grant, beside the `.dev` app); **S7-F6** distinct labels for non-product variants ("2Tell Dev",
-"2Tell Lab"); removing the lab app from the phone is the owner's call. Still with the owner: pair the iPhone with the
+fixed (82db4788). **S7 follow-ups (2026-12-12, 4d6ca277 + 5e8f98ba, EV-SELFADB-S7-2, TR #294–#298, CALL-AUDIO-2 §14.1):** **F3 fixed, device-verified** (BootReceiver counts a pairing only when a companion is PAIRED, not the trust file the gateway writes at its first start; after an in-place update the never-paired product app starts nothing, `.dev` starts and reaches an authenticated READY); **F4 implemented, not device-verified** (the pairing step's "Open Settings beside 2Tell": `NEW_TASK | LAUNCH_ADJACENT | MULTIPLE_TASK`; the code notification only when Settings then covers the page, once per press; a shell probe of the flags did not enter split screen on this phone, which says nothing yet about the app's own start); **F5 implemented** (an expedited JobScheduler job does the 15 s search; the receiver returns at once; not exercised on the phone); **F6/D43** `2Tell Dev` label, the lab app uninstalled. **Next with the owner:** the pairing step with the new button (Forget pairing first, the person's own flow); if Settings still opens full screen there, the guidance to open 2Tell beside it from Recents (split screen or pop-up) leads and the button text changes. Still with the owner: pair the iPhone with the
 product app (replaces the `.dev` pairing), a real call (G2-MEDIA, 3-device procedure), reboot re-enable, Forget, Wi-Fi
 change, the page with large text and TalkBack. Wi-Fi-loss re-enable (CALL-AUDIO-2 §5): device-checked as
   a likely no-op on this phone (setting persisted); kept for phones that clear it; owner confirmation no longer

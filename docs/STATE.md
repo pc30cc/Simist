@@ -322,9 +322,7 @@ itself `WRITE_SECURE_SETTINGS`, started the helper as shell and shows "Ready on 
 pop-up window over Settings**: the notification-reply path failed on this phone (Settings closed its pairing dialog
 ~6.7 s after it lost focus, F4) and the reply receiver raised ANRs (F5). Fixed on the way: the pairing step now asks for
 notifications and the local network (82db4788, F1/F2). No call placed; iPhone not paired with the product app;
-G2-MEDIA BLOCKED. Next: F4 (pairing step that keeps Settings' dialog visible: pop-up/split screen, launch adjacent;
-notification only a fallback), F5 (pairing work out of the receiver), F3/F6, then a re-run on the phone, then
-store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
+G2-MEDIA BLOCKED. **S7 follow-ups (4d6ca277 + 5e8f98ba, EV-SELFADB-S7-2, TR #294–#298):** F3 fixed and device-verified (no link service for a gateway with no iPhone pairing; `.dev` READY after the update); F4 implemented (Settings opened beside 2Tell with launch-adjacent + a new task; the notification only a fallback) but **not device-verified** (a shell probe stayed full screen; the app's own button needs the pairing step with the owner); F5 implemented (expedited job, no receiver hold); F6/D43 `2Tell Dev`, lab app uninstalled. Next: the pairing-step re-run with the owner, then store-prep drafts. **Owner-only for true store-readiness:** developer accounts, signing
 identities, final app IDs (D01), the Play SMS/Call-Log declaration + privacy policy + data-safety form, and the actual
 submission/review. The self-ADB call-audio route is **Android-only** (the iPhone is the companion); the iOS/App Store
 side has open blockers (e.g. CallKit refused on this iPhone, SC1-F7). **Open owner decisions (CALL-AUDIO-2 §9):**

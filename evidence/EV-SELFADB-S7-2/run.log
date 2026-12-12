@@ -1,0 +1,118 @@
+EV-SELFADB-S7-2 — S7 follow-ups (F3, F4, F5, F6/D43) on the gateway, in-place update, 2026-12-12 (about 07:40–07:56 UTC)
+Sanitized run notes. Mac: Desktop Commander, USB adb only, scripts in the Mac work folder (logs/build-s7b.sh,
+logs/s7b-device.sh, logs/s7b-probe2.sh, logs/s7b-after.sh). Printed: versions, hashes, our own log lines without
+timestamps, task modes of 2Tell and Settings, and known 2Tell strings only. No serial, device name, address, code,
+time zone or other app's text.
+
+[build] logs/build-s7b.sh 4d6ca277 (fresh clone of claude/selfadb-probe at 4d6ca277)
+  clone HEAD 4d6ca277
+  android-so exit=0
+  android exit=0   (:callaudio:testDebugUnitTest, :app:testDirectDebugUnitTest --tests '*callaudio*',
+                    the development BootReceiverTest, :app:assembleDirectDebug, :app:assembleDevelopmentDebug)
+  direct apk size 42258828 B sha256 d8d90393f9e84d5b
+  package: name='com.example.simcompanion.gateway' versionCode='1' versionName='0.0.1-p00-direct'
+  application-label:'2Tell'
+  direct zipalign -P 16 exit=0
+  development apk size 41595343 B sha256 2f9791f91de41891
+  package: name='com.example.simcompanion.gateway.dev' versionCode='1' versionName='0.0.1-p00-dev'
+  application-label:'2Tell Dev'
+  development zipalign -P 16 exit=0
+  build done (nothing installed)
+  RESULT: all build steps passed
+
+[device] logs/s7b-device.sh 4d6ca277
+  devices: 1
+  packages: package:com.example.simcompanion.gateway package:com.example.simcompanion.gateway.dev
+    (the .lab app was uninstalled earlier the same day, D43)
+  com.example.simcompanion.gateway before: versionName=0.0.1-p00-direct
+  com.example.simcompanion.gateway.dev before: versionName=0.0.1-p00-dev
+  helper before: shell simcompanion-callaudio;
+  product apk: app-direct-debug.apk sha256 d8d90393f9e84d5b
+  dev apk: app-development-debug.apk sha256 2f9791f91de41891
+  install product: Success          (adb install -r: in place, data and pairings kept)
+  install dev: Success
+  == com.example.simcompanion.gateway
+  version: versionName=0.0.1-p00-direct
+  process: running
+  link service records: 0
+    log: start: after app update skipped: no pairing stored
+  == com.example.simcompanion.gateway.dev
+  version: versionName=0.0.1-p00-dev
+  process: running
+  link service records: 1
+    isForeground=true foregroundId=1001
+    log: start: after app update, pairing stored and Bluetooth permissions granted: starting the LK1 session service
+    log: start: after app update, pairing stored and Bluetooth permissions granted: starting the LK1 session service
+    log: start: GATT server, LK1 session, Noise handshake (stored gateway key, pairing PAIRED)
+    (the start line twice: the receiver's log line and the same line noted in the controller's log)
+  helper after update: (none)       (the update ended the helper process)
+  screen: mWakefulness=Awake
+  launch: Status: ok
+  home strings: text="Call audio" text="In testing" text="Ready on this phone"
+  page strings: (the two disclosure sentences) text="Call audio" text="In testing" text="Ready on this phone"
+                text="Turn Wireless debugging back on by itself"
+  page switches: checked="true"
+  helper after page: shell simcompanion-callaudio;   (started again by the app itself while its page held the route)
+
+  == probe 1: launch-adjacent from the shell while 2Tell is full screen in front (flags 0x10001000 =
+     NEW_TASK | LAUNCH_ADJACENT, the app's flags in 4d6ca277; a platform probe, not the app's button)
+  before:
+    A=10334:com.example.simcompanion.gateway visible=true mode=fullscreen
+    A=1000:com.android.settings visible=false mode=fullscreen
+  start: Warning: Activity not started, its current task has been brought to the front
+  after:
+    A=1000:com.android.settings visible=true mode=fullscreen
+    A=10334:com.example.simcompanion.gateway visible=false mode=fullscreen
+  resumed: com.android.settings/.SubSettings
+  -> Settings already had a task (from the earlier setup); NEW_TASK brought it to the front, full screen.
+
+[probe 2] logs/s7b-probe2.sh 0x18001000 (NEW_TASK | MULTIPLE_TASK | LAUNCH_ADJACENT), 2Tell's page in front again
+  settings tasks: 2
+  front 2Tell: Status: ok
+  before:
+    A=1000:com.android.settings visible=false mode=fullscreen
+    A=10334:com.example.simcompanion.gateway visible=true mode=fullscreen
+  start flags 0x18001000: Starting: Intent { act=android.settings.APPLICATION_DEVELOPMENT_SETTINGS flg=0x18001000 }
+  after:
+    A=1000:com.android.settings visible=false mode=fullscreen
+    A=1000:com.android.settings visible=true mode=fullscreen
+    A=10334:com.example.simcompanion.gateway visible=false mode=fullscreen
+  resumed: com.android.settings/.Settings$DevelopmentSettingsActivity
+  2Tell strings on screen: (none)
+  -> a new Settings task, but full screen: no split screen from a shell start on this phone. A shell start has no
+     launching activity, so this does not say what the app's own button does; that needs the pairing step (owner).
+
+[after] logs/s7b-after.sh (HOME pressed first)
+  == com.example.simcompanion.gateway process: running; link service records: 0
+  == com.example.simcompanion.gateway.dev process: running; link service records: 1
+       1 LK1 state READY
+       1 LK1 state DISCOVERING
+       1 LK1 state CONNECTING
+       1 LK1 READY v1.1 send_limit=66560 B authenticated session=1
+       1 LK1 NEGOTIATING -> READY on Negotiated
+       1 LK1 DISCOVERING -> CONNECTING on PeerFound
+  helper: shell simcompanion-callaudio;
+  adb_wifi_enabled: 1
+
+[build 2] logs/build-s7b.sh 5e8f98ba (the beside button adds FLAG_ACTIVITY_MULTIPLE_TASK after probe 1)
+  clone HEAD 5e8f98ba; android-so exit=0; android exit=0
+  direct apk size 42258828 B sha256 46453ef8dba02a48, 0.0.1-p00-direct, label '2Tell', zipalign -P 16 exit=0
+  development apk sha256 2f9791f91de41891 (unchanged), label '2Tell Dev', zipalign -P 16 exit=0
+  RESULT: all build steps passed
+
+[install 2] logs/s7c-install.sh 5e8f98ba (product app only, in place)
+  devices: 1
+  product apk: app-direct-debug.apk sha256 46453ef8dba02a48
+  install product: Success
+  version: versionName=0.0.1-p00-direct
+  link service records: 0
+    log: start: after app update skipped: no pairing stored
+  launch: Status: ok
+  home strings: text="Call audio" text="In testing" text="Ready on this phone"
+  helper: shell simcompanion-callaudio;
+  dev link service records: 1
+
+Not run here: the pairing step with the new button (needs Forget pairing and the person's own flow), the notification
+reply through the new job (F5), any call (G2-MEDIA stays BLOCKED), reboot re-enable, Wi-Fi change, TalkBack/large text.
+Left on the phone: the product app at 5e8f98ba and the dev app at 4d6ca277, both updated in place; the product app paired with Wireless debugging, helper running;
+.dev paired with the iPhone, link READY; one extra Settings task from probe 2 in Recents.
