@@ -8,10 +8,13 @@
   shell's own strings (values*/strings_shell.xml) must exist in every locale; a missing one fails lintDevelopmentDebug.
   scripts/check-l10n.py checks the same completeness, placeholders and plural categories outside Gradle. The Persian
   copy of the development strings is still required: DevelopmentStringsPersianTest fails when values-fa/strings.xml
-  lacks a translatable key of values/strings.xml (review R1-DEV-3).
+  lacks a translatable key of values/strings.xml (review R1-DEV-3). The development flavour's own app_name ("2Tell Dev",
+  src/development/res/values/strings.xml, D43) is ignored on the same terms as main's app_name: English and Persian
+  only; scripts/brand/validate.py checks both against the brand.
 -->
 <lint>
     <issue id="MissingTranslation">
         <ignore path="src/main/res/values/strings.xml" />
+        <ignore path="src/development/res/values/strings.xml" />
     </issue>
 </lint>
